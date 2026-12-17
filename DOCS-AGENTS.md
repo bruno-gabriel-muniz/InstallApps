@@ -27,3 +27,5 @@ Desktop em desktop/src. main.rs mantém Ui, quadros e tasks. shell.ui e style.cs
 |S16–17|help e machine → detectar e selecionar → collect/save_context|only_authorized_fields_and_no_traffic|
 
 Rode ./scripts/test-e2e.sh no Linux como usuário comum. CAPTURE=1 atualiza capturas. Veja [jornadas](DOCS.md#jornadas-gtk).
+
+Runtime falso em infra/tests/runtime.sh, injetado pelo teste system::tests::verified_runtime_and_internal_cancel. O teste real é optativo. Veja [ensaio](DOCS.md#ensaio-de-caixa).

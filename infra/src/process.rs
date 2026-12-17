@@ -202,7 +202,7 @@ pub(super) fn query(cmd: &mut Command, data: Option<&str>) -> Result<String> {
     }
 }
 
-pub struct Bash;
+pub struct Bash(pub super::system::Linux);
 impl Runner for Bash {
     fn run(
         &self,
@@ -226,7 +226,7 @@ impl Runner for Bash {
         let mut input = None;
         let selected = step.site.selected_box.as_ref();
         if let Some(b) = selected {
-            cmd = super::system::inside(b)?;
+            cmd = self.0.inside(b)?;
             cmd.args([
                 "bash",
                 "--noprofile",
@@ -254,7 +254,9 @@ impl Runner for Bash {
         let mut confirmed = true;
         let out = supervise(&mut cmd, input, timeout, cancel, output, true, || {
             if let Some(b) = selected {
-                confirmed = super::system::inside(b)
+                confirmed = self
+                    .0
+                    .inside(b)
                     .and_then(|mut c| {
                         query(
                             c.args([

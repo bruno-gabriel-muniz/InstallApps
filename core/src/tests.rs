@@ -223,3 +223,50 @@ fn one_shot_mixed_plan_rechecks_runtime() {
     assert!(run(c).is_err());
     assert_eq!(*spy.ran.lock().unwrap(), [Direct, Distrobox]);
 }
+
+#[test]
+fn recheck_between_steps_and_refuse_writes() {
+    let spy = Spy::default();
+    let api = spy.app();
+    let p = api.create("A").unwrap().data.profile.id;
+    let s = Id::new_v4();
+    let d = Draft {
+        name: "A".into(),
+        description: String::new(),
+        bash: "true".into(),
+        author: "Eu".into(),
+        target: Target {
+            destination: Destination::Distrobox,
+            distros: vec![],
+            arches: vec![],
+            requires: vec![],
+        },
+    };
+    api.apply(
+        p,
+        0,
+        Change::Save {
+            script: s,
+            expected_head: None,
+            agent: None,
+            draft: d,
+        },
+    )
+    .unwrap();
+    let plan = || approve(api.plan(p, &[s]).unwrap());
+    let cancelled = api
+        .execute(plan(), &AtomicBool::new(true), &mut |_| {})
+        .unwrap();
+    assert_eq!(cancelled.status, Status::Cancelled);
+    let r = api
+        .execute(plan(), &AtomicBool::new(false), &mut |e| {
+            if matches!(e, Event::Started(_)) {
+                assert!(api.plan(p, &[s]).is_err());
+                assert!(api.apply(p, 1, Change::RemoveScript(s)).is_err());
+                spy.box_changed.store(true, SeqCst);
+            }
+        })
+        .unwrap();
+    assert_eq!(r.status, Status::Failed);
+    assert!(spy.ran.lock().unwrap().is_empty());
+}

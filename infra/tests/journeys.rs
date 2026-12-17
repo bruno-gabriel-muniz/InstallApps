@@ -205,3 +205,90 @@ proptest! {
  prop_assert_eq!(&copy.data.scripts[0].head.content,&d);
  }
 }
+
+#[test]
+fn validation_and_conflicts() {
+    let dir = tempfile::tempdir().unwrap();
+    let api = connect(dir.path()).unwrap();
+    let snap = api.create("A").unwrap();
+    let p = snap.data.profile.id;
+    api.apply(p, 0, Change::Rename("B".into())).unwrap();
+    assert!(api.apply(p, 0, Change::Rename("C".into())).is_err());
+    let mut settings = snap.data.settings;
+    settings.timeout_secs = 9;
+    assert!(
+        api.apply(p, 1, Change::Preferences(settings.clone()))
+            .is_err()
+    );
+    settings.timeout_secs = 10;
+    settings.theme = Theme::Paper;
+    api.apply(p, 1, Change::Preferences(settings)).unwrap();
+    let group = Group {
+        id: Id::new_v4(),
+        name: "G".into(),
+        scripts: vec![],
+    };
+    api.apply(p, 2, Change::PutGroup(group.clone())).unwrap();
+    api.apply(p, 3, Change::RemoveGroup(group.id)).unwrap();
+    let mut d = draft("A", "true");
+    let script = Id::new_v4();
+    d.target.requires = vec!["no-such-command".into()];
+    d.target.destination = Destination::Distrobox;
+    api.apply(p, 4, save(script, d.clone())).unwrap();
+    assert!(api.plan(p, &[script]).is_err());
+    let base = api.versions(p, script).unwrap().remove(0);
+    let agent = Agent {
+        id: Id::new_v4(),
+        name: "Local".into(),
+        provider: Provider::Ollama {
+            model: "model".into(),
+        },
+    };
+    let request = Request {
+        agent: agent.clone(),
+        goal: "Corrija".into(),
+        base: Some(base.clone()),
+        preamble: Some("...".into()),
+        context: vec![Fact {
+            field: Field::Destination,
+            value: "Distrobox".into(),
+            detected_utc: None,
+        }],
+    };
+    let prompt = api.compose(&request).unwrap();
+    assert!(prompt.text.contains("true"));
+    assert_eq!(
+        api.generate(&prompt, &AtomicBool::new(false))
+            .unwrap_err()
+            .kind,
+        Kind::Invalid
+    );
+    assert_eq!(
+        api.parse("Qual ambiente?").unwrap().explanation,
+        "Qual ambiente?"
+    );
+    api.apply(p, 5, Change::PutAgent(agent)).unwrap();
+    let edit = |head, draft| Change::Save {
+        script,
+        expected_head: Some(head),
+        draft,
+        agent: None,
+    };
+    assert!(api.apply(p, 6, edit(base.id, d.clone())).is_err());
+    d.target.destination = Destination::Direct;
+    assert!(api.apply(p, 6, edit(Id::new_v4(), d.clone())).is_err());
+    api.apply(p, 6, edit(base.id, d)).unwrap();
+    let plan = api.plan(p, &[script]).unwrap();
+    assert!(!plan.steps[0].check.blockers.is_empty());
+    assert!(
+        api.execute(consent(plan), &AtomicBool::new(false), &mut |_| {})
+            .is_err()
+    );
+    assert!(api.history(p).unwrap().is_empty());
+    let mut c = api.context(p).unwrap();
+    c.facts = api.collect(&[Field::Arch]).unwrap();
+    api.save_context(p, 7, Some(c)).unwrap();
+    assert!(api.save_context(p, 7, None).is_err());
+    api.save_context(p, 8, None).unwrap();
+    assert!(api.context(p).unwrap().facts.is_empty());
+}

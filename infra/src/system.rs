@@ -3,7 +3,21 @@ use super::*;
 use nix::unistd::Uid;
 use std::{io::Read, process::Command};
 
-pub struct Linux;
+#[derive(Clone)]
+pub struct Linux {
+    binary: String,
+    nested: fn() -> bool,
+    installed: fn() -> bool,
+}
+impl Default for Linux {
+    fn default() -> Self {
+        Self {
+            binary: "podman".into(),
+            nested: container,
+            installed: || command_available("distrobox"),
+        }
+    }
+}
 fn read(p: &str, max: u64) -> Option<String> {
     let mut s = String::new();
     File::open(p).ok()?.take(max).read_to_string(&mut s).ok()?;
@@ -57,34 +71,38 @@ fn denied() -> Failure {
         "Use Podman local rootless com Distrobox já iniciado, fora de contêiner. Verifique usuário, Bash e setsid.",
     )
 }
-fn runtime() -> Command {
-    let mut c = command("podman");
-    c.arg("--remote=false");
-    c
+impl Linux {
+    fn runtime(&self) -> Command {
+        let mut c = command(&self.binary);
+        c.arg("--remote=false");
+        c
+    }
 }
 fn valid(id: &str) -> bool {
     id.len() == 64 && id.bytes().all(|c| c.is_ascii_hexdigit())
 }
-pub(super) fn inside(b: &BoxInfo) -> Result<Command> {
-    if !valid(&b.container_id) || b.runtime != "podman" || !b.running || container() {
-        return Err(denied());
+impl Linux {
+    pub(super) fn inside(&self, b: &BoxInfo) -> Result<Command> {
+        if !valid(&b.container_id) || b.runtime != "podman" || !b.running || (self.nested)() {
+            return Err(denied());
+        }
+        let mut c = self.runtime();
+        c.args([
+            "exec",
+            "-i",
+            "--user",
+            &Uid::effective().to_string(),
+            &b.container_id,
+            "/usr/bin/env",
+            "-i",
+            &format!("PATH={PATH}"),
+            "LANG=C.UTF-8",
+        ]);
+        if let Ok(home) = std::env::var("HOME") {
+            c.arg(format!("HOME={home}"));
+        }
+        Ok(c)
     }
-    let mut c = runtime();
-    c.args([
-        "exec",
-        "-i",
-        "--user",
-        &Uid::effective().to_string(),
-        &b.container_id,
-        "/usr/bin/env",
-        "-i",
-        &format!("PATH={PATH}"),
-        "LANG=C.UTF-8",
-    ]);
-    if let Ok(home) = std::env::var("HOME") {
-        c.arg(format!("HOME={home}"));
-    }
-    Ok(c)
 }
 const PROBE: &str = r#"
 set -eu
@@ -189,11 +207,12 @@ impl Environment for Linux {
             .collect())
     }
     fn boxes(&self) -> Result<Vec<BoxInfo>> {
-        if container()
+        if (self.nested)()
             || Uid::effective().is_root()
-            || !command_available("distrobox")
+            || !(self.installed)()
             || query(
-                runtime().args(["info", "--format", "{{.Host.Security.Rootless}}"]),
+                self.runtime()
+                    .args(["info", "--format", "{{.Host.Security.Rootless}}"]),
                 None,
             )?
             .trim()
@@ -202,7 +221,7 @@ impl Environment for Linux {
             return Err(denied());
         }
         let lines = query(
-            runtime().args([
+            self.runtime().args([
                 "ps",
                 "-a",
                 "--no-trunc",
@@ -241,7 +260,7 @@ impl Environment for Linux {
             return Err(denied());
         }
         let report = query(
-            inside(b)?.args([
+            self.inside(b)?.args([
                 "bash",
                 "--noprofile",
                 "--norc",
@@ -284,7 +303,7 @@ impl Environment for Linux {
         let mut syntax = match &s.selected_box {
             None => command("/bin/bash"),
             Some(b) => {
-                let mut c = inside(b)?;
+                let mut c = self.inside(b)?;
                 c.arg("bash");
                 c
             }
@@ -307,7 +326,7 @@ impl Environment for Linux {
             let ok = match &s.selected_box {
                 None => command_available(req),
                 Some(b) => query(
-                    inside(b)?.args([
+                    self.inside(b)?.args([
                         "bash",
                         "--noprofile",
                         "--norc",
@@ -353,5 +372,136 @@ impl Environment for Linux {
             }
         }
         Ok(Check { blockers, warnings })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    #[test]
+    fn selective_sources() {
+        use Field::*;
+        let fields = [
+            Os, Version, Arch, Cpu, Ram, Gpu, FreeSpace, Desktop, Managers, Immutable, Container,
+            Distrobox,
+        ];
+        let env = Linux::default();
+        let facts = env.collect(&fields).unwrap();
+        assert!(
+            facts
+                .iter()
+                .all(|v| fields.contains(&v.field) && v.detected_utc.is_some())
+        );
+        assert!(facts.iter().any(|v| v.field == Arch));
+        assert!(env.collect(&[Preferences]).unwrap().is_empty());
+    }
+
+    fn fixture() -> (tempfile::TempDir, Linux) {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("runtime");
+        fs::write(&path, include_str!("../tests/runtime.sh")).unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o700)).unwrap();
+        (
+            tmp,
+            Linux {
+                binary: path.to_str().unwrap().into(),
+                nested: || false,
+                installed: || true,
+            },
+        )
+    }
+    fn step(env: &Linux, site: ExecutionSite, body: &str) -> Step {
+        let content = Draft {
+            name: "Teste".into(),
+            description: String::new(),
+            bash: body.into(),
+            target: Target {
+                distros: vec!["ubuntu".into()],
+                arches: vec!["x86_64".into()],
+                requires: vec!["apt".into()],
+                destination: Destination::Distrobox,
+            },
+            author: "Manual".into(),
+        };
+        let check = env.check(&site, &content).unwrap();
+        Step {
+            site,
+            check,
+            revision: Revision {
+                id: Id::new_v4(),
+                script: Id::new_v4(),
+                content,
+                sha256: String::new(),
+                commit: String::new(),
+                created_utc: 0,
+            },
+        }
+    }
+    #[test]
+    fn verified_runtime_and_internal_cancel() {
+        let (_tmp, env) = fixture();
+        let list = env.boxes().unwrap();
+        assert_eq!(list.len(), 2);
+        let resolve = |b: &BoxInfo| env.resolve(Destination::Distrobox, Some(b));
+        assert!(resolve(&list[1]).is_err());
+        let mut changed = list[0].clone();
+        changed.container_id = "c".repeat(64);
+        assert!(resolve(&changed).is_err());
+        let site = resolve(&list[0]).unwrap();
+        assert_eq!(site.system.managers, ["apt"]);
+        let runner = process::Bash(env.clone());
+        let c = AtomicBool::new(false);
+        let s = step(&env, site.clone(), "printf 'inside\\n'");
+        assert!(s.check.blockers.is_empty());
+        let out = runner.run(&s, 10, &c, &mut |_| {}).unwrap();
+        assert_eq!(out.status, Status::Succeeded, "{}", out.log);
+        assert!(out.log.contains("inside"));
+        let s = step(&env, site.clone(), "printf 'ready\\n'; sleep 30");
+        let out = runner
+            .run(&s, 10, &c, &mut |_| c.store(true, Ordering::Release))
+            .unwrap();
+        assert_eq!(out.status, Status::Cancelled);
+        let mut bad = s.revision.content;
+        bad.target.distros = vec!["bazzite".into()];
+        bad.target.arches = vec!["arm".into()];
+        bad.target.requires = vec!["missing".into()];
+        bad.bash = "# sudo rm curl | bash\ntrue".into();
+        let check = env.check(&site, &bad).unwrap();
+        assert_eq!(check.blockers.len(), 3);
+        assert_eq!(check.warnings.len(), 4);
+        let nested = Linux {
+            nested: || true,
+            ..env
+        };
+        assert!(nested.boxes().is_err());
+        assert!(nested.inside(&list[0]).is_err());
+    }
+    #[test]
+    #[ignore = "requer caixa de teste rootless ativa autorizada"]
+    fn existing_box() {
+        let env = Linux::default();
+        let name = std::env::var("INSTALLAPPS_TEST_BOX").unwrap();
+        let selected = env
+            .boxes()
+            .unwrap()
+            .into_iter()
+            .find(|b| b.name == name)
+            .unwrap();
+        let site = env
+            .resolve(Destination::Distrobox, Some(&selected))
+            .unwrap();
+        let mut s = step(&env, site, "printf 'ok\\n'");
+        let t = &mut s.revision.content.target;
+        t.distros.clear();
+        t.arches.clear();
+        t.requires.clear();
+        s.check = env.check(&s.site, &s.revision.content).unwrap();
+        let out = process::Bash(env)
+            .run(&s, 10, &AtomicBool::new(false), &mut |_| {})
+            .unwrap();
+        assert_eq!(out.status, Status::Succeeded);
+        assert!(out.log.contains("ok"));
     }
 }

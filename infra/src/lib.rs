@@ -52,9 +52,9 @@ pub fn connect(dir: &Path) -> Result<impl InstallApps + use<>> {
     Ok(installapps_core::service(
         db,
         git::Git(dir.into()),
-        system::Linux,
+        system::Linux::default(),
         ollama::Ollama::default(),
-        process::Bash,
+        process::Bash(system::Linux::default()),
         archive::JsonFile,
     ))
 }

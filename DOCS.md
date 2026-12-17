@@ -56,3 +56,6 @@ Cada quadro retém seus widgets durante a navegação interna. Saídas de worker
 |S17|Contexto opcional, detecção D09, edição, apagar D02|
 
 Alt+1…7 abre seções. F1, Ctrl+? ou Ctrl+/ abre ajuda. Ctrl+N cria, Ctrl+S salva, Ctrl+F procura. Ctrl+Q sai. F6 e Shift+F6 alternam regiões. Tab e Shift+Tab percorrem controles. Enter ativa, Espaço marca, setas escolhem opções. Esc e Alt+← voltam. Ctrl+C, Ctrl+V, Ctrl+Z e Ctrl+Shift+Z usam edição nativa.
+
+### Ensaio de caixa
+O teste automático substitui o executável do runtime por fixture que exige ID completo e usuário, responde às sondagens e executa o supervisor localmente com saída e espera inofensivas. Não simula isolamento real. Para ensaio opcional em máquina fora de contêiner, somente com caixa rootless de teste autorizada e já ativa, rode `INSTALLAPPS_TEST_BOX=nome cargo test --locked -p installapps-infra existing_box -- --ignored`. O corpo só imprime ok.
