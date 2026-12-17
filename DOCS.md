@@ -88,3 +88,5 @@ Regressão S04 → S08. A lista de agentes era construída apenas ao abrir o for
 ```
 
 Regressões S17. Ao aceitar uma medição, o evento de edição indicava incorretamente origem manual até reabrir. A linha agora mostra data da medição aceita imediatamente. Alterar ou apagar o contexto pelo menu de perfil podia manter uma conferência anterior em memória. O retorno descarta a seleção e volta à etapa de pedido, mantendo o objetivo. O driver confere a ausência de uma sentinela na nova prévia.
+
+Para reproduzir falha entre Git e SQLite, rode `cargo test --locked -p installapps-infra --test journeys failed_sqlite`. Um gatilho temporário recusa a inserção de versão após o commit local. O teste confere geração, reversão da cópia e o pai Git real do salvamento seguinte.

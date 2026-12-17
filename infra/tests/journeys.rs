@@ -316,3 +316,49 @@ printf 'inalterado'
     assert_eq!(r.results[0].code, Some(0));
     assert!(r.results[0].log.contains("inalterado"));
 }
+
+#[test]
+fn failed_sqlite_write_does_not_advance_the_git_parent() {
+    let dir = tempfile::tempdir().unwrap();
+    let api = connect(dir.path()).unwrap();
+    let id = api.create("Teste").unwrap().data.profile.id;
+    let s = Id::new_v4();
+    let first = api.apply(id, 0, save(s, draft("Versão", "true"))).unwrap();
+    let head = &first.data.scripts[0].head;
+    let commit = |code| {
+        api.apply(
+            id,
+            1,
+            Change::Save {
+                script: s,
+                expected_head: Some(head.id),
+                agent: None,
+                draft: draft("Versão", code),
+            },
+        )
+    };
+    let db = rusqlite::Connection::open(dir.path().join("catalog.sqlite")).unwrap();
+    db.execute_batch("PRAGMA foreign_keys=ON; CREATE TRIGGER reject_version BEFORE INSERT ON versions BEGIN SELECT RAISE(ABORT,'fixture'); END;").unwrap();
+    assert_eq!(commit("false").unwrap_err().kind, Kind::Storage);
+    assert_eq!(api.open(id).unwrap(), first);
+    let path = dir.path().join("copy.installapps.json");
+    api.export(id, &path).unwrap();
+    let sha = api.preview(&path).unwrap().sha256;
+    assert!(api.import(&path, &sha, "Clone").is_err());
+    assert_eq!(api.profiles().unwrap().len(), 1);
+    db.execute_batch("DROP TRIGGER reject_version").unwrap();
+    let last = commit("printf fim").unwrap();
+    let oid = &last.data.scripts[0].head.commit;
+    let parent = std::process::Command::new("git")
+        .env_clear()
+        .env("PATH", "/usr/bin:/bin")
+        .current_dir(dir.path().join(id.to_string()))
+        .args(["rev-parse", &format!("{oid}^")])
+        .output()
+        .unwrap();
+    assert!(parent.status.success());
+    assert_eq!(
+        String::from_utf8(parent.stdout).unwrap().trim(),
+        head.commit
+    );
+}
