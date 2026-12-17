@@ -35,3 +35,5 @@ Empacotamento em data e scripts/install.sh. Valide com `export PREFIX=$(mktemp -
 O teste de contraste fica em widgets::tests. A sequência completa em scripts/accessibility.py cobre modal, cópia, servidor HTTP descartável, temas, privacidade, versões, fila e interrupção. Consulte [validação](DOCS.md#acessibilidade-e-validação).
 
 CI em .github/workflows/linux.yml. Para reproduzir a [cobertura](DOCS.md#cobertura), use ./scripts/coverage.sh. Não confunda a contagem de entradas DA com os totais LF/LH do LLVM.
+
+As [duas propostas pendentes](DOCS.md#limites-dos-contratos-para-revisão-de-bruno) não fazem parte do contrato congelado. Preserve os IDs disponíveis e não leia SQLite direto do desktop. Após mexer nos fluxos, execute também cargo build --workspace --locked e cargo doc --workspace --no-deps --locked.

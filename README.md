@@ -70,3 +70,8 @@ Fora de contêiner, prepare manualmente uma caixa [Distrobox](https://distrobox.
 - Se não conseguir salvar, confira sintaxe, espaço livre e `git --version`. Em conflito mantenha o rascunho, compare com a versão salva e reabra o perfil.
 - Uma falha ou cancelamento pode deixar alterações. Consulte Histórico e revise novamente. Logs locais podem conter dados pessoais. Não envie saídas brutas.
 - Para migrar entre máquinas, leve apenas a cópia manual. Confira nome, origem e hash antes de importar. Hash não comprova autoria. Configure a caixa e os dados locais de novo. Não existe sincronização automática.
+
+## Relatar problemas
+Informe a versão, distribuição, arquitetura, indicação de contêiner, destino direto ou caixa, tela, teclas, resultado esperado e observado. Reproduza com o exemplo inofensivo e uma biblioteca descartável quando possível. Não anexe perfis, logs completos, dados de máquina, caminhos pessoais, scripts privados, senhas ou tokens. Veja também [limitações de contrato](DOCS.md#limites-dos-contratos-para-revisão-de-bruno).
+
+Para a validação manual de acessibilidade e Bazzite veja [evidência local e pendências](DOCS.md#evidência-local-da-alpha1). Na caixa de desenvolvimento usada para esta entrega, o Rust foi preparado fora do Git em .tools. Se o Cargo não estiver no PATH, execute `source .tools/env` na raiz dessa cópia antes dos comandos.

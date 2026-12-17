@@ -87,6 +87,8 @@ Regressão S04 → S08. A lista de agentes era construída apenas ao abrir o for
 +    fn resolve(&self, profile: Id, destination: Destination, selected: Option<&BoxInfo>) -> Result<ExecutionSite>;
 ```
 
+## Regressões e detalhes de implementação
+
 Regressões S17. Ao aceitar uma medição, o evento de edição indicava incorretamente origem manual até reabrir. A linha agora mostra data da medição aceita imediatamente. Alterar ou apagar o contexto pelo menu de perfil podia manter uma conferência anterior em memória. O retorno descarta a seleção e volta à etapa de pedido, mantendo o objetivo. O driver confere a ausência de uma sentinela na nova prévia.
 
 Para reproduzir falha entre Git e SQLite, rode `cargo test --locked -p installapps-infra --test journeys failed_sqlite`. Um gatilho temporário recusa a inserção de versão após o commit local. O teste confere geração, reversão da cópia e o pai Git real do salvamento seguinte.
@@ -98,3 +100,26 @@ O despacho GTK usa um pool GLib limitado a quatro workers para leituras e altera
 No organizador, a largura ao abrir define abas com contagens ou duas colunas. Além dos botões, arrastar um membro para outro ponto reposiciona somente IDs que já estão na fila. A regressão da fila de grupos verifica se Remover da seleção desmarca o grupo na lista original. Antes, a fila mudava sem refletir no controle.
 
 A ajuda central fornece nomes, dicas de foco e descrições. Quando GTK identifica o tema HighContrast, a aplicação deixa as cores para o sistema. O driver usa setxkbmap no display isolado para testar Ctrl+? em ABNT2 e US e abre a instância de recuperação com ampliação de 125%.
+
+## Evidência local da alpha.1
+
+Ubuntu 24.04 x86_64 em contêiner, GTK 4.14.5, Git CLI, Rust 1.100.1 e cargo-llvm-cov 0.9.4. A execução local teve 25 testes Rust aprovados, um ensaio optativo ignorado, AT-SPI com Xvfb e compilação, Clippy, rustfmt, Rustdoc, abertura e instalação em prefixo temporário verificadas. A sessão virtual avisou que DRI3 não estava disponível e registrou avisos transitórios do cache AT-SPI. O driver concluiu com renderização Cairo. A CI remota ainda não foi executada.
+
+|Área|Linhas cobertas / medidas|Cobertura|
+|---|---:|---:|
+|Core|799 / 831|96,15%|
+|Infra|1235 / 1352|91,35%|
+|Desktop|2428 / 2643|91,87%|
+|Workspace|4462 / 4826|92,46%|
+
+A medição é uma execução local, sujeita a variações em caminhos dependentes do ambiente. As capturas no README são do perfil temporário da automação. Nenhum aplicativo de exemplo foi instalado. O servidor de teste respondeu apenas no loopback e a caixa foi simulada.
+
+### Verificações manuais pendentes
+
+- No Bazzite real, sem iniciar em contêiner, conferir os indicadores de imutabilidade, Flatpak de usuário e Podman rootless. Exercitar somente o printf na caixa já autorizada. Confirmar UID, HOME, gerenciadores e visibilidade da saída. Repetir com a caixa parada e conferir o bloqueio.
+- Com leitor de tela e alto contraste, percorrer modais, conferir leitura da posição na fila, estados e retorno do foco. Redimensionar durante a edição, testar ampliação e o arraste físico. O teste automático usa o teclado.
+- Em instalação Ollama de teste, confirmar modelo local sem contexto automático. Nunca usar dados pessoais para o diagnóstico.
+
+### Diferenças conhecidas em relação ao desenho
+
+A apresentação atual usa cartões em sequência em várias telas, inclusive detalhes de scripts e versões. Não implementa em toda a aplicação o painel lateral de 320 px, as barras de ação fixas e a restauração completa de seleção e rolagem. O seletor de tema tem prévia imediata em lista. Alguns controles ainda usam ajuda genérica, erros no rodapé e navegação Tab. A inspeção mostra bloqueios e avisos em conjunto. Conflitos preservam o formulário, sem tela dedicada para comparar e recarregar. A escolha de caixa exige conferência humana de integração e manutenção. Não há atestado de processamento exclusivamente local do Ollama.
