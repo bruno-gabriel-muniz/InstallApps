@@ -16,3 +16,6 @@ O plano fixa as primeiras ocorrências em ordem. O digest usa JSON de estruturas
 A migração 001 cria profiles com catálogo, geração e contexto em coluna separada, versions imutáveis por perfil e runs por execução. A conexão habilita chaves estrangeiras. Um bloqueio exclusivo de arquivo precede a recuperação de execuções interrompidas. A ordem de inserção resolve empates de segundo. Falha de gravação desfaz a transação.
 
 O Git bare por UUID usa ambiente limpo, identidade técnica, sem modelos, filtros, assinatura ou hooks. O commit com script.sh e metadata.json precede a transação. O pai vem da cabeça SQLite. Em falha pode sobrar uma referência órfã. O próximo salvamento do script a substitui usando o pai confirmado. Não faça coleta de objetos manualmente.
+
+## Arquivo portátil
+[Exemplo mínimo validado](docs/example.installapps.json). JSON UTF-8 v1 com campos fechados. model nulo identifica manual. Cada script inclui head e versões da mais antiga à mais recente, com destino, metadados e SHA-256. Grupos contêm IDs em ordem. Máximo de 16 MiB, 500 scripts, 2000 versões, 200 grupos e 50 agentes. Publicação por temporário na mesma pasta sem substituir. A leitura recusa links finais, arquivos especiais, campos extras e versões desconhecidas. O hash cobre os mesmos bytes decodificados. Sem contexto, histórico de execuções ou OIDs.

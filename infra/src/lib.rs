@@ -40,3 +40,4 @@ fn private(dir: &Path) -> Result<()> {
     fs::create_dir_all(dir).map_err(storage)?;
     fs::set_permissions(dir, fs::Permissions::from_mode(0o700)).map_err(storage)
 }
+pub mod archive;

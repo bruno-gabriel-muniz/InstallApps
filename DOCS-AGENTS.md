@@ -9,3 +9,5 @@ Contrato v1.1 em core/src/contracts.rs. Rode `cargo test -p installapps-core --l
 Em core/src, lib.rs compõe service e Service. validation e catalog cuidam de Change, prompt de Request, portable da cópia e plan da sequência. Testes com seis portas espiãs em tests.rs. Veja [regras](DOCS.md#regras-da-fachada).
 
 Em infra/src, store::Db implementa Store com 001.sql e git::Git implementa VersionControl. Teste com cargo test --locked -p installapps-infra orphan.
+
+Archive → infra/src/archive.rs, Document privado. Teste cargo test --locked -p installapps-infra archive.
