@@ -25,7 +25,9 @@ fn draw(u: &Ui, b: &Panel, q: &Queue, groups: bool, dirty: &Rc<Cell<bool>>) {
         );
     }
     for (i, id) in ids.iter().enumerate() {
+        let current = *id;
         let c = card(b);
+        drag(&c, b, u, q, groups, dirty, i);
         heading(&c, &format!("{}. {}", i + 1, title(&u.data(), *id, groups)));
         let r = row();
         c.append(&r);
@@ -47,6 +49,7 @@ fn draw(u: &Ui, b: &Panel, q: &Queue, groups: bool, dirty: &Rc<Cell<bool>>) {
                 &r,
                 name,
                 cb!(u,q,dirty=>{
+                if groups && offset==0 && let Some(mark)=find(&u.body.clone().upcast(),&format!("group-{current}")).and_downcast::<gtk::CheckButton>() {mark.set_active(false);return}
                 if offset==0{q.borrow_mut().remove(i);}else{q.borrow_mut().swap(i,j);}
                 dirty.set(true);
                 if let Some(panel)=weak.upgrade(){
@@ -107,6 +110,7 @@ pub fn groups(u: &Ui) {
             false,
         );
         let id = g.id;
+        w.set_widget_name(&format!("group-{id}"));
         let names = g
             .scripts
             .iter()
@@ -157,7 +161,7 @@ pub fn groups(u: &Ui) {
 pub fn edit(u: &Ui, g: Option<Group>) {
     let b = u.page(
         "Organizar grupo",
-        "Adicione cada script uma vez e ajuste a ordem de instalação.",
+        "Adicione cada script uma vez. Use Alt+↑, Alt+↓ ou arraste para ordenar.",
     );
     let n = entry(&b, "Nome do grupo", g.as_ref().map_or("", |g| &g.name));
     n.grab_focus();
@@ -169,27 +173,34 @@ pub fn edit(u: &Ui, g: Option<Group>) {
         cb!(u,q=>u.change(Change::PutGroup(Group{id,name:n.text().into(),scripts:q.borrow().clone()}),|u|u.reset(2))),
     );
     let dirty = u.watch(&save);
-    let lists = Panel::new(
-        if u.win.width() < 1040 {
-            gtk::Orientation::Vertical
-        } else {
-            gtk::Orientation::Horizontal
-        },
-        16,
-    );
-    b.append(&lists);
     let left = col();
     let right = col();
     left.set_hexpand(true);
     right.set_hexpand(true);
-    lists.append(&left);
-    lists.append(&right);
     heading(&left, "Disponíveis");
     heading(&right, "Ordem de instalação");
     let search = entry(&left, "Buscar", "");
     search.set_widget_name("search");
     let out = col();
     right.append(&out);
+    if u.win.width() < 1040 {
+        let tabs = gtk::Notebook::new();
+        let available = gtk::Label::new(Some(&format!("Disponíveis ({})", u.data().scripts.len())));
+        let order = gtk::Label::new(None);
+        tabs.append_page(&left, Some(&available));
+        tabs.append_page(&right, Some(&order));
+        let queue = q.clone();
+        out.observe_children()
+            .connect_items_changed(move |_, _, _, _| {
+                order.set_text(&format!("Ordem ({})", queue.borrow().len()))
+            });
+        b.append(&tabs);
+    } else {
+        let lists = row();
+        lists.append(&left);
+        lists.append(&right);
+        b.append(&lists);
+    }
     draw(u, &out, &q, false, &dirty);
     for s in u.data().scripts.clone() {
         let id = s.id;
@@ -232,4 +243,57 @@ pub fn add(u: &Ui, ids: Vec<Id>) {
         }),
     );
     d.present()
+}
+/// O arraste não transporta nomes nem caminhos. Aceita apenas itens da fila.
+fn drag(c: &Panel, b: &Panel, u: &Ui, q: &Queue, groups: bool, dirty: &Rc<Cell<bool>>, i: usize) {
+    let source = gtk::DragSource::new();
+    source.set_actions(gtk::gdk::DragAction::MOVE);
+    let id = q.borrow()[i].to_string();
+    source
+        .connect_prepare(move |_, _, _| Some(gtk::gdk::ContentProvider::for_value(&id.to_value())));
+    c.add_controller(source);
+    let target = gtk::DropTarget::new(String::static_type(), gtk::gdk::DragAction::MOVE);
+    let panel = b.downgrade();
+    let (u, q, dirty) = (u.clone(), q.clone(), dirty.clone());
+    target.connect_drop(move |_, value, _, _| {
+        let Some(id) = value
+            .get::<String>()
+            .ok()
+            .and_then(|s| Id::parse_str(&s).ok())
+        else {
+            return false;
+        };
+        let Some(b) = panel.upgrade() else {
+            return false;
+        };
+        if !relocate(&mut q.borrow_mut(), id, i) {
+            return false;
+        }
+        dirty.set(true);
+        draw(&u, &b, &q, groups, &dirty);
+        if let Some(w) = find(&b.upcast(), &format!("move{i}")) {
+            w.grab_focus();
+        }
+        u.say(&format!("Sequência atualizada · posição {}", i + 1));
+        true
+    });
+    c.add_controller(target);
+}
+fn relocate(order: &mut Vec<Id>, id: Id, to: usize) -> bool {
+    if to >= order.len() {
+        return false;
+    }
+    let Some(from) = order.iter().position(|v| *v == id) else {
+        return false;
+    };
+    order.remove(from);
+    order.insert(to, id);
+    true
+}
+#[test]
+fn move_only_selected() {
+    let mut order: Vec<_> = (1..=3).map(Id::from_u128).collect();
+    assert!(!relocate(&mut order, Id::nil(), 1));
+    assert!(relocate(&mut order, Id::from_u128(3), 0));
+    assert_eq!(order, [3, 1, 2].map(Id::from_u128));
 }
