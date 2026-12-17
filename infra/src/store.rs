@@ -3,7 +3,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 pub struct Db {
     connection: Mutex<Connection>,
-    _lock: File,
+    lock: File,
 }
 
 fn conflict() -> Failure {
@@ -53,6 +53,11 @@ fn record(db: &Connection, r: &Run) -> Result<()> {
     db.execute("INSERT INTO runs VALUES(?,?,?,?) ON CONFLICT(profile,id) DO UPDATE SET data=excluded.data,active=excluded.active",params![r.profile.to_string(),r.id.to_string(),json(r)?,r.ended_utc.is_none()]).map_err(storage)?;
     Ok(())
 }
+impl Drop for Db {
+    fn drop(&mut self) {
+        let _ = self.lock.unlock();
+    }
+}
 impl Db {
     pub fn open(dir: &Path) -> Result<Self> {
         private(dir)?;
@@ -94,7 +99,7 @@ impl Db {
         tx.commit().map_err(storage)?;
         Ok(Self {
             connection: Mutex::new(db),
-            _lock: lock,
+            lock,
         })
     }
 }
@@ -206,6 +211,14 @@ impl Store for Db {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn release_duplicate() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Db::open(dir.path()).unwrap();
+        let _dup = db.lock.try_clone().unwrap();
+        drop(db);
+        Db::open(dir.path()).unwrap();
+    }
     #[test]
     fn lock_before_recovery() {
         let dir = tempfile::tempdir().unwrap();
