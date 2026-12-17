@@ -45,5 +45,8 @@ Prioritize maintainability, testability and usability. Keep changes small.
   the same commit. Preserve approved contracts.
 - Commit each feature, bug fix or refactor separately with its tests
   and documentation. Use English Conventional Commits.
+- Commit work incrementally as each feature, bug fix or refactor is
+  completed and verified, instead of batching everything until the end,
+  so progress is not left uncommitted if work stops partway through.
 - Check staged changes and run relevant checks before committing.
 - Never publish, rewrite history or discard unrelated work by default.
