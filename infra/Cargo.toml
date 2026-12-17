@@ -1,0 +1,21 @@
+[package]
+name = "installapps-infra"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+installapps-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+time.workspace = true
+tempfile.workspace = true
+tracing.workspace = true
+thiserror = "2"
+directories = "6"
+rusqlite = { version = "0.37", features = ["bundled"] }
+nix = { version = "0.30", features = ["signal","fs","user"] }
+reqwest = { version = "0.12", default-features = false, features = ["blocking","json","rustls-tls"] }
+
+[dev-dependencies]
+proptest.workspace = true

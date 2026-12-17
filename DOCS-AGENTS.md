@@ -1,0 +1,5 @@
+# Guia rápido para agentes
+Leia [as regras](AGENTS.md) e [arquitetura](DOCS.md#arquitetura).
+Workspace na raiz. core/src/lib.rs contém a biblioteca de domínio, infra/src/lib.rs os adaptadores e desktop/src/main.rs o binário. Use `cargo test --locked -p installapps-core` para o núcleo, `cargo test --locked -p installapps-infra` para integração e `cargo check --locked -p installapps` para GTK.
+
+Em impedimento de contrato, apresente a Bruno a assinatura exata, reprodução mínima, impacto e diff proposto para o chat de desenho. Aguarde substituição aprovada sem editar a interface nem a referência.

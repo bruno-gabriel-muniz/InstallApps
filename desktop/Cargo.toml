@@ -1,0 +1,13 @@
+[package]
+name = "installapps"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+installapps-core.workspace = true
+installapps-infra = { path = "../infra" }
+gtk = { package = "gtk4", version = "0.10", features = ["v4_8"] }
+async-channel = "2"
+similar = "2"
+tracing.workspace = true
+tracing-subscriber = "0.3"
