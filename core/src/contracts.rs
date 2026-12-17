@@ -273,6 +273,10 @@ pub enum Status {
 }
 #[derive(serde::Serialize, serde::Deserialize, Debug, PartialEq, Eq, Clone)]
 pub struct Outcome {
+    /// Identidade estável preservada mesmo após arquivar o script.
+    /// Em resultados legados sem vínculo verificável, nil representa ausência.
+    #[serde(default, skip_serializing_if = "Id::is_nil")]
+    pub script: Id,
     pub revision: Id,
     pub destination: Destination,
     pub status: Status,

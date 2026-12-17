@@ -146,6 +146,10 @@ fn offline() {
     drop(app);
     let app = connect(root).unwrap();
     assert_eq!(app.history(p).unwrap()[0], run);
+    assert!(app.open(p).unwrap().data.scripts.is_empty());
+    assert_eq!(run.results[0].script, s);
+    assert_eq!(run.results[0].revision, r.id);
+    assert!(app.plan(p, &[s]).is_err());
     assert_eq!(app.versions(p, s).unwrap().len(), 3);
     assert_eq!(app.context(p).unwrap().preferences, "SENTINELA");
 }
@@ -361,4 +365,55 @@ fn failed_sqlite_write_does_not_advance_the_git_parent() {
         String::from_utf8(parent.stdout).unwrap().trim(),
         head.commit
     );
+}
+
+#[test]
+fn legacy_history_is_scoped_and_keeps_unidentified_logs() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = connect(dir.path()).unwrap();
+    let profile = app.create("A").unwrap().data.profile.id;
+    let other = app.create("B").unwrap().data.profile.id;
+    let script = Id::new_v4();
+    let make = |p| {
+        app.apply(p, 0, save(script, draft("Nome", "printf ok")))
+            .unwrap()
+            .data
+            .scripts[0]
+            .head
+            .id
+    };
+    let revision = make(profile);
+    let foreign = make(other);
+    app.apply(profile, 1, Change::RemoveScript(script)).unwrap();
+    drop(app);
+    let db = rusqlite::Connection::open(dir.path().join("catalog.sqlite")).unwrap();
+    let broken = Id::new_v4();
+    db.execute(
+        "INSERT INTO versions SELECT profile,script,?,revision FROM versions WHERE profile=?",
+        [broken.to_string(), profile.to_string()],
+    )
+    .unwrap();
+    let results:Vec<_> = [revision,foreign,broken,Id::new_v4()].map(|id| serde_json::json!({
+        "revision":id,"log":"preservado","status":"Succeeded","code":0,"destination":"Direct"
+    })).into();
+    let id = Id::new_v4();
+    let data = serde_json::json!({"profile":profile,"id":id,"started_utc":1,"ended_utc":2,"status":"Succeeded","results":results});
+    db.execute(
+        "INSERT INTO runs VALUES(?,?,?,0)",
+        [profile.to_string(), id.to_string(), data.to_string()],
+    )
+    .unwrap();
+    db.execute_batch("PRAGMA user_version=1").unwrap();
+    drop(db);
+    for _ in 0..2 {
+        let app = connect(dir.path()).unwrap();
+        let runs = app.history(profile).unwrap();
+        assert_eq!(runs.len(), 1);
+        let steps = &runs[0].results;
+        assert_eq!(steps.len(), 4);
+        assert_eq!(steps[0].script, script);
+        assert!(steps[1..].iter().all(|o| o.script.is_nil()));
+        assert!(steps.iter().all(|o| o.log == "preservado"));
+        assert!(app.history(other).unwrap().is_empty());
+    }
 }

@@ -130,6 +130,7 @@ impl Service {
                 .steps
                 .iter()
                 .map(|s| Outcome {
+                    script: s.revision.script,
                     revision: s.revision.id,
                     destination: s.revision.content.target.destination,
                     status: Pending,

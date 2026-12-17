@@ -302,6 +302,7 @@ impl Runner for Bash {
             ));
         }
         Ok(Outcome {
+            script: r.script,
             revision: r.id,
             destination: r.content.target.destination,
             status: out.status,

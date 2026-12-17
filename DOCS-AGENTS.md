@@ -4,7 +4,7 @@ Workspace na raiz. core/src/lib.rs contém a biblioteca de domínio, infra/src/l
 
 Em impedimento de contrato, apresente a Bruno a assinatura exata, reprodução mínima, impacto e diff proposto para o chat de desenho. Aguarde substituição aprovada sem editar a interface nem a referência.
 
-Contrato v1.1 em core/src/contracts.rs. Rode `cargo test -p installapps-core --locked --test consumer`. A referência core/tests/approved.txt é congelada.
+Contrato v1.1 com a evolução de Outcome em core/src/contracts.rs. Rode `cargo test -p installapps-core --locked --test consumer`. A referência core/tests/approved.txt é congelada.
 
 Em core/src, lib.rs compõe service e Service. validation e catalog cuidam de Change, prompt de Request, portable da cópia e plan da sequência. Testes com seis portas espiãs em tests.rs. Veja [regras](DOCS.md#regras-da-fachada).
 
@@ -36,4 +36,4 @@ O teste de contraste fica em widgets::tests. A sequência completa em scripts/ac
 
 CI em .github/workflows/linux.yml. Para reproduzir a [cobertura](DOCS.md#cobertura), use ./scripts/coverage.sh. Não confunda a contagem de entradas DA com os totais LF/LH do LLVM.
 
-As [duas propostas pendentes](DOCS.md#limites-dos-contratos-para-revisão-de-bruno) não fazem parte do contrato congelado. Preserve os IDs disponíveis e não leia SQLite direto do desktop. Após mexer nos fluxos, execute também cargo build --workspace --locked e cargo doc --workspace --no-deps --locked.
+A [proposta pendente](DOCS.md#limites-dos-contratos-para-revisão-de-bruno) não faz parte do contrato congelado. A migração 002 está em store::migrate_history. Preserve os IDs disponíveis e não leia SQLite direto do desktop. Após mexer nos fluxos, execute também cargo build --workspace --locked e cargo doc --workspace --no-deps --locked.

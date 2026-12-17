@@ -3,7 +3,7 @@
 
 O núcleo síncrono independente de GTK controla os casos de uso. Infra depende do núcleo e concentra efeitos locais e HTTP. O desktop compõe ambos, mantém widgets na thread GTK e entrega trabalho bloqueante a outras threads. O lockfile fixa a resolução para o workspace inteiro. Desenvolvimento em Ubuntu 24.04 x86_64 com GTK 4.14.5 e Rust 1.100.1.
 
-O módulo contracts reproduz os dois blocos Rust aprovados em ordem com rustfmt e derives mecânicos para comparação e persistência interna.
+O módulo contracts preserva os dois blocos Rust da especificação inicial com a evolução aprovada de Outcome. A referência formatada é verificada por um consumidor externo.
 
 ## Regras da fachada
 Uma instância mantém uma trava de mutação, um plano por perfil e uma execução global. Geração e cabeça precisam coincidir. Alterações de contexto, atribuição e catálogo invalidam o plano. Salvar passa pela checagem local com alvo irrestrito. A compatibilidade efetiva é exigida ao executar. Arquivar preserva versões. Restaurar cria outra cabeça. A cópia valida referências e hashes antes de recriar IDs e commits.
@@ -70,15 +70,11 @@ A CI no Ubuntu 24.04 fixa Rust e cargo-llvm-cov, compila a documentação e exec
 
 Regressão S04 → S08. A lista de agentes era construída apenas ao abrir o formulário e ficava desatualizada ao cadastrar sem sair. As listas abertas agora recebem o novo agente e o salvamento lê a seleção no modelo corrente. O teste inline_agent conserva o rascunho na volta.
 
+## Histórico e destino
+
+Cada Run contém um Outcome por passo, inclusive passos pendentes ou ignorados. Outcome.script é o ID do script e Outcome.revision identifica os bytes revisados. A migração 002 roda na transação de abertura após adquirir o bloqueio e antes da recuperação de execuções interrompidas. O banco parte de 001 e avança para user_version 2. A leitura percorre uma execução por vez e a chave primária (perfil, revisão) identifica no máximo uma versão. São conferidos os IDs da execução e do perfil, a associação entre colunas e JSON da versão e a classe de destino. Em caso de ausência ou divergência, o campo script fica ausente no JSON e Id::nil() sinaliza ausência em memória. O domínio proíbe nil como ID de script. O log original permanece disponível. A migração não modifica cabeças, grupos, Git ou o formato portátil.
+
 ## Limites dos contratos para revisão de Bruno
-
-**Histórico após arquivamento.** A regressão de S11 criava uma versão nova depois da execução e o resultado perdia o link por comparar apenas a cabeça. A leitura agora cruza revisões do histórico com versions dos scripts ativos no worker e assinala a versão anterior. Para reproduzir o limite restante, execute, arquive o script e reabra o app. Outcome traz revision, sem script. InstallApps::versions(profile, script) exige o ID já removido de Library. O resultado conserva ID e log, mas não permite descobrir o script arquivado. Proposta mínima para o chat de desenho, sem aplicação neste repositório, com migração dos resultados existentes por consulta local às versões.
-
-```diff
- pub struct Outcome {
-+    pub script: Id,
-     pub revision: Id,
-```
 
 **Destino verificado.** Selecione caixa ativa em S17 e use Usar ambiente escolhido em S03. InstallApps::boxes() devolve BoxInfo sem Host. InstallApps::inspect(profile, draft) devolve Check sem ExecutionSite. Só plan expõe o site e exige uma versão já salva. Para caixa, S03 pode conferir requisitos e mostrar avisos, mas não preencher automaticamente distro e arquitetura antes de salvar. S17 exibe estado, sem distro interna. O ambiente direto permite preenchimento. Proposta de adição à fachada para delegar a Environment::resolve com validação de perfil e da caixa selecionada.
 

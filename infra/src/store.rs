@@ -53,6 +53,67 @@ fn record(db: &Connection, r: &Run) -> Result<()> {
     db.execute("INSERT INTO runs VALUES(?,?,?,?) ON CONFLICT(profile,id) DO UPDATE SET data=excluded.data,active=excluded.active",params![r.profile.to_string(),r.id.to_string(),json(r)?,r.ended_utc.is_none()]).map_err(storage)?;
     Ok(())
 }
+/// Migration 002. The primary key (profile, id) selects at most one revision.
+/// Only rewrite a run when its stored identities and the revision agree.
+fn migrate_history(db: &Connection) -> Result<()> {
+    let mut lookup = db
+        .prepare("SELECT script,revision FROM versions WHERE profile=? AND id=?")
+        .map_err(storage)?;
+    let mut last = i64::MIN;
+    // Read one log at a time, without holding a cursor across updates.
+    while let Some((row, profile, id, data)) = db
+        .query_row(
+            "SELECT rowid,profile,id,data FROM runs WHERE rowid>? ORDER BY rowid LIMIT 1",
+            [last],
+            |r| {
+                Ok((
+                    r.get::<_, i64>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, String>(2)?,
+                    r.get::<_, String>(3)?,
+                ))
+            },
+        )
+        .optional()
+        .map_err(storage)?
+    {
+        last = row;
+        let mut run: Run = parse(&data)?;
+        if profile != run.profile.to_string() || id != run.id.to_string() {
+            continue;
+        }
+        let mut changed = false;
+        for step in &mut run.results {
+            if !step.script.is_nil() {
+                continue;
+            }
+            let found = lookup
+                .query_row(params![profile, step.revision.to_string()], |r| {
+                    Ok((r.get::<_, Option<String>>(0)?, r.get::<_, String>(1)?))
+                })
+                .optional()
+                .map_err(storage)?;
+            if let Some((Some(script), raw)) = found
+                && let Ok(v) = parse::<Revision>(&raw)
+                && v.id == step.revision
+                && !v.script.is_nil()
+                && v.script.to_string() == script
+                && v.content.target.destination == step.destination
+            {
+                step.script = v.script;
+                changed = true;
+            }
+        }
+        if changed {
+            db.execute(
+                "UPDATE runs SET data=? WHERE rowid=?",
+                params![json(&run)?, row],
+            )
+            .map_err(storage)?;
+        }
+    }
+    db.pragma_update(None, "user_version", 2).map_err(storage)
+}
 impl Drop for Db {
     fn drop(&mut self) {
         let _ = self.lock.unlock();
@@ -80,8 +141,12 @@ impl Db {
             .query_row("PRAGMA user_version", [], |r| r.get::<_, u32>(0))
             .map_err(storage)?
         {
-            0 => tx.execute_batch(include_str!("001.sql")).map_err(storage)?,
-            1 => (),
+            0 => {
+                tx.execute_batch(include_str!("001.sql")).map_err(storage)?;
+                migrate_history(&tx)?;
+            }
+            1 => migrate_history(&tx)?,
+            2 => (),
             _ => return Err(error(Kind::Incompatible, "Banco de versão mais recente.")),
         }
         for mut run in list::<Run>(&tx, "SELECT data FROM runs WHERE active=1", [])? {

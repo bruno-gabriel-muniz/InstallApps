@@ -129,6 +129,7 @@ impl Runner for Spy {
         let destination = s.revision.content.target.destination;
         self.ran.lock().unwrap().push(destination);
         Ok(Outcome {
+            script: s.revision.script,
             revision: s.revision.id,
             destination,
             status: Status::Succeeded,
