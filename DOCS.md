@@ -24,3 +24,17 @@ O Git bare por UUID usa ambiente limpo, identidade técnica, sem modelos, filtro
 Ollama usa GET /api/tags e POST /api/chat sem proxy, repetição nem redirecionamento, somente em http://127.0.0.1:11434. Limites de conexão 5 s, chamada 120 s, HTTP 2 MiB e texto 512 KiB. O cancelamento abandona a espera. A tarefa HTTP pode terminar depois. A [FAQ](https://docs.ollama.com/faq) descreve OLLAMA_NO_CLOUD. O cliente não consegue atestar a configuração do servidor e bloqueia o envio automático do bloco de contexto. Um novo provedor exigiria primeiro aprovar extensão de Provider, adaptar o DTO e testar AgentClient.
 
 Regressão de reabertura imediata com descritor duplicado durante criação de processo. O fechamento implícito do original podia manter o bloqueio até o último descritor fechar. Db agora desbloqueia explicitamente ao sair. A segunda instância continua impedida enquanto a primeira vive.
+
+## Ambientes e processos
+Dados em $XDG_DATA_HOME/installapps ou ~/.local/share/installapps. Host usa ID e VERSION_ID de os-release, arquitetura do build, caminhos executáveis em /usr/bin:/bin:/usr/local/bin, marcador OSTree ou Bazzite, /run/.containerenv, /.dockerenv, /run/systemd/container ou variável container. São indícios. S17 lê sob demanda /proc, fabricante DRM, volume HOME e desktop. Fatos datados ficam no SQLite por perfil. Limpar contexto não apaga texto já incorporado.
+
+|Escolha|Condição|Efeito|
+|---|---|---|
+|Preferir caixa|App de usuário, caixa inicializada compatível|Conferir dependências e recursos na caixa|
+|Direto|Escolha explícita, inclusive Flatpak de usuário|Permanece no ambiente atual|
+|Perguntar, driver ou integração incerta|Revisar ambiente|Escolha explícita|
+|Caixa parada, trocada ou aninhada|Sem rota válida|Bloquear sem mudar destino|
+
+[Distrobox](https://distrobox.it/) compartilha recursos. Para evitar partida implícita pelo [enter](https://distrobox.it/usage/distrobox-enter/), a rota usa podman --remote=false info e ps com label manager=distrobox e exec -i por ID completo. Confere UID, HOME, Bash, /proc e setsid. O supervisor recebe o script por pipe, abre descritor, remove o arquivo, usa setsid e stdin nulo. Outra chamada exec sinaliza cancelamento por arquivo privado e aguarda remoção do diretório. O supervisor controla prazo, TERM e KILL. Perda do runtime pode impedir confirmação. Não testado em caixa real.
+
+Direto usa descritor em /proc de temporário sem nome, diretório por passo, Bash sem inicialização e stdin nulo. Ambiente PATH, LANG=C.UTF-8, HOME, DISPLAY, WAYLAND_DISPLAY, XDG_RUNTIME_DIR, DBUS_SESSION_BUS_ADDRESS, XDG_DATA_HOME, XDG_CONFIG_HOME, XDG_CACHE_HOME e XAUTHORITY quando presentes. Na caixa, PATH, LANG e HOME. O executor sinaliza o grupo, aguarda até três segundos e força encerramento. Descendentes fora do grupo podem sobreviver. Saída limitada a 256 KiB, fila de 16 blocos e espera limitada por pipes herdados. Não há sandbox ou reversão.

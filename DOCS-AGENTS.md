@@ -13,3 +13,5 @@ Em infra/src, store::Db implementa Store com 001.sql e git::Git implementa Versi
 Archive → infra/src/archive.rs, Document privado. Teste cargo test --locked -p installapps-infra archive.
 
 AgentClient → infra/src/ollama.rs. Teste de loopback com cargo test --locked -p installapps-infra isolated_http.
+
+Environment → system::Linux. Runner → process::Bash e supervisor.sh/interrupt.sh. connect compõe o serviço. Teste cargo test --locked -p installapps-infra --test journeys.

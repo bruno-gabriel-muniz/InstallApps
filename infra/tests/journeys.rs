@@ -1,0 +1,207 @@
+use installapps_core::contracts::*;
+use installapps_infra::connect;
+use proptest::prelude::{ProptestConfig, prop_assert_eq, prop_assert_ne, proptest};
+use std::{
+    fs,
+    sync::atomic::{AtomicBool, Ordering},
+};
+
+fn draft(name: &str, code: &str) -> Draft {
+    Draft {
+        name: name.into(),
+        description: "Teste".into(),
+        bash: code.into(),
+        author: "Eu".into(),
+        target: Target {
+            destination: Destination::Direct,
+            distros: vec![],
+            arches: vec![],
+            requires: vec![],
+        },
+    }
+}
+fn save(id: Id, draft: Draft) -> Change {
+    Change::Save {
+        script: id,
+        expected_head: None,
+        draft,
+        agent: None,
+    }
+}
+fn consent(p: Plan) -> Consent {
+    Consent {
+        plan: p.id,
+        digest: p.digest,
+    }
+}
+#[test]
+fn offline() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let app = connect(root).unwrap();
+    let p = app.create("Bruno").unwrap().data.profile.id;
+    assert!(app.create("BRUNO").is_err());
+    let a = Agent {
+        id: Id::new_v4(),
+        name: "Meu chat".into(),
+        provider: Provider::Manual,
+    };
+    app.probe(&a).unwrap();
+    app.apply(p, 0, Change::PutAgent(a.clone())).unwrap();
+    let s = Id::new_v4();
+    assert!(
+        app.apply(p, 1, save(s, draft("Exemplo", "if then")))
+            .is_err()
+    );
+    let body = "printf '%s\\n' 'Exemplo concluído'\n";
+    let original = draft("Exemplo", body);
+    let r = app
+        .apply(p, 1, save(s, original.clone()))
+        .unwrap()
+        .data
+        .scripts
+        .remove(0)
+        .head;
+    assert!(app.apply(p, 2, save(s, original.clone())).is_err());
+    let assigned = app
+        .apply(
+            p,
+            2,
+            Change::Assign {
+                script: s,
+                agent: Some(a.id),
+            },
+        )
+        .unwrap();
+    assert_eq!(assigned.data.scripts[0].head, r);
+    let g = Group {
+        id: Id::new_v4(),
+        name: "Essenciais".into(),
+        scripts: vec![s],
+    };
+    app.apply(p, 3, Change::PutGroup(g.clone())).unwrap();
+    let mut c = app.context(p).unwrap();
+    assert_eq!(c.strategy, Strategy::PreferDistrobox);
+    c.preferences = "SENTINELA".into();
+    app.save_context(p, 4, Some(c)).unwrap();
+    let plan = app.plan(p, &[s, s]).unwrap();
+    assert_eq!(plan.steps.len(), 1);
+    assert!(app.history(p).unwrap().is_empty());
+    let run = app
+        .execute(consent(plan), &AtomicBool::new(false), &mut |_| {})
+        .unwrap();
+    assert_eq!(run.status, Status::Succeeded, "{run:?}");
+    assert!(run.results[0].log.contains("Exemplo concluído"));
+    let path = root.join("bruno.installapps.json");
+    app.export(p, &path).unwrap();
+    let raw = fs::read_to_string(&path).unwrap();
+    assert!(!raw.contains("SENTINELA") && !raw.contains(&r.commit));
+    let prev = app.preview(&path).unwrap();
+    fs::write(&path, format!("{raw}\n")).unwrap();
+    assert!(app.import(&path, &prev.sha256, "Cópia").is_err());
+    for bad in [
+        raw.replace(&r.sha256, "0"),
+        raw.replace(&s.to_string(), "referência"),
+        raw.replace("\"schema_version\": 1", "\"schema_version\": 2"),
+    ] {
+        fs::write(&path, bad).unwrap();
+        assert!(app.preview(&path).is_err())
+    }
+    fs::write(&path, raw).unwrap();
+    let copy = app.import(&path, &prev.sha256, "Cópia").unwrap().data;
+    let id = copy.profile.id;
+    assert_ne!(p, id);
+    assert_eq!(copy.scripts[0].head.content, original);
+    assert_eq!(copy.groups[0].scripts, [copy.scripts[0].id]);
+    assert!(app.history(id).unwrap().is_empty() && app.context(id).unwrap().preferences.is_empty());
+    assert!(app.versions(id, s).is_err());
+    app.apply(id, 0, Change::RemoveAgent(copy.agents[0].id))
+        .unwrap();
+    assert!(app.open(id).unwrap().data.scripts[0].agent.is_none());
+    let new = app
+        .apply(
+            p,
+            5,
+            Change::Save {
+                script: s,
+                expected_head: Some(r.id),
+                draft: draft("Exemplo", "false"),
+                agent: None,
+            },
+        )
+        .unwrap();
+    app.apply(
+        p,
+        6,
+        Change::Save {
+            script: s,
+            expected_head: Some(new.data.scripts[0].head.id),
+            draft: original,
+            agent: None,
+        },
+    )
+    .unwrap();
+    let archived = app.apply(p, 7, Change::RemoveScript(s)).unwrap();
+    assert!(archived.data.groups[0].scripts.is_empty());
+    drop(app);
+    let app = connect(root).unwrap();
+    assert_eq!(app.history(p).unwrap()[0], run);
+    assert_eq!(app.versions(p, s).unwrap().len(), 3);
+    assert_eq!(app.context(p).unwrap().preferences, "SENTINELA");
+}
+#[test]
+fn failure_cancel_and_limit() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = connect(dir.path()).unwrap();
+    let p = app.create("A").unwrap().data.profile.id;
+    let mut ids = vec![];
+    for (i, body) in [
+        "printf '\\033[31merr\\033[0m' >&2; printf '%300000s' x",
+        "exit 3",
+        "echo cancel; sleep 40",
+    ]
+    .iter()
+    .enumerate()
+    {
+        let s = Id::new_v4();
+        app.apply(p, i as u64, save(s, draft(&i.to_string(), body)))
+            .unwrap();
+        ids.push(s);
+    }
+    let cancel = AtomicBool::new(false);
+    let run = app
+        .execute(consent(app.plan(p, &ids).unwrap()), &cancel, &mut |_| {})
+        .unwrap();
+    assert_eq!(run.status, Status::Failed);
+    assert_eq!(run.results[1].code, Some(3));
+    assert_eq!(run.results[2].status, Status::Skipped);
+    let log = &run.results[0].log;
+    assert!(log.len() <= 262144 && log.contains("truncada") && !log.contains('\x1b'));
+    let r = app
+        .execute(
+            consent(app.plan(p, &ids[2..]).unwrap()),
+            &cancel,
+            &mut |e| {
+                if matches!(e, Event::Output { .. }) {
+                    cancel.store(true, Ordering::Release)
+                }
+            },
+        )
+        .unwrap();
+    assert_eq!(r.status, Status::Cancelled);
+}
+proptest! {
+ #![proptest_config(ProptestConfig::with_cases(8))]
+ #[test]
+ fn independent_copy(n in "[a-z]{1,15}"){
+ let dir=tempfile::tempdir().unwrap();
+ let app=connect(dir.path()).unwrap();
+ let p=app.create("A").unwrap().data.profile.id;
+ let s=Id::new_v4();let d=draft(&n,"printf ok");
+ app.apply(p,0,save(s,d.clone())).unwrap();
+ let path=dir.path().join("a.installapps.json");app.export(p,&path).unwrap();
+ let copy=app.import(&path,&app.preview(&path).unwrap().sha256,"B").unwrap();
+ prop_assert_ne!(copy.data.scripts[0].id,s);
+ prop_assert_eq!(&copy.data.scripts[0].head.content,&d);
+ }
+}

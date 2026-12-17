@@ -9,8 +9,8 @@ use std::{
     sync::Mutex,
 };
 
-pub mod git;
-pub mod store;
+mod git;
+mod store;
 
 #[derive(Debug, thiserror::Error)]
 enum StorageError {
@@ -40,5 +40,27 @@ fn private(dir: &Path) -> Result<()> {
     fs::create_dir_all(dir).map_err(storage)?;
     fs::set_permissions(dir, fs::Permissions::from_mode(0o700)).map_err(storage)
 }
-pub mod archive;
-pub mod ollama;
+mod archive;
+mod ollama;
+mod process;
+mod system;
+
+/// Abre armazenamento privado e compõe todas as portas de produção.
+pub fn connect(dir: &Path) -> Result<impl InstallApps + use<>> {
+    let db = store::Db::open(dir)?;
+    tracing::info!("Catálogo aberto");
+    Ok(installapps_core::service(
+        db,
+        git::Git(dir.into()),
+        system::Linux,
+        ollama::Ollama::default(),
+        process::Bash,
+        archive::JsonFile,
+    ))
+}
+/// Raiz de dados XDG desta instalação.
+pub fn directory() -> Result<PathBuf> {
+    directories::BaseDirs::new()
+        .map(|d| d.data_dir().join("installapps"))
+        .ok_or_else(|| error(Kind::Storage, "Defina um diretório de dados."))
+}
