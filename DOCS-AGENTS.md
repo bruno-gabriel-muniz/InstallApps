@@ -5,3 +5,5 @@ Workspace na raiz. core/src/lib.rs contém a biblioteca de domínio, infra/src/l
 Em impedimento de contrato, apresente a Bruno a assinatura exata, reprodução mínima, impacto e diff proposto para o chat de desenho. Aguarde substituição aprovada sem editar a interface nem a referência.
 
 Contrato v1.1 em core/src/contracts.rs. Rode `cargo test -p installapps-core --locked --test consumer`. A referência core/tests/approved.txt é congelada.
+
+Em core/src, lib.rs compõe service e Service. validation e catalog cuidam de Change, prompt de Request, portable da cópia e plan da sequência. Testes com seis portas espiãs em tests.rs. Veja [regras](DOCS.md#regras-da-fachada).
