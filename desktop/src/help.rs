@@ -34,6 +34,219 @@ const HELP: &[(&str, &str)] = &[
     ),
     ("Privacidade", machine::NOTICE),
     (
+        "Nome do perfil",
+        "Escolha um nome único neste computador, de 1 a 80 caracteres.",
+    ),
+    (
+        "Criar perfil",
+        "Cria uma biblioteca vazia só neste computador.",
+    ),
+    (
+        "Perfil atual",
+        "Troque de perfil, configure o computador ou acesse arquivos.",
+    ),
+    (
+        "Criar script",
+        "Ctrl+N · Abra um rascunho sem executar comandos.",
+    ),
+    ("Novo script", "Ctrl+N · Comece uma versão em branco."),
+    (
+        "Experimentar exemplo",
+        "Abre um comando que só imprime uma mensagem. Confira antes de salvar.",
+    ),
+    ("Editar", "Abra o conteúdo atual. Salvar cria outra versão."),
+    (
+        "Nome",
+        "Identifique o script com até 80 caracteres e sem espaços nas pontas.",
+    ),
+    (
+        "Descrição",
+        "Resuma a finalidade e a manutenção em até 2.000 caracteres.",
+    ),
+    (
+        "Agente",
+        "Sugestão para pedidos futuros. Sem agente permite escrever diretamente.",
+    ),
+    (
+        "Escrever código Bash",
+        "Use Tab para sair do editor e Indentar para inserir quatro espaços.",
+    ),
+    (
+        "Distribuições",
+        "IDs em minúsculas, como ubuntu ou bazzite. Vazio aceita qualquer distribuição.",
+    ),
+    (
+        "Arquiteturas",
+        "Informe por exemplo x86_64 ou aarch64. Vazio não restringe.",
+    ),
+    (
+        "Comandos necessários",
+        "Nomes de executáveis sem opções, como flatpak. Todos devem estar disponíveis.",
+    ),
+    (
+        "Usar ambiente escolhido",
+        "Preenche o ambiente atual ou verifica a disponibilidade da caixa selecionada.",
+    ),
+    (
+        "Trocar agente",
+        "Muda a associação sem alterar versões existentes.",
+    ),
+    (
+        "Arquivar",
+        "Remove dos grupos e preserva versões no histórico local.",
+    ),
+    (
+        "Versões",
+        "Leia e compare versões, da mais recente para a mais antiga.",
+    ),
+    (
+        "Diferenças",
+        "Linhas retiradas têm sinal de menos e as novas, sinal de mais.",
+    ),
+    (
+        "Restaurar como nova versão",
+        "Abre o conteúdo anterior para salvar outra versão.",
+    ),
+    (
+        "Nome do agente",
+        "Identifique o serviço ou chat pelo nome que preferir.",
+    ),
+    (
+        "Tipo",
+        "Manual exige cópia e colagem. Ollama pode receber o pedido confirmado.",
+    ),
+    (
+        "Modelo",
+        "Use o nome exato que o Ollama mostra entre os modelos instalados.",
+    ),
+    (
+        "Testar conexão",
+        "Consulta apenas a lista de modelos no endereço local.",
+    ),
+    (
+        "Definir como padrão",
+        "Sugere este agente ao criar novos scripts.",
+    ),
+    (
+        "Usar pré-prompt",
+        "Desmarque para retirar a orientação e todos os dados automáticos do pedido.",
+    ),
+    (
+        "Preparar solicitação",
+        "Reúne o texto para conferência. Não envia nada.",
+    ),
+    (
+        "Escolher dados para este pedido",
+        "Marque somente o que aceita compartilhar desta vez.",
+    ),
+    (
+        "Enviar ao modelo",
+        "Envia o texto conferido ao Ollama. O processamento pode não ser local.",
+    ),
+    (
+        "Cancelar pedido",
+        "Deixa de esperar. O serviço pode continuar processando.",
+    ),
+    (
+        "Analisar resposta",
+        "Separa o código da explicação sem executar comandos.",
+    ),
+    (
+        "Usar no editor",
+        "Substitui o rascunho em memória, sem salvar nem instalar.",
+    ),
+    (
+        "Novo grupo",
+        "Ctrl+N · Organize uma sequência reutilizável de scripts.",
+    ),
+    (
+        "Adicionar a grupo",
+        "Acrescenta a seleção ao fim. Scripts repetidos entram uma única vez.",
+    ),
+    ("Subir", "Alt+↑ · Move o item uma posição para cima."),
+    ("Descer", "Alt+↓ · Move o item uma posição para baixo."),
+    (
+        "Retirar",
+        "Remove só deste grupo. O script continua disponível.",
+    ),
+    (
+        "Salvar grupo",
+        "Ctrl+S · Guarde o nome e a ordem dos scripts.",
+    ),
+    (
+        "Revisar novamente",
+        "Cria um plano novo com as versões ativas de hoje.",
+    ),
+    (
+        "Remover deste plano",
+        "Recalcula a revisão sem alterar o grupo salvo.",
+    ),
+    (
+        "Confirmar instalação…",
+        "Confira o total e os destinos antes de autorizar o plano.",
+    ),
+    (
+        "Cancelar instalação",
+        "Interrompa os comandos. Mudanças já feitas podem permanecer.",
+    ),
+    (
+        "Pausar rolagem",
+        "Mantém a posição de leitura durante a execução.",
+    ),
+    (
+        "Copiar saída",
+        "O registro pode conter dados pessoais. Confira antes de compartilhar.",
+    ),
+    ("Abrir execução", "Veja o resultado registrado por etapa."),
+    (
+        "Exportar perfil ativo",
+        "Prepare uma cópia legível. Não inclua segredos.",
+    ),
+    (
+        "Conferir arquivo",
+        "Valida a cópia e mostra as quantidades antes de importar.",
+    ),
+    (
+        "Importar como novo perfil",
+        "Cria outra biblioteca local sem executar os scripts recebidos.",
+    ),
+    (
+        "Aparência",
+        "Veja a paleta agora. Salve para usar em novas sessões.",
+    ),
+    (
+        "Tempo máximo por script em segundos",
+        "Informe de 10 a 7200. O padrão é 900 segundos.",
+    ),
+    (
+        "Salvar preferências",
+        "Ctrl+S · Aplica as escolhas aos próximos pedidos e planos.",
+    ),
+    (
+        "Detectar neste computador",
+        "Escolha quais categorias serão lidas agora. Cada coleta requer nova seleção.",
+    ),
+    (
+        "Detectar seleção",
+        "Lê as fontes locais marcadas para a prévia temporária.",
+    ),
+    (
+        "Buscar caixas locais",
+        "Lista Distroboxes existentes, sem iniciar nenhuma.",
+    ),
+    (
+        "Caixa preferida",
+        "Nome de uma caixa Podman rootless. Confira o ambiente real na revisão.",
+    ),
+    (
+        "Salvar neste computador",
+        "Ctrl+S · Mantém estes dados locais sem autorizar compartilhamento.",
+    ),
+    (
+        "Voltar",
+        "Esc · Volte à tela anterior. Alterações no editor exigem decisão.",
+    ),
+    (
         "Salvar versão",
         "Ctrl+S · Registra o conteúdo no Git local. Não executa o script.",
     ),
@@ -97,5 +310,21 @@ pub fn show(u: &Ui) {
                     .contains(&e.text().to_lowercase()),
             )
         });
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn catalogue_has_unique_titles_and_shortcuts() {
+        let mut titles = std::collections::HashSet::new();
+        for (name, tip) in HELP {
+            assert!(titles.insert(name) && !tip.trim().is_empty(), "{name}");
+        }
+        for (i, name) in NAV.iter().enumerate() {
+            assert!(hint(name).contains(&format!("Alt+{}", i + 1)));
+        }
+        assert!(hint("Salvar versão").contains("Ctrl+S"));
+        assert!(hint("Subir").contains("Alt+↑"));
     }
 }

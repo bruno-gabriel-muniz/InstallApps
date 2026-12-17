@@ -39,7 +39,7 @@ Bash pode acessar a rede e seus arquivos. O InstallApps não desfaz alterações
 Para instalar o build de desenvolvimento e seu lançador use `./scripts/install.sh`. O prefixo padrão é ~/.local. Mantenha ~/.local/bin no PATH da sessão gráfica. O lançador usa o comando installapps. Remova os três arquivos instalados com `./scripts/install.sh remove`. Os perfis ficam em $XDG_DATA_HOME/installapps (padrão ~/.local/share/installapps) e permanecem intactos. Para outro prefixo passe o mesmo PREFIX absoluto nos dois comandos.
 
 ## Testar
-Use usuário comum e porta 127.0.0.1:11434 livre. O driver exige bind exclusivo para o servidor Ollama descartável e falha se outro serviço estiver ativo. No Ubuntu 24.04 instale para os testes xvfb, xauth, dbus-x11, at-spi2-core, python3-pyatspi, python3-gi, gir1.2-gtk-4.0 e xdotool. ImageMagick é opcional para capturas.
+Use usuário comum e porta 127.0.0.1:11434 livre. O driver exige bind exclusivo para o servidor Ollama descartável e falha se outro serviço estiver ativo. No Ubuntu 24.04 instale para os testes xvfb, xauth, dbus-x11, at-spi2-core, python3-pyatspi, python3-gi, gir1.2-gtk-4.0, x11-xkb-utils e xdotool. ImageMagick é opcional para capturas.
 
 ```sh
 cargo fmt --all --check

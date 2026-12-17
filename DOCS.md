@@ -96,3 +96,5 @@ O teste de arquivos tenta exportar duas vezes para o mesmo caminho e confere a i
 O despacho GTK usa um pool GLib limitado a quatro workers para leituras e alterações. Os trabalhos enfileirados verificam a geração da página antes de iniciar. Isto limita a criação concorrente de processos ao listar perfis grandes. O indicador de espera acompanha o número de tarefas pendentes na página. Execução e inicialização permanecem independentes.
 
 No organizador, a largura ao abrir define abas com contagens ou duas colunas. Além dos botões, arrastar um membro para outro ponto reposiciona somente IDs que já estão na fila. A regressão da fila de grupos verifica se Remover da seleção desmarca o grupo na lista original. Antes, a fila mudava sem refletir no controle.
+
+A ajuda central fornece nomes, dicas de foco e descrições. Quando GTK identifica o tema HighContrast, a aplicação deixa as cores para o sistema. O driver usa setxkbmap no display isolado para testar Ctrl+? em ABNT2 e US e abre a instância de recuperação com ampliação de 125%.

@@ -118,6 +118,13 @@ fn palette(t: Theme) -> &'static str {
     }
 }
 pub fn theme(css: &gtk::CssProvider, t: Theme) {
+    if gtk::Settings::default()
+        .and_then(|s| s.gtk_theme_name())
+        .is_some_and(|s| s.to_ascii_lowercase().contains("highcontrast"))
+    {
+        css.load_from_data("");
+        return;
+    }
     let colors = palette(t);
     let vars: String = ["bg", "surface", "fg", "muted", "accent", "on", "err"]
         .iter()

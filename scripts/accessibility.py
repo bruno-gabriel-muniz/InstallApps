@@ -242,6 +242,12 @@ def select(name,steps):
 
 def settings():
     print("Ajuda, temas e proteção",flush=True)
+    for layout in ["br","us"]:
+        subprocess.run(["setxkbmap","-layout",layout,"-model","abnt2" if layout=="br" else "pc105"],check=True)
+        key("ctrl+question")
+        seen("Buscar na ajuda")
+        key("Escape")
+        seen("Adicionar a grupo")
     key("F1")
     seen("Buscar na ajuda")
     key("ctrl+f")
@@ -532,6 +538,7 @@ def waiting_process():
 
 def interruption():
     print("Reabertura após interrupção",flush=True)
+    os.environ["GDK_DPI_SCALE"]="1.25"
     key("alt+2")
     mark("Espera · Meu chat")
     press("Revisar instalação")
