@@ -109,7 +109,9 @@ struct Shell {
     api: RefCell<Option<Api>>,
     model: RefCell<Option<Rc<Model>>>,
     frames: RefCell<Vec<Frame>>,
-    epoch: Cell<u64>,
+    epoch: Arc<std::sync::atomic::AtomicU64>,
+    workers: glib::ThreadPool,
+    pending: Cell<usize>,
     section: Cell<usize>,
     running: RefCell<Option<review::Progress>>,
     closing: Cell<bool>,
@@ -166,7 +168,9 @@ fn main() {
             api: RefCell::default(),
             model: RefCell::default(),
             frames: RefCell::default(),
-            epoch: Cell::default(),
+            epoch: Arc::default(),
+            workers: glib::ThreadPool::shared(Some(4)).expect("Workers GLib"),
+            pending: Cell::default(),
             section: Cell::default(),
             running: RefCell::default(),
             closing: Cell::default(),
@@ -421,7 +425,8 @@ impl Ui {
         if let Some(c) = self.cancel.take() {
             c.store(true, Ordering::Release)
         }
-        self.epoch.set(self.epoch.get() + 1);
+        self.epoch.fetch_add(1, Ordering::Release);
+        self.pending.set(0);
         self.busy.stop();
     }
     fn task<T: Send + 'static>(
@@ -431,18 +436,27 @@ impl Ui {
     ) {
         let api = self.api();
         let u = self.clone();
-        let id = self.epoch.get();
+        let epoch = self.epoch.clone();
+        let id = epoch.load(Ordering::Acquire);
         let (tx, rx) = async_channel::bounded(1);
+        self.pending.set(self.pending.get() + 1);
         self.busy.start();
-        std::thread::spawn(move || {
-            let _ = tx.send_blocking(f(api));
+        // As verificações de uma lista grande não devem iniciar um processo
+        // por linha em paralelo. A fila também deixa de consultar páginas antigas.
+        let _handle = self.workers.push(move || {
+            if epoch.load(Ordering::Acquire) == id {
+                let _ = tx.send_blocking(f(api));
+            }
         });
         glib::spawn_future_local(async move {
             let result = rx.recv().await;
-            if u.epoch.get() != id {
+            if u.epoch.load(Ordering::Acquire) != id {
                 return;
             }
-            u.busy.stop();
+            u.pending.set(u.pending.get() - 1);
+            if u.pending.get() == 0 {
+                u.busy.stop();
+            }
             match result {
                 Ok(Ok(v)) => done(&u, v),
                 Ok(Err(e)) => u.error(e),
