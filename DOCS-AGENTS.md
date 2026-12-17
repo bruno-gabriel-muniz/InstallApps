@@ -11,3 +11,5 @@ Em core/src, lib.rs compõe service e Service. validation e catalog cuidam de Ch
 Em infra/src, store::Db implementa Store com 001.sql e git::Git implementa VersionControl. Teste com cargo test --locked -p installapps-infra orphan.
 
 Archive → infra/src/archive.rs, Document privado. Teste cargo test --locked -p installapps-infra archive.
+
+AgentClient → infra/src/ollama.rs. Teste de loopback com cargo test --locked -p installapps-infra isolated_http.

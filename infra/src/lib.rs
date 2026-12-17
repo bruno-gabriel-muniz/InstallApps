@@ -41,3 +41,4 @@ fn private(dir: &Path) -> Result<()> {
     fs::set_permissions(dir, fs::Permissions::from_mode(0o700)).map_err(storage)
 }
 pub mod archive;
+pub mod ollama;

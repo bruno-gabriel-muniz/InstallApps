@@ -19,3 +19,6 @@ O Git bare por UUID usa ambiente limpo, identidade técnica, sem modelos, filtro
 
 ## Arquivo portátil
 [Exemplo mínimo validado](docs/example.installapps.json). JSON UTF-8 v1 com campos fechados. model nulo identifica manual. Cada script inclui head e versões da mais antiga à mais recente, com destino, metadados e SHA-256. Grupos contêm IDs em ordem. Máximo de 16 MiB, 500 scripts, 2000 versões, 200 grupos e 50 agentes. Publicação por temporário na mesma pasta sem substituir. A leitura recusa links finais, arquivos especiais, campos extras e versões desconhecidas. O hash cobre os mesmos bytes decodificados. Sem contexto, histórico de execuções ou OIDs.
+
+## Integração
+Ollama usa GET /api/tags e POST /api/chat sem proxy, repetição nem redirecionamento, somente em http://127.0.0.1:11434. Limites de conexão 5 s, chamada 120 s, HTTP 2 MiB e texto 512 KiB. O cancelamento abandona a espera. A tarefa HTTP pode terminar depois. A [FAQ](https://docs.ollama.com/faq) descreve OLLAMA_NO_CLOUD. O cliente não consegue atestar a configuração do servidor e bloqueia o envio automático do bloco de contexto. Um novo provedor exigiria primeiro aprovar extensão de Provider, adaptar o DTO e testar AgentClient.
