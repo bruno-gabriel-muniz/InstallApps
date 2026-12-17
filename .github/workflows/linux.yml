@@ -1,0 +1,31 @@
+name: Linux GTK
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - name: Native tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libgtk-4-dev xvfb xauth dbus-x11 at-spi2-core python3-pyatspi python3-gi gir1.2-gtk-4.0 xdotool
+          rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy,llvm-tools-preview
+          rustup override set 1.100.1
+          cargo install cargo-llvm-cov --version 0.9.4 --locked
+      - name: Check workspace
+        run: |
+          cargo fmt --all --check
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+          cargo build --workspace --locked
+          cargo doc --workspace --no-deps --locked
+      - name: Tests and coverage
+        run: ./scripts/coverage.sh
+      - uses: actions/upload-artifact@v4.6.2
+        if: always()
+        with:
+          name: linux-coverage
+          path: coverage/
+          if-no-files-found: error
