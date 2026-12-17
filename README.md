@@ -53,3 +53,20 @@ Atalhos incluem Alt+1…7 para seções, Ctrl+N para criar, Ctrl+S para salvar, 
 Para medir cobertura instale `rustup component add llvm-tools-preview` e `cargo install cargo-llvm-cov --version 0.9.4 --locked`. Rode `./scripts/coverage.sh`. O relatório fica em coverage/ com resumo, tabela e LCOV. O script inclui o aplicativo instrumentado no teste gráfico.
 
 Na execução direta, use Linux com /proc e suporte a memfd e selos. Essa proteção mantém os bytes revisados estáveis. O restante do sistema continua acessível ao script.
+
+## Agentes e privacidade
+O cadastro em Minha máquina é opcional. Deixe em branco, preencha à mão ou escolha as categorias em Detectar neste computador. Confira o que deseja levar ao formulário. Só Salvar neste computador persiste. Apagar contexto local mantém versões e textos que você já compartilhou.
+
+O InstallApps usa estes dados neste computador e não os envia a serviços de armazenamento externo. Detectar não envia nada à IA. Você escolhe o que salvar e o que incluir em cada pedido. Ao copiar e colar em outro serviço, os dados passam a seguir as regras dele.
+
+Em Pedir à IA selecione os campos para aquele pedido e confira a solicitação integral. Desligar o pré-prompt remove também os campos. No modo manual a cópia pode ficar no histórico da área de transferência. O Ollama opcional precisa estar em 127.0.0.1:11434 com o nome exato do modelo instalado. Não há download automático. A conexão local não comprova processamento offline, por isso a integração recusa o bloco de dados selecionados. Recomponha sem dados ou faça a cópia manual deliberada. Examine também o objetivo, o Bash base e qualquer resposta antes de compartilhar ou salvar.
+
+## Destino e diagnóstico
+Não há garantia de que um script funcione em toda distribuição. Compare a distribuição, arquitetura e comandos necessários com o alvo da revisão. Em Bazzite evite operações no sistema imutável. Para aplicativos em espaço de usuário avalie uma caixa compatível ou Flatpak de usuário quando disponível. O destino direto permanece onde o aplicativo foi iniciado, mesmo dentro de contêiner.
+
+Fora de contêiner, prepare manualmente uma caixa [Distrobox](https://distrobox.it/) com Podman local rootless e inicialize-a antes pelo [distrobox enter](https://distrobox.it/usage/distrobox-enter/). Mantenha-a ativa. Use Buscar caixas locais em Minha máquina, escolha o nome e salve. Confirme a distribuição no plano. A caixa compartilha arquivos e pode acessar recursos do sistema. Confira integração gráfica, dependências, espaço e como manter e remover o aplicativo. Drivers, kernel, sudo, senha e serviços administrativos ficam fora do suporte. O InstallApps não inicia caixas nem exporta atalhos. O ambiente interno de execução é mínimo.
+
+- Se o destino falhar, confira `cat /etc/os-release`, `uname -m` e `command -v flatpak` no ambiente escolhido. Para a caixa confira `podman info --format '{{.Host.Security.Rootless}}'`, `distrobox list`, usuário, HOME, Bash e setsid. Não há troca automática para o host.
+- Se não conseguir salvar, confira sintaxe, espaço livre e `git --version`. Em conflito mantenha o rascunho, compare com a versão salva e reabra o perfil.
+- Uma falha ou cancelamento pode deixar alterações. Consulte Histórico e revise novamente. Logs locais podem conter dados pessoais. Não envie saídas brutas.
+- Para migrar entre máquinas, leve apenas a cópia manual. Confira nome, origem e hash antes de importar. Hash não comprova autoria. Configure a caixa e os dados locais de novo. Não existe sincronização automática.

@@ -408,6 +408,7 @@ fn assistant(u: &Ui, f: Form) {
     let goal = area(&b, "O que deseja instalar ou mudar?", "", true);
     let on = check(&b, "Usar pré-prompt", m.settings.use_preamble);
     let facts = Rc::new(RefCell::new(Vec::<Fact>::new()));
+    u.frames.borrow_mut().last_mut().unwrap().request = Some(facts.clone());
     let clear = cb!(facts=>facts.borrow_mut().clear());
     let reset = clear.clone();
     agents.connect_selected_notify(move |_| reset());

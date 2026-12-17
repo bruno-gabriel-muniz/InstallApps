@@ -88,6 +88,7 @@ fn load(api: &Api, snap: Snapshot) -> Result<Model> {
     Ok(model)
 }
 struct Frame {
+    request: Option<Rc<RefCell<Vec<Fact>>>>,
     root: gtk::ScrolledWindow,
     focus: Option<gtk::Widget>,
     dirty: Rc<Cell<bool>>,
@@ -180,6 +181,23 @@ fn main() {
 }
 
 impl Ui {
+    /// Descarta apenas a conferência e a proposta que dependiam do contexto anterior.
+    fn context_changed(&self) {
+        self.pop();
+        let request = self
+            .frames
+            .borrow()
+            .iter()
+            .enumerate()
+            .rev()
+            .find_map(|(i, f)| f.request.as_ref().map(|r| (i, r.clone())));
+        if let Some((index, values)) = request {
+            values.borrow_mut().clear();
+            while self.frames.borrow().len() > index + 1 {
+                self.pop();
+            }
+        }
+    }
     fn setup(&self, help: Button) {
         let u = self;
         u.activity.set_visible(false);
@@ -505,6 +523,7 @@ impl Ui {
         label(&b, title).add_css_class("title");
         label(&b, subtitle).add_css_class("muted");
         self.frames.borrow_mut().push(Frame {
+            request: None,
             root,
             focus,
             dirty: Rc::default(),

@@ -25,6 +25,7 @@ const FIELDS: [(Field, &str, &str); 12] = [
 const LEVELS: [&str; 4] = ["Iniciante", "Intermediário", "Avançado", "Não informar"];
 #[derive(Clone)]
 struct Input {
+    origin: gtk::Label,
     field: Field,
     e: Entry,
     stamp: Rc<Cell<Option<i64>>>,
@@ -59,12 +60,18 @@ pub fn show(u: &Ui) {
             ),
         );
         let ts = stamp.clone();
+        let manual = origin.clone();
         e.connect_changed(move |_| {
             ts.set(None);
-            origin.set_text("Manual")
+            manual.set_text("Manual")
         });
         button(&c, "Limpar", cb!(e=>e.set_text(""))).set_halign(gtk::Align::End);
-        inputs.push(Input { field, e, stamp });
+        inputs.push(Input {
+            field,
+            e,
+            stamp,
+            origin,
+        });
     }
     detect.connect_clicked({
         let f = cb!(u,inputs=>collect(&u,inputs.clone()));
@@ -123,7 +130,7 @@ pub fn show(u: &Ui) {
     button(
         &b,
         "Apagar contexto local",
-        cb!(u=>u.confirm("Apagar os dados deste computador? Os scripts permanecem.","Apagar",cb!(u=>u.update(move|a|a.save_context(id,g,None),|u|{u.pop();u.say("Contexto apagado.")})))),
+        cb!(u=>u.confirm("Apagar os dados deste computador? Os scripts permanecem.","Apagar",cb!(u=>u.update(move|a|a.save_context(id,g,None),|u|{u.context_changed();u.say("Contexto apagado.")})))),
     );
     button(&b, "Cancelar", cb!(u=>u.back()));
     let save = primary(
@@ -134,7 +141,7 @@ pub fn show(u: &Ui) {
         experience:[Experience::Beginner,Experience::Intermediate,Experience::Advanced,Experience::Unspecified][level.selected() as usize],
         preferences:pref.text().into(),strategy:[Strategy::PreferDistrobox,Strategy::Direct,Strategy::Ask][strategy.selected() as usize],
         preferred_box:(!preferred.text().is_empty()).then(||preferred.text().into())};
-        u.update(move|a|a.save_context(id,g,Some(c)),|u|{u.pop();u.say("Dados locais salvos. Escolha separadamente o que incluir no pedido.")})
+        u.update(move|a|a.save_context(id,g,Some(c)),|u|{u.context_changed();u.say("Dados locais salvos. Escolha separadamente o que incluir no pedido.")})
         }),
     );
     u.watch(&save);
@@ -169,7 +176,7 @@ fn collect(u: &Ui, inputs: Vec<Input>) {
         }
         button(&b,"Cancelar",cb!(d=>d.close()));
         primary(&b,"Usar selecionados no formulário",cb!(d=>{
-        for (i,w,e,v) in &values{if w.is_active(){i.e.set_text(&e.text());if e.text()==v.value{i.stamp.set(v.detected_utc)}}}
+        for (i,w,e,v) in &values{if w.is_active(){i.e.set_text(&e.text());if e.text()==v.value{i.stamp.set(v.detected_utc);if let Some(t)=v.detected_utc{i.origin.set_text(&format!("Detectado em {}",time(t)))}}}}
         d.close()
         }));d.present()
         })

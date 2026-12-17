@@ -86,3 +86,5 @@ Regressão S04 → S08. A lista de agentes era construída apenas ao abrir o for
  pub trait InstallApps: Send + Sync {
 +    fn resolve(&self, profile: Id, destination: Destination, selected: Option<&BoxInfo>) -> Result<ExecutionSite>;
 ```
+
+Regressões S17. Ao aceitar uma medição, o evento de edição indicava incorretamente origem manual até reabrir. A linha agora mostra data da medição aceita imediatamente. Alterar ou apagar o contexto pelo menu de perfil podia manter uma conferência anterior em memória. O retorno descarta a seleção e volta à etapa de pedido, mantendo o objetivo. O driver confere a ausência de uma sentinela na nova prévia.

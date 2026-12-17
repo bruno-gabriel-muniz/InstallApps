@@ -265,6 +265,7 @@ def privacy():
     seen("Usar selecionados no formulário")
     mark(contains("Arquitetura · anterior").name)
     press("Usar selecionados no formulário")
+    contains("Detectado em")
     refocus()
     go("Distribuição")
     type_text("SENTINELA")
@@ -290,14 +291,18 @@ def privacy():
     press("Preparar solicitação")
     content=go("Solicitação completa").queryText().getText(0,-1)
     assert "SENTINELA" in content and "<<<DADOS" in content
-    key("Escape")
-    key("Escape")
-    key("alt+1")
+    press("Copia  ▾")
     press("Minha máquina")
+    refocus()
     press("Apagar contexto local")
     press("Apagar")
     refocus()
     seen("Contexto apagado.")
+    seen("Preparar solicitação")
+    press("Preparar solicitação")
+    content=go("Solicitação completa").queryText().getText(0,-1)
+    assert "SENTINELA" not in content
+    key("alt+2")
 
 def versioning():
     print("Edição da cópia, versões e original",flush=True)
