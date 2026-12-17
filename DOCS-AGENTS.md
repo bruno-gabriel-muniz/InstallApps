@@ -7,3 +7,5 @@ Em impedimento de contrato, apresente a Bruno a assinatura exata, reprodução m
 Contrato v1.1 em core/src/contracts.rs. Rode `cargo test -p installapps-core --locked --test consumer`. A referência core/tests/approved.txt é congelada.
 
 Em core/src, lib.rs compõe service e Service. validation e catalog cuidam de Change, prompt de Request, portable da cópia e plan da sequência. Testes com seis portas espiãs em tests.rs. Veja [regras](DOCS.md#regras-da-fachada).
+
+Em infra/src, store::Db implementa Store com 001.sql e git::Git implementa VersionControl. Teste com cargo test --locked -p installapps-infra orphan.

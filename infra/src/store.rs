@@ -1,0 +1,236 @@
+use super::*;
+use rusqlite::{Connection, OptionalExtension, params};
+
+pub struct Db {
+    connection: Mutex<Connection>,
+    _lock: File,
+}
+
+fn conflict() -> Failure {
+    error(Kind::Conflict, "Perfil alterado. Recarregue e compare.")
+}
+fn load(db: &Connection, p: Id) -> Result<Snapshot> {
+    let (generation, data): (u64, String) = db
+        .query_row(
+            "SELECT generation,catalog FROM profiles WHERE id=?",
+            [p.to_string()],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()
+        .map_err(storage)?
+        .ok_or_else(|| error(Kind::Missing, "Perfil não encontrado."))?;
+    Ok(Snapshot {
+        generation,
+        data: parse(&data)?,
+    })
+}
+fn append(tx: &Connection, id: Id, r: &Revision) -> Result<()> {
+    tx.execute(
+        "INSERT INTO versions VALUES(?,?,?,?)",
+        params![
+            id.to_string(),
+            r.script.to_string(),
+            r.id.to_string(),
+            json(r)?
+        ],
+    )
+    .map_err(storage)?;
+    Ok(())
+}
+fn list<T: DeserializeOwned>(
+    db: &Connection,
+    sql: &str,
+    args: impl rusqlite::Params,
+) -> Result<Vec<T>> {
+    db.prepare(sql)
+        .map_err(storage)?
+        .query_map(args, |r| r.get::<_, String>(0))
+        .map_err(storage)?
+        .map(|r| parse(&r.map_err(storage)?))
+        .collect()
+}
+fn record(db: &Connection, r: &Run) -> Result<()> {
+    db.execute("INSERT INTO runs VALUES(?,?,?,?) ON CONFLICT(profile,id) DO UPDATE SET data=excluded.data,active=excluded.active",params![r.profile.to_string(),r.id.to_string(),json(r)?,r.ended_utc.is_none()]).map_err(storage)?;
+    Ok(())
+}
+impl Db {
+    pub fn open(dir: &Path) -> Result<Self> {
+        private(dir)?;
+        let file = dir.join("catalog.sqlite");
+        let lock = File::options()
+            .create(true)
+            .truncate(false)
+            .read(true)
+            .write(true)
+            .mode(0o600)
+            .open(&file)
+            .map_err(storage)?;
+        lock.try_lock()
+            .map_err(|_| error(Kind::Conflict, "Outra instância está usando o catálogo."))?;
+        let mut db = Connection::open(file).map_err(storage)?;
+        db.execute_batch("PRAGMA foreign_keys=ON;")
+            .map_err(storage)?;
+        let tx = db.transaction().map_err(storage)?;
+        match tx
+            .query_row("PRAGMA user_version", [], |r| r.get::<_, u32>(0))
+            .map_err(storage)?
+        {
+            0 => tx.execute_batch(include_str!("001.sql")).map_err(storage)?,
+            1 => (),
+            _ => return Err(error(Kind::Incompatible, "Banco de versão mais recente.")),
+        }
+        for mut run in list::<Run>(&tx, "SELECT data FROM runs WHERE active=1", [])? {
+            run.status = Status::Interrupted;
+            run.ended_utc = Some(time::OffsetDateTime::now_utc().unix_timestamp());
+            for r in &mut run.results {
+                match r.status {
+                    Status::Running => r.status = Status::Interrupted,
+                    Status::Pending => r.status = Status::Skipped,
+                    _ => (),
+                }
+            }
+            record(&tx, &run)?;
+        }
+        tx.commit().map_err(storage)?;
+        Ok(Self {
+            connection: Mutex::new(db),
+            _lock: lock,
+        })
+    }
+}
+impl Store for Db {
+    fn profiles(&self) -> Result<Vec<Profile>> {
+        let db = self.connection.lock().unwrap();
+        db.prepare("SELECT id,name FROM profiles ORDER BY normalized")
+            .map_err(storage)?
+            .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get(1)?)))
+            .map_err(storage)?
+            .map(|r| {
+                let (s, name) = r.map_err(storage)?;
+                Ok(Profile {
+                    id: Id::parse_str(&s).map_err(|_| error(Kind::Storage, "ID inválido."))?,
+                    name,
+                })
+            })
+            .collect()
+    }
+    fn insert(&self, b: &Portable) -> Result<Snapshot> {
+        let mut db = self.connection.lock().unwrap();
+        let tx = db.transaction().map_err(storage)?;
+        let p = &b.data.profile;
+        tx.execute(
+            "INSERT INTO profiles VALUES(?,?,?,0,?,NULL)",
+            params![
+                p.id.to_string(),
+                p.name,
+                p.name.to_lowercase(),
+                json(&b.data)?
+            ],
+        )
+        .map_err(storage)?;
+        for r in &b.versions {
+            append(&tx, p.id, r)?
+        }
+        tx.commit().map_err(storage)?;
+        Ok(Snapshot {
+            data: b.data.clone(),
+            generation: 0,
+        })
+    }
+    fn load(&self, p: Id) -> Result<Snapshot> {
+        load(&self.connection.lock().unwrap(), p)
+    }
+    fn save(&self, w: Write) -> Result<Snapshot> {
+        let mut db = self.connection.lock().unwrap();
+        let tx = db.transaction().map_err(storage)?;
+        let p = &w.data.profile;
+        if tx.execute("UPDATE profiles SET name=?, normalized=?, catalog=?,generation=generation+1 WHERE id=? AND generation=?",params![p.name,p.name.to_lowercase(),json(&w.data)?,p.id.to_string(),w.expected_generation]).map_err(storage)?!=1{return Err(conflict())}
+        if let Some(r) = w.revision {
+            append(&tx, p.id, &r)?
+        }
+        tx.commit().map_err(storage)?;
+        Ok(Snapshot {
+            generation: w.expected_generation + 1,
+            data: w.data,
+        })
+    }
+    fn versions(&self, p: Id, s: Id) -> Result<Vec<Revision>> {
+        list(
+            &self.connection.lock().unwrap(),
+            "SELECT revision FROM versions WHERE profile=? AND script=? ORDER BY rowid DESC",
+            [p.to_string(), s.to_string()],
+        )
+    }
+    fn local_context(&self, p: Id) -> Result<Option<LocalContext>> {
+        self.connection
+            .lock()
+            .unwrap()
+            .query_row(
+                "SELECT context FROM profiles WHERE id=?",
+                [p.to_string()],
+                |r| r.get::<_, Option<String>>(0),
+            )
+            .map_err(storage)?
+            .map(|s| parse(&s))
+            .transpose()
+    }
+    fn set_context(&self, p: Id, g: u64, c: Option<&LocalContext>) -> Result<Snapshot> {
+        let mut db = self.connection.lock().unwrap();
+        let tx = db.transaction().map_err(storage)?;
+        if tx
+            .execute(
+                "UPDATE profiles SET context=?,generation=generation+1 WHERE id=? AND generation=?",
+                params![c.map(json).transpose()?, p.to_string(), g],
+            )
+            .map_err(storage)?
+            != 1
+        {
+            return Err(conflict());
+        }
+        let s = load(&tx, p)?;
+        tx.commit().map_err(storage)?;
+        Ok(s)
+    }
+    fn record(&self, r: &Run) -> Result<()> {
+        record(&self.connection.lock().unwrap(), r)
+    }
+    fn runs(&self, p: Id) -> Result<Vec<Run>> {
+        list(
+            &self.connection.lock().unwrap(),
+            "SELECT data FROM runs WHERE profile=? ORDER BY rowid DESC",
+            [p.to_string()],
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn lock_before_recovery() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Db::open(dir.path()).unwrap();
+        assert!(Db::open(dir.path()).is_err());
+        let profile = Id::new_v4();
+        db.connection
+            .lock()
+            .unwrap()
+            .execute(
+                "INSERT INTO profiles VALUES(?,'p','p',0,'{}',NULL)",
+                [profile.to_string()],
+            )
+            .unwrap();
+        db.record(&Run {
+            id: Id::new_v4(),
+            profile,
+            started_utc: 0,
+            ended_utc: None,
+            status: Status::Running,
+            results: vec![],
+        })
+        .unwrap();
+        drop(db);
+        let db = Db::open(dir.path()).unwrap();
+        assert_eq!(db.runs(profile).unwrap()[0].status, Status::Interrupted);
+    }
+}

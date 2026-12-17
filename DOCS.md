@@ -11,3 +11,8 @@ Uma instância mantém uma trava de mutação, um plano por perfil e uma execuç
 O pedido contém pré-prompt opcional, dados marcados delimitados, objetivo, Bash base se houver e formato. Sem pré-prompt os fatos são ignorados. O modo automático recusa pedidos com o bloco de dados. Perguntas e texto puro permanecem como explicação até classificação humana.
 
 O plano fixa as primeiras ocorrências em ordem. O digest usa JSON de estruturas ordenadas com digest vazio e SHA-256, após conferir hashes e histórico. A aprovação é removida antes da comparação. Cada etapa revalida geração, host, ambiente e versão. Pendente passa a em execução e ao resultado final. Em falha, cancelamento ou tempo esgotado, as seguintes são ignoradas. Falha ao registrar impede avanço.
+
+## Persistência
+A migração 001 cria profiles com catálogo, geração e contexto em coluna separada, versions imutáveis por perfil e runs por execução. A conexão habilita chaves estrangeiras. Um bloqueio exclusivo de arquivo precede a recuperação de execuções interrompidas. A ordem de inserção resolve empates de segundo. Falha de gravação desfaz a transação.
+
+O Git bare por UUID usa ambiente limpo, identidade técnica, sem modelos, filtros, assinatura ou hooks. O commit com script.sh e metadata.json precede a transação. O pai vem da cabeça SQLite. Em falha pode sobrar uma referência órfã. O próximo salvamento do script a substitui usando o pai confirmado. Não faça coleta de objetos manualmente.
