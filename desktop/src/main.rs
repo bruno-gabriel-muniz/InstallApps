@@ -35,6 +35,7 @@ struct Model {
     snap: Snapshot,
     context: LocalContext,
     history: Vec<Run>,
+    previous: std::collections::HashMap<Id, (Id, usize, String)>,
     host: Host,
 }
 impl std::ops::Deref for Model {
@@ -45,10 +46,30 @@ impl std::ops::Deref for Model {
 }
 fn load(api: &Api, snap: Snapshot) -> Result<Model> {
     let id = snap.data.profile.id;
+    let history = api.history(id)?;
+    let mut unmatched: std::collections::HashSet<_> = history
+        .iter()
+        .flat_map(|r| r.results.iter().map(|o| o.revision))
+        .collect();
+    let mut previous = std::collections::HashMap::new();
+    for s in &snap.data.scripts {
+        unmatched.remove(&s.head.id);
+    }
+    for s in &snap.data.scripts {
+        if unmatched.is_empty() {
+            break;
+        }
+        for (i, r) in api.versions(id, s.id)?.into_iter().rev().enumerate() {
+            if unmatched.remove(&r.id) {
+                previous.insert(r.id, (s.id, i + 1, r.content.name));
+            }
+        }
+    }
     let model = Model {
         snap,
         context: api.context(id)?,
-        history: api.history(id)?,
+        history,
+        previous,
         host: api.detect()?,
     };
     if let Ok(dir) = installapps_infra::directory() {

@@ -82,9 +82,11 @@ pub fn home(u: &Ui) {
                 .iter()
                 .position(|r| {
                     r.results.iter().any(|o| {
-                        m.scripts
-                            .iter()
-                            .any(|s| g.scripts.contains(&s.id) && s.head.id == o.revision)
+                        m.scripts.iter().any(|s| {
+                            g.scripts.contains(&s.id)
+                                && (s.head.id == o.revision
+                                    || m.previous.get(&o.revision).is_some_and(|old| old.0 == s.id))
+                        })
                     })
                 })
                 .unwrap_or(usize::MAX),

@@ -69,3 +69,20 @@ O driver usa eventos X11 e observa a árvore AT-SPI. A área de transferência d
 A CI no Ubuntu 24.04 fixa Rust e cargo-llvm-cov, compila a documentação e executa scripts/coverage.sh. A medição usa show-env para instrumentar os pacotes, os testes e o binário executado sob AT-SPI. O relatório agrupa LF e LH de cada arquivo LCOV, com todas as linhas de produção, inclusive a GUI. A tabela report.txt permite conferir a soma global. Ausência de instrumentação ou de execução faz falhar. Metas são 95% no núcleo, 90% em infra e 85% no conjunto. Não há piso isolado no desktop. A CI publica os artefatos mesmo em falha. Para investigar uma falha compare o nome do caso e a árvore AT-SPI exibida com a tela esperada, reproduza o comando localmente e adicione regressão antes da correção.
 
 Regressão S04 → S08. A lista de agentes era construída apenas ao abrir o formulário e ficava desatualizada ao cadastrar sem sair. As listas abertas agora recebem o novo agente e o salvamento lê a seleção no modelo corrente. O teste inline_agent conserva o rascunho na volta.
+
+## Limites dos contratos para revisão de Bruno
+
+**Histórico após arquivamento.** A regressão de S11 criava uma versão nova depois da execução e o resultado perdia o link por comparar apenas a cabeça. A leitura agora cruza revisões do histórico com versions dos scripts ativos no worker e assinala a versão anterior. Para reproduzir o limite restante, execute, arquive o script e reabra o app. Outcome traz revision, sem script. InstallApps::versions(profile, script) exige o ID já removido de Library. O resultado conserva ID e log, mas não permite descobrir o script arquivado. Proposta mínima para o chat de desenho, sem aplicação neste repositório, com migração dos resultados existentes por consulta local às versões.
+
+```diff
+ pub struct Outcome {
++    pub script: Id,
+     pub revision: Id,
+```
+
+**Destino verificado.** Selecione caixa ativa em S17 e use Usar ambiente escolhido em S03. InstallApps::boxes() devolve BoxInfo sem Host. InstallApps::inspect(profile, draft) devolve Check sem ExecutionSite. Só plan expõe o site e exige uma versão já salva. Para caixa, S03 pode conferir requisitos e mostrar avisos, mas não preencher automaticamente distro e arquitetura antes de salvar. S17 exibe estado, sem distro interna. O ambiente direto permite preenchimento. Proposta de adição à fachada para delegar a Environment::resolve com validação de perfil e da caixa selecionada.
+
+```diff
+ pub trait InstallApps: Send + Sync {
++    fn resolve(&self, profile: Id, destination: Destination, selected: Option<&BoxInfo>) -> Result<ExecutionSite>;
+```

@@ -322,6 +322,16 @@ def versioning():
     press("Versões")
     contains("Versão 1")
     assert not any("Versão 2" in w.name for w in all_nodes())
+    key("alt+2")
+    press("Editar")
+    go("Descrição")
+    type_text("Nova versao")
+    key("ctrl+s")
+    contains("Versão salva.")
+    key("alt+5")
+    press("Abrir execução")
+    seen("Ver versão")
+    contains("Versão anterior")
 
 def script(name,body):
     key("alt+2")

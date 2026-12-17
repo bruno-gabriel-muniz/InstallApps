@@ -268,7 +268,9 @@ pub fn cancel(u: &Ui, exit: bool) {
     d.present()
 }
 fn revision(m: &Model, id: Id) -> Option<&Script> {
-    m.scripts.iter().find(|s| s.head.id == id)
+    m.scripts
+        .iter()
+        .find(|s| s.head.id == id || m.previous.get(&id).is_some_and(|old| old.0 == s.id))
 }
 fn summary(r: &Run) -> String {
     format!(
@@ -340,9 +342,17 @@ pub fn result(u: &Ui, r: Run) {
             let id = s.id;
             ids.push(id);
             heading(&c, &format!("{}. {}", i + 1, s.head.content.name));
+            if let Some((_, number, name)) = m.previous.get(&o.revision) {
+                label(
+                    &c,
+                    &format!(
+                        "Versão anterior {number} · {name}. A nova revisão usará a versão atual."
+                    ),
+                );
+            }
             button(&c, "Ver versão", cb!(u=>editor::versions(&u,id)));
         } else {
-            label(&c, "Versão antiga ou arquivada · omitida da nova seleção.");
+            label(&c, "Versão arquivada · omitida da nova seleção.");
         }
         label(
             &c,
