@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=InstallApps
+Comment=Crie, revise e execute scripts de instalação
+Exec=installapps
+Icon=io.github.installapps.InstallApps
+Terminal=false
+Categories=Utility;
+StartupNotify=true
