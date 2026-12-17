@@ -137,6 +137,47 @@ impl InstallApps for Service {
     fn boxes(&self) -> Result<Vec<BoxInfo>> {
         self.env.boxes()
     }
+    fn resolve(
+        &self,
+        id: Id,
+        destination: Destination,
+        selected: Option<&BoxInfo>,
+    ) -> Result<ExecutionSite> {
+        self.open(id)?;
+        let selected = if destination == Destination::Distrobox {
+            let chosen = selected.ok_or_else(|| fail(Kind::Missing, "Escolha uma caixa ativa."))?;
+            ensure(
+                chosen.running,
+                "A caixa está parada. Inicie-a e verifique novamente.",
+            )?;
+            let current = self
+                .env
+                .boxes()?
+                .into_iter()
+                .find(|b| b.name == chosen.name)
+                .ok_or_else(|| fail(Kind::Unavailable, "A caixa não está disponível."))?;
+            ensure(
+                current == *chosen,
+                "A caixa mudou. Atualize a seleção e tente novamente.",
+            )?;
+            Some(current)
+        } else {
+            ensure(
+                selected.is_none(),
+                "Remova a caixa selecionada para usar o ambiente atual.",
+            )?;
+            None
+        };
+        let site = self.env.resolve(destination, selected.as_ref())?;
+        ensure(
+            site.selected_box == selected
+                && validation::simple(&site.system.distro)
+                && site.system.distro != "desconhecida"
+                && validation::simple(&site.system.arch),
+            "Ambiente não verificado. Confira a distribuição e a arquitetura no destino.",
+        )?;
+        Ok(site)
+    }
     fn detect(&self) -> Result<Host> {
         self.env.detect()
     }

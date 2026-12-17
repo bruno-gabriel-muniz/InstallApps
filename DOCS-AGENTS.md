@@ -4,7 +4,7 @@ Workspace na raiz. core/src/lib.rs contém a biblioteca de domínio, infra/src/l
 
 Em impedimento de contrato, apresente a Bruno a assinatura exata, reprodução mínima, impacto e diff proposto para o chat de desenho. Aguarde substituição aprovada sem editar a interface nem a referência.
 
-Contrato v1.1 com a evolução de Outcome em core/src/contracts.rs. Rode `cargo test -p installapps-core --locked --test consumer`. A referência core/tests/approved.txt é congelada.
+Contrato v1.1 com as evoluções de Outcome e InstallApps::resolve em core/src/contracts.rs. Rode `cargo test -p installapps-core --locked --test consumer`. A referência core/tests/approved.txt é congelada.
 
 Em core/src, lib.rs compõe service e Service. validation e catalog cuidam de Change, prompt de Request, portable da cópia e plan da sequência. Testes com seis portas espiãs em tests.rs. Veja [regras](DOCS.md#regras-da-fachada).
 
@@ -24,7 +24,7 @@ Desktop em desktop/src. main.rs mantém Ui, quadros e tasks. shell.ui e style.cs
 |S02–05|editor → pedir, conferir e salvar → compose/parse/inspect/apply/versions|accessibility, prompt|
 |S06–07|groups → ordenar e salvar → apply|accessibility, keeps_first|
 |S09–12|review → confirmar e acompanhar → plan/execute/history|accessibility, failure_cancel_and_limit|
-|S16–17|help e machine → detectar e selecionar → collect/save_context|only_authorized_fields_and_no_traffic|
+|S16–17|help e machine → detectar e selecionar → collect/resolve/save_context|only_authorized_fields_and_no_traffic|
 
 Rode ./scripts/test-e2e.sh no Linux como usuário comum. CAPTURE=1 atualiza capturas. Veja [jornadas](DOCS.md#jornadas-gtk).
 
@@ -36,4 +36,4 @@ O teste de contraste fica em widgets::tests. A sequência completa em scripts/ac
 
 CI em .github/workflows/linux.yml. Para reproduzir a [cobertura](DOCS.md#cobertura), use ./scripts/coverage.sh. Não confunda a contagem de entradas DA com os totais LF/LH do LLVM.
 
-A [proposta pendente](DOCS.md#limites-dos-contratos-para-revisão-de-bruno) não faz parte do contrato congelado. A migração 002 está em store::migrate_history. Preserve os IDs disponíveis e não leia SQLite direto do desktop. Após mexer nos fluxos, execute também cargo build --workspace --locked e cargo doc --workspace --no-deps --locked.
+Veja [histórico e destino](DOCS.md#histórico-e-destino). A migração 002 está em store::migrate_history. Testes legacy_history e resolve_before_save. Preserve o isolamento por perfil e não leia SQLite direto do desktop. Após mexer nos fluxos, execute também cargo build --workspace --locked e cargo doc --workspace --no-deps --locked.

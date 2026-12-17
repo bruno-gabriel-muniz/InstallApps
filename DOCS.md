@@ -3,7 +3,7 @@
 
 O núcleo síncrono independente de GTK controla os casos de uso. Infra depende do núcleo e concentra efeitos locais e HTTP. O desktop compõe ambos, mantém widgets na thread GTK e entrega trabalho bloqueante a outras threads. O lockfile fixa a resolução para o workspace inteiro. Desenvolvimento em Ubuntu 24.04 x86_64 com GTK 4.14.5 e Rust 1.100.1.
 
-O módulo contracts preserva os dois blocos Rust da especificação inicial com a evolução aprovada de Outcome. A referência formatada é verificada por um consumidor externo.
+O módulo contracts preserva os dois blocos Rust da especificação inicial com as evoluções aprovadas de Outcome e InstallApps::resolve. A referência formatada é verificada por um consumidor externo.
 
 ## Regras da fachada
 Uma instância mantém uma trava de mutação, um plano por perfil e uma execução global. Geração e cabeça precisam coincidir. Alterações de contexto, atribuição e catálogo invalidam o plano. Salvar passa pela checagem local com alvo irrestrito. A compatibilidade efetiva é exigida ao executar. Arquivar preserva versões. Restaurar cria outra cabeça. A cópia valida referências e hashes antes de recriar IDs e commits.
@@ -74,14 +74,7 @@ Regressão S04 → S08. A lista de agentes era construída apenas ao abrir o for
 
 Cada Run contém um Outcome por passo, inclusive passos pendentes ou ignorados. Outcome.script é o ID do script e Outcome.revision identifica os bytes revisados. A migração 002 roda na transação de abertura após adquirir o bloqueio e antes da recuperação de execuções interrompidas. O banco parte de 001 e avança para user_version 2. A leitura percorre uma execução por vez e a chave primária (perfil, revisão) identifica no máximo uma versão. São conferidos os IDs da execução e do perfil, a associação entre colunas e JSON da versão e a classe de destino. Em caso de ausência ou divergência, o campo script fica ausente no JSON e Id::nil() sinaliza ausência em memória. O domínio proíbe nil como ID de script. O log original permanece disponível. A migração não modifica cabeças, grupos, Git ou o formato portátil.
 
-## Limites dos contratos para revisão de Bruno
-
-**Destino verificado.** Selecione caixa ativa em S17 e use Usar ambiente escolhido em S03. InstallApps::boxes() devolve BoxInfo sem Host. InstallApps::inspect(profile, draft) devolve Check sem ExecutionSite. Só plan expõe o site e exige uma versão já salva. Para caixa, S03 pode conferir requisitos e mostrar avisos, mas não preencher automaticamente distro e arquitetura antes de salvar. S17 exibe estado, sem distro interna. O ambiente direto permite preenchimento. Proposta de adição à fachada para delegar a Environment::resolve com validação de perfil e da caixa selecionada.
-
-```diff
- pub trait InstallApps: Send + Sync {
-+    fn resolve(&self, profile: Id, destination: Destination, selected: Option<&BoxInfo>) -> Result<ExecutionSite>;
-```
+InstallApps::resolve(profile, destination, selected) verifica o perfil antes de consultar o runtime. Direct requer None. Distrobox exige BoxInfo ativo e igual à entrada atual, inclusive nome, runtime e ID completo. Environment::resolve confere a caixa de novo antes da sondagem interna. A fachada exige que o site corresponda à seleção e que distribuição e arquitetura estejam disponíveis. Não gera plano nem executa o rascunho.
 
 ## Regressões e detalhes de implementação
 

@@ -271,3 +271,32 @@ fn recheck_between_steps_and_refuse_writes() {
     assert_eq!(r.status, Status::Failed);
     assert!(spy.ran.lock().unwrap().is_empty());
 }
+
+#[test]
+fn resolve_before_save_checks_profile_and_live_identity() {
+    use Destination::*;
+    let spy = Spy::default();
+    let app = spy.app();
+    let p = app.create("P").unwrap().data.profile.id;
+    let mut b = app.boxes().unwrap().remove(0);
+    assert!(app.resolve(Id::new_v4(), Direct, None).is_err());
+    assert_eq!(
+        app.resolve(p, Direct, None).unwrap().system.distro,
+        "bazzite"
+    );
+    assert!(app.resolve(p, Direct, Some(&b)).is_err());
+    assert!(app.resolve(p, Distrobox, None).is_err());
+    assert_eq!(
+        app.resolve(p, Distrobox, Some(&b)).unwrap().system.distro,
+        "ubuntu"
+    );
+    b.running = false;
+    assert!(app.resolve(p, Distrobox, Some(&b)).is_err());
+    b.running = true;
+    spy.box_changed.store(true, SeqCst);
+    assert!(app.resolve(p, Distrobox, Some(&b)).is_err());
+    b.name = "missing".into();
+    assert!(app.resolve(p, Distrobox, Some(&b)).is_err());
+    assert!(app.open(p).unwrap().data.scripts.is_empty());
+    assert!(spy.ran.lock().unwrap().is_empty());
+}

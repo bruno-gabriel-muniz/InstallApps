@@ -334,6 +334,13 @@ pub trait InstallApps: Send + Sync {
     ) -> Result<Snapshot>;
     /// Lista caixas existentes após ação do usuário, sem criar ou iniciar nenhuma.
     fn boxes(&self) -> Result<Vec<BoxInfo>>;
+    /// Resolve e valida o ambiente atual sem salvar versão nem iniciar caixa.
+    fn resolve(
+        &self,
+        profile: Id,
+        destination: Destination,
+        selected: Option<&BoxInfo>,
+    ) -> Result<ExecutionSite>;
     /// Obtém os dados mínimos para verificar compatibilidade local.
     fn detect(&self) -> Result<Host>;
     /// Compõe a solicitação exata, sem transmitir dados ou incluir pré-prompt desativado.
