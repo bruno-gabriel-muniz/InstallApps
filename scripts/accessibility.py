@@ -168,6 +168,25 @@ def transfer():
     type_text(path)
     press("Salvar cópia")
     seen("Cópia salva em "+path)
+    with open(path,"rb") as original:
+        data=original.read()
+    press("Exportar perfil ativo")
+    go("Destino da cópia")
+    type_text(path)
+    press("Salvar cópia")
+    contains("Escolha outro nome")
+    with open(path,"rb") as original:
+        assert original.read()==data
+    key("Escape")
+    bad=os.environ["HOME"]+"/bad.installapps.json"
+    with open(bad,"w") as invalid:
+        invalid.write("{")
+    press("Importar")
+    go("Arquivo do perfil")
+    type_text(bad)
+    press("Conferir arquivo")
+    contains("Confira formato")
+    key("Escape")
     press("Importar")
     go("Arquivo do perfil")
     type_text(path)
@@ -195,6 +214,11 @@ def transfer():
     model()
     versioning()
     sequence()
+    key("ctrl+q")
+    assert app.wait(5)==0
+    launch()
+    seen("Bruno  ▾")
+    interruption()
     key("ctrl+q")
     assert app.wait(5)==0
 
@@ -358,7 +382,7 @@ def execute():
 def sequence():
     print("Ordenação, falha e cancelamento",flush=True)
     script("Falha","exit 3")
-    script("Espera","printf aguardando; sleep 50")
+    script("Espera",'echo $$ > "$HOME/fixture.pid"; exec sleep 6')
     key("alt+3")
     press("Novo grupo")
     go("Nome do grupo")
@@ -391,8 +415,10 @@ def sequence():
     press("Revisar instalação")
     execute()
     seen("Cancelar instalação")
+    pid=waiting_process()
     press("Cancelar instalação")
     press("Interromper")
+    wait(lambda:not still_running(pid))
     refocus()
     seen("Resultado")
     contains("Cancelada")
@@ -482,6 +508,38 @@ def inline_agent():
     press("Descartar")
     refocus()
     seen("Exemplo · Meu chat")
+
+def still_running(pid):
+    from pathlib import Path
+    try:
+        return Path("/proc",str(pid),"stat").read_text().split()[2]!="Z"
+    except FileNotFoundError:
+        return False
+
+def waiting_process():
+    from pathlib import Path
+    marker=Path(os.environ["HOME"],"fixture.pid")
+    pid=wait(lambda:int(marker.read_text()) if marker.exists() and marker.stat().st_size else None)
+    marker.unlink()
+    assert still_running(pid)
+    return pid
+
+def interruption():
+    print("Reabertura após interrupção",flush=True)
+    key("alt+2")
+    mark("Espera · Meu chat")
+    press("Revisar instalação")
+    execute()
+    pid=waiting_process()
+    app.kill()
+    app.wait(5)
+    launch()
+    seen("Bruno  ▾")
+    key("alt+5")
+    contains("Interrompida")
+    contains("Cancelada")
+    wait(lambda:not still_running(pid),10)
+    assert not os.path.exists(os.environ["HOME"]+"/fixture.pid")
 
 if __name__=="__main__":
     try:
