@@ -203,6 +203,29 @@ pub(super) fn query(cmd: &mut Command, data: Option<&str>) -> Result<String> {
 }
 
 pub struct Bash(pub super::system::Linux);
+
+/// O nome em /proc permite ao Bash abrir a descrição sem expor um caminho
+/// gravável. O kernel recusa inclusive gravações feitas pelo próprio usuário.
+fn sealed(bytes: &[u8]) -> Result<File> {
+    use nix::fcntl::{FcntlArg, SealFlag, fcntl};
+    use nix::sys::memfd::{MFdFlags, memfd_create};
+    let fd = memfd_create(
+        "installapps",
+        MFdFlags::MFD_CLOEXEC | MFdFlags::MFD_ALLOW_SEALING,
+    )
+    .map_err(|_| problem())?;
+    let mut file = File::from(fd);
+    file.set_permissions(fs::Permissions::from_mode(0o600))
+        .map_err(storage)?;
+    file.write_all(bytes).map_err(storage)?;
+    let seals = SealFlag::F_SEAL_WRITE
+        | SealFlag::F_SEAL_GROW
+        | SealFlag::F_SEAL_SHRINK
+        | SealFlag::F_SEAL_SEAL;
+    fcntl(&file, FcntlArg::F_ADD_SEALS(seals)).map_err(|_| problem())?;
+    Ok(file)
+}
+
 impl Runner for Bash {
     fn run(
         &self,
@@ -217,10 +240,7 @@ impl Runner for Bash {
             return Err(problem());
         }
         let tmp = tempfile::tempdir().map_err(storage)?;
-        let mut script = tempfile::tempfile_in(tmp.path()).map_err(storage)?;
-        script
-            .write_all(r.content.bash.as_bytes())
-            .map_err(storage)?;
+        let script;
         let token = Id::new_v4().to_string();
         let mut cmd;
         let mut input = None;
@@ -242,6 +262,7 @@ impl Runner for Bash {
             if r.content.target.destination != Destination::Direct {
                 return Err(problem());
             }
+            script = sealed(r.content.bash.as_bytes())?;
             cmd = command("/bin/bash");
             cmd.current_dir(tmp.path())
                 .args(["--noprofile", "--norc"])

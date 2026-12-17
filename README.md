@@ -51,3 +51,5 @@ cargo test --workspace --locked
 Atalhos incluem Alt+1…7 para seções, Ctrl+N para criar, Ctrl+S para salvar, Alt+↑ ou Alt+↓ para ordenar uma fila, Esc para voltar, F1 para ajuda.
 
 Para medir cobertura instale `rustup component add llvm-tools-preview` e `cargo install cargo-llvm-cov --version 0.9.4 --locked`. Rode `./scripts/coverage.sh`. O relatório fica em coverage/ com resumo, tabela e LCOV. O script inclui o aplicativo instrumentado no teste gráfico.
+
+Na execução direta, use Linux com /proc e suporte a memfd e selos. Essa proteção mantém os bytes revisados estáveis. O restante do sistema continua acessível ao script.

@@ -292,3 +292,27 @@ fn validation_and_conflicts() {
     api.save_context(p, 8, None).unwrap();
     assert!(api.context(p).unwrap().facts.is_empty());
 }
+
+#[test]
+fn script_descriptor_cannot_be_changed_during_execution() {
+    let dir = tempfile::tempdir().unwrap();
+    let api = connect(dir.path()).unwrap();
+    let p = api.create("Selos").unwrap().data.profile.id;
+    let s = Id::new_v4();
+    let d = draft(
+        "Bytes",
+        r#"if printf '\n' >> "$0"; then exit 42; fi
+printf 'inalterado'
+"#,
+    );
+    api.apply(p, 0, save(s, d)).unwrap();
+    let r = api
+        .execute(
+            consent(api.plan(p, &[s]).unwrap()),
+            &AtomicBool::new(false),
+            &mut |_| {},
+        )
+        .unwrap();
+    assert_eq!(r.results[0].code, Some(0));
+    assert!(r.results[0].log.contains("inalterado"));
+}
