@@ -110,12 +110,15 @@ pub fn time(t: i64) -> String {
         .map(|s| s.to_string())
         .unwrap_or_else(|_| "Data desconhecida".into())
 }
-pub fn theme(css: &gtk::CssProvider, t: Theme) {
-    let colors = match t {
+fn palette(t: Theme) -> &'static str {
+    match t {
         Theme::Graphite => "111418 1C2128 F3F6FA B8C2D0 81D6BA 0A211B FF9B97",
         Theme::Paper => "F5F6F8 FFFFFF 17212D 475569 174EAB FFFFFF A71F32",
         Theme::Ocean => "071B2A 102C40 EEF8FF B5D1E4 80CDFD 062035 FFAAA3",
-    };
+    }
+}
+pub fn theme(css: &gtk::CssProvider, t: Theme) {
+    let colors = palette(t);
     let vars: String = ["bg", "surface", "fg", "muted", "accent", "on", "err"]
         .iter()
         .zip(colors.split_whitespace())
@@ -168,4 +171,40 @@ pub fn diff(old: &str, new: &str) -> String {
             )
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn luminance(hex: &str) -> f64 {
+        let channel = |i| {
+            let c = u8::from_str_radix(&hex[i..i + 2], 16).unwrap() as f64 / 255.;
+            if c <= 0.04045 {
+                c / 12.92
+            } else {
+                ((c + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4)
+    }
+    #[test]
+    fn contrast() {
+        for theme in [Theme::Graphite, Theme::Paper, Theme::Ocean] {
+            let l: Vec<_> = palette(theme).split_whitespace().map(luminance).collect();
+            for (fg, bg) in [
+                (2, 0),
+                (2, 1),
+                (3, 0),
+                (3, 1),
+                (4, 0),
+                (4, 1),
+                (5, 4),
+                (6, 0),
+                (6, 1),
+            ] {
+                let ratio = (l[fg].max(l[bg]) + 0.05) / (l[fg].min(l[bg]) + 0.05);
+                assert!(ratio >= 4.5, "{theme:?} {fg}/{bg}: {ratio}");
+            }
+        }
+    }
 }

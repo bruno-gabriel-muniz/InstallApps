@@ -64,6 +64,26 @@ fn draw(u: &Ui, b: &Panel, q: &Queue, groups: bool, dirty: &Rc<Cell<bool>>) {
                 w.set_sensitive(false);
                 w.set_label(if offset < 0 { "Primeiro" } else { "Último" })
             }
+            if offset != 0 && w.is_sensitive() {
+                let keys = gtk::EventControllerKey::new();
+                let trigger = w.downgrade();
+                let direction = if offset < 0 {
+                    gtk::gdk::Key::Up
+                } else {
+                    gtk::gdk::Key::Down
+                };
+                keys.connect_key_pressed(move |_, key, _, mods| {
+                    if mods.contains(gtk::gdk::ModifierType::ALT_MASK)
+                        && key == direction
+                        && let Some(button) = trigger.upgrade()
+                    {
+                        button.emit_clicked();
+                        return glib::Propagation::Stop;
+                    }
+                    glib::Propagation::Proceed
+                });
+                r.add_controller(keys);
+            }
         }
     }
 }

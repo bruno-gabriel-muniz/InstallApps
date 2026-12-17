@@ -12,4 +12,4 @@ export HOME=$root XDG_DATA_HOME=$root/data XDG_CONFIG_HOME=$root/config XDG_CACH
 mkdir -m700 "$XDG_RUNTIME_DIR"
 export GDK_BACKEND=x11 GTK_A11Y=atspi GSK_RENDERER=cairo GSETTINGS_BACKEND=memory
 unset DBUS_SESSION_BUS_ADDRESS WAYLAND_DISPLAY
-timeout 240 dbus-run-session -- xvfb-run -a -s '-screen 0 1280x900x24' python3 scripts/accessibility.py
+timeout 240 dbus-run-session -- xvfb-run -a -s '-screen 0 1280x900x24' /usr/bin/python3 scripts/accessibility.py

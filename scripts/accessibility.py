@@ -3,6 +3,9 @@ import os
 import subprocess
 import time
 import pyatspi as at
+import gi
+gi.require_version("Gdk","4.0")
+from gi.repository import Gdk, GLib
 
 desktop = at.Registry.getDesktop(0)
 def nodes(root):
@@ -118,7 +121,15 @@ def main():
     seen("Copiar solicitação")
     press("Copiar solicitação")
     go("Colar ou digitar resposta")
-    type_text("printf '%s\\n' 'Exemplo concluído'")
+    clipboard=Gdk.Display.open(os.environ["DISPLAY"]).get_clipboard()
+    sample="printf '%s\\n' 'Exemplo concluído'"
+    clipboard.set(sample)
+    key("ctrl+v")
+    def pasted():
+        while GLib.MainContext.default().iteration(False):
+            pass
+        return focused().queryText().getText(0,-1)==sample
+    wait(pasted)
     mark("Tratar como Bash puro")
     press("Analisar resposta")
     seen("Usar no editor")
@@ -177,8 +188,265 @@ def transfer():
     seen("Copia  ▾")
     key("alt+2")
     seen("Exemplo · Meu chat")
+    settings()
+    privacy()
+    model()
+    versioning()
+    sequence()
     key("ctrl+q")
     assert app.wait(5)==0
+
+def refocus():
+    x("search","--onlyvisible","--name","InstallApps$","windowfocus")
+    if not focused():
+        key("Tab")
+
+def contains(fragment):
+    return wait(lambda:next((w for w in all_nodes() if fragment in w.name),None))
+
+def select(name,steps):
+    go(name)
+    key("space")
+    for _ in range(abs(steps)):
+        key("Down" if steps>0 else "Up")
+    key("Return")
+
+def settings():
+    print("Ajuda, temas e proteção",flush=True)
+    key("F1")
+    seen("Buscar na ajuda")
+    key("ctrl+f")
+    type_text("Git")
+    seen("Git e versões")
+    key("Escape")
+    seen("Adicionar a grupo")
+    key("alt+7")
+    seen("Salvar preferências")
+    select("Aparência",1)
+    mark("Usar pré-prompt por padrão")
+    key("ctrl+s")
+    seen("Preferências salvas.")
+    select("Aparência",1)
+    key("ctrl+s")
+    seen("Preferências salvas.")
+    x("search","--onlyvisible","--name","InstallApps$","windowsize","700","520")
+    seen("Menu")
+    key("alt+2")
+    press("Novo script")
+    go("Nome")
+    type_text("Pendente")
+    go("Escrever código Bash")
+    type_text("true")
+    key("Return")
+    type_text("false")
+    key("alt+3")
+    seen("Continuar editando")
+    key("Escape")
+    refocus()
+    seen("Salvar versão")
+    key("alt+3")
+    press("Descartar")
+    refocus()
+    seen("Novo grupo")
+    x("search","--onlyvisible","--name","InstallApps$","windowsize","1180","760")
+
+def privacy():
+    print("Contexto local",flush=True)
+    key("alt+1")
+    press("Minha máquina")
+    press("Pular")
+    press("Minha máquina")
+    press("Detectar neste computador")
+    seen("Detectar seleção")
+    mark("Arquitetura · plataforma")
+    press("Detectar seleção")
+    seen("Usar selecionados no formulário")
+    mark(contains("Arquitetura · anterior").name)
+    press("Usar selecionados no formulário")
+    refocus()
+    go("Distribuição")
+    type_text("SENTINELA")
+    key("ctrl+s")
+    contains("Dados locais salvos")
+    key("alt+2")
+    press("Editar")
+    press("Pedir à IA")
+    seen("Preparar solicitação")
+    go("O que deseja instalar ou mudar?")
+    type_text("Revisar")
+    press("Preparar solicitação")
+    seen("Copiar solicitação")
+    content=go("Solicitação completa").queryText().getText(0,-1)
+    assert "Considere a máquina" not in content and "SENTINELA" not in content
+    key("Escape")
+    mark("Usar pré-prompt")
+    press("Escolher dados para este pedido")
+    seen("Incluir na prévia")
+    mark("Distribuição · SENTINELA")
+    press("Incluir na prévia")
+    refocus()
+    press("Preparar solicitação")
+    content=go("Solicitação completa").queryText().getText(0,-1)
+    assert "SENTINELA" in content and "<<<DADOS" in content
+    key("Escape")
+    key("Escape")
+    key("alt+1")
+    press("Minha máquina")
+    press("Apagar contexto local")
+    press("Apagar")
+    refocus()
+    seen("Contexto apagado.")
+
+def versioning():
+    print("Edição da cópia, versões e original",flush=True)
+    key("alt+2")
+    press("Editar")
+    go("Descrição")
+    type_text("Na copia")
+    key("ctrl+s")
+    contains("Versão salva.")
+    press("Versões")
+    contains("Versão 2")
+    press("Restaurar como nova versão")
+    press("Restaurar")
+    refocus()
+    seen("Salvar versão")
+    key("ctrl+s")
+    contains("Versão salva.")
+    key("alt+6")
+    press("Abrir")
+    seen("Bruno  ▾")
+    key("alt+2")
+    press("Versões")
+    contains("Versão 1")
+    assert not any("Versão 2" in w.name for w in all_nodes())
+
+def script(name,body):
+    key("alt+2")
+    press("Novo script")
+    go("Nome")
+    type_text(name)
+    select("Destino de execução",1)
+    go("Escrever código Bash")
+    type_text(body)
+    key("ctrl+s")
+    contains("Versão salva.")
+
+def execute():
+    press("Confirmar instalação…")
+    mark("Revisei os scripts e autorizo esta execução")
+    press("Executar agora")
+    refocus()
+
+def sequence():
+    print("Ordenação, falha e cancelamento",flush=True)
+    script("Falha","exit 3")
+    script("Espera","printf aguardando; sleep 50")
+    key("alt+3")
+    press("Novo grupo")
+    go("Nome do grupo")
+    type_text("Sequencia")
+    press("Adicionar · Exemplo")
+    press("Adicionar · Espera")
+    press("Adicionar · Falha")
+    go("Subir")
+    key("alt+Up")
+    seen("1. Espera")
+    key("alt+Down")
+    seen("2. Espera")
+    key("alt+Down")
+    seen("2. Falha")
+    key("ctrl+s")
+    seen("Sequencia · 3 scripts")
+    mark("Essenciais · 1 scripts")
+    mark("Sequencia · 3 scripts")
+    press("Revisar instalação")
+    contains("3 passos · 1 duplicatas removidas")
+    execute()
+    seen("Resultado")
+    contains("Falhou")
+    contains("Ignorada")
+    press("Revisar novamente")
+    seen("Confirmar instalação…")
+    key("Escape")
+    key("alt+2")
+    mark("Espera · Meu chat")
+    press("Revisar instalação")
+    execute()
+    seen("Cancelar instalação")
+    press("Cancelar instalação")
+    press("Interromper")
+    refocus()
+    seen("Resultado")
+    contains("Cancelada")
+    key("alt+5")
+    press("Abrir execução")
+    contains("Cancelada")
+
+
+def model():
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    import json
+    import threading
+    print("Modelo isolado e troca de agente",flush=True)
+    prompts=[]
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            assert self.path=="/api/chat"
+            body=json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            assert body["stream"] is False and body["model"]=="local"
+            prompts.append(body["messages"][0]["content"])
+            reply={"message":{"content":"Texto\n```bash\nprintf teste"+str(len(prompts))+"\n```"}}
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(json.dumps(reply).encode())
+
+    # O bind exclusivo deve ocorrer antes de configurar o agente.
+    with HTTPServer(("127.0.0.1",11434),Handler) as server:
+        worker=threading.Thread(target=server.serve_forever,daemon=True)
+        worker.start()
+        key("alt+4")
+        press("Novo agente")
+        go("Nome do agente")
+        type_text("Modelo")
+        select("Tipo",1)
+        go("Modelo")
+        type_text("local")
+        key("ctrl+s")
+        seen("Agente salvo.")
+        key("alt+2")
+        press("Trocar agente")
+        go("Agente")
+        key("space")
+        key("End")
+        key("Return")
+        seen("Modelo")
+        press("Aplicar")
+        seen("Exemplo · Modelo")
+        refocus()
+        press("Editar")
+        for i in [1,2]:
+            press("Pedir à IA")
+            go("O que deseja instalar ou mudar?")
+            type_text("Modificar")
+            press("Preparar solicitação")
+            seen("Enviar ao modelo")
+            assert len(prompts)==i-1
+            press("Enviar ao modelo")
+            seen("Diferenças")
+            assert "Modificar" in prompts[-1] and "SENTINELA" not in prompts[-1]
+            if i==1:
+                press("Descartar proposta")
+                assert "teste1" not in go("Escrever código Bash").queryText().getText(0,-1)
+            else:
+                press("Usar no editor")
+                assert "teste2" in go("Escrever código Bash").queryText().getText(0,-1)
+        key("alt+2")
+        press("Descartar")
+        refocus()
+        server.shutdown()
+        worker.join(5)
+
 
 if __name__=="__main__":
     try:

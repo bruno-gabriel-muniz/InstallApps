@@ -6,7 +6,7 @@ const HELP: &[(&str, &str)] = &[
     ),
     (
         "Atalhos",
-        "Tab e Shift+Tab percorrem controles. Setas escolhem opções. Espaço marca, Enter ativa. F6 e Shift+F6 alternam regiões. Alt+1 a 7 navega. Esc ou Alt+← volta. Ctrl+N cria, Ctrl+S salva, Ctrl+F busca, F1 ou Ctrl+? abre ajuda. Ctrl+C e Ctrl+V copiam e colam. Use Indentar para quatro espaços.",
+        "Tab e Shift+Tab percorrem controles. Setas escolhem opções. Espaço marca, Enter ativa. F6 e Shift+F6 alternam regiões. Alt+1 a 7 navega. Esc ou Alt+← volta. Alt+↑ e Alt+↓ movem o item na fila. Ctrl+N cria, Ctrl+S salva, Ctrl+F busca, F1 ou Ctrl+? abre ajuda. Ctrl+C e Ctrl+V copiam e colam. Use Indentar para quatro espaços.",
     ),
     (
         "Script e Bash",
