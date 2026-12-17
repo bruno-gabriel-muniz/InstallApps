@@ -67,3 +67,5 @@ O driver usa eventos X11 e observa a árvore AT-SPI. A área de transferência d
 
 ## Cobertura
 A CI no Ubuntu 24.04 fixa Rust e cargo-llvm-cov, compila a documentação e executa scripts/coverage.sh. A medição usa show-env para instrumentar os pacotes, os testes e o binário executado sob AT-SPI. O relatório agrupa LF e LH de cada arquivo LCOV, com todas as linhas de produção, inclusive a GUI. A tabela report.txt permite conferir a soma global. Ausência de instrumentação ou de execução faz falhar. Metas são 95% no núcleo, 90% em infra e 85% no conjunto. Não há piso isolado no desktop. A CI publica os artefatos mesmo em falha. Para investigar uma falha compare o nome do caso e a árvore AT-SPI exibida com a tela esperada, reproduza o comando localmente e adicione regressão antes da correção.
+
+Regressão S04 → S08. A lista de agentes era construída apenas ao abrir o formulário e ficava desatualizada ao cadastrar sem sair. As listas abertas agora recebem o novo agente e o salvamento lê a seleção no modelo corrente. O teste inline_agent conserva o rascunho na volta.

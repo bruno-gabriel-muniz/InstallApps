@@ -379,7 +379,7 @@ pub fn edit(u: &Ui, s: Option<Script>, override_draft: Option<Draft>) {
         let u = u.clone();
         move |_| {
             let Some(draft) = form.read(&u) else { return };
-            let agent = selected(&m, &form.agent).map(|a| a.id);
+            let agent = selected(&u.data(), &form.agent).map(|a| a.id);
             u.change(
                 Change::Save {
                     script,
@@ -402,7 +402,7 @@ pub fn edit(u: &Ui, s: Option<Script>, override_draft: Option<Draft>) {
 fn assistant(u: &Ui, f: Form) {
     let Some(d) = f.read(u) else { return };
     let m = u.data();
-    let b=u.page("1 de 3 · Pedido",&format!("Destino: {}. Nenhum dado automático incluído. Avatar e modelo recebem apenas a prévia confirmada.",target(d.target.destination)));
+    let b=u.page("1 de 3 · Pedido",&format!("Destino: {}. Nenhum dado automático incluído. O agente e o modelo recebem apenas a prévia confirmada.",target(d.target.destination)));
     let agents = agents_list(&b, &m, selected(&m, &f.agent).map(|a| a.id));
     button(&b, "Cadastrar agente", cb!(u=>profiles::agent(&u,None)));
     let goal = area(&b, "O que deseja instalar ou mudar?", "", true);
@@ -438,7 +438,7 @@ fn assistant(u: &Ui, f: Form) {
         &b,
         "Preparar solicitação",
         cb!(u=>{
-        let Some(agent)=selected(&u.data(),&agents)else{u.say("Escolha ou cadastre um agente. Volte ao pedido após cadastrar.");return};
+        let Some(agent)=selected(&u.data(),&agents)else{u.say("Escolha ou cadastre um agente.");return};
         let req=Request{agent,goal:text(&goal),base:f.base.clone(),context:facts.borrow().clone(),preamble:on.is_active().then(||text(&pre))};
         let form=f.clone();
         u.task(move|a|a.compose(&req),move|u,p|confer(u,form,p))

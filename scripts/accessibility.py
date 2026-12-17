@@ -188,6 +188,8 @@ def transfer():
     seen("Copia  ▾")
     key("alt+2")
     seen("Exemplo · Meu chat")
+    inline_agent()
+    print("Retorno do cadastro validado",flush=True)
     settings()
     privacy()
     model()
@@ -447,6 +449,24 @@ def model():
         server.shutdown()
         worker.join(5)
 
+
+def inline_agent():
+    print("Cadastro dentro do pedido",flush=True)
+    press("Novo script")
+    go("Nome")
+    type_text("Temporario")
+    select("Destino de execução",1)
+    press("Pedir à IA")
+    press("Cadastrar agente")
+    go("Nome do agente")
+    type_text("Outro")
+    key("ctrl+s")
+    seen("Agente salvo.")
+    seen("Outro")
+    key("alt+2")
+    press("Descartar")
+    refocus()
+    seen("Exemplo · Meu chat")
 
 if __name__=="__main__":
     try:

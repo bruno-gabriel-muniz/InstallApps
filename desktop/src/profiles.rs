@@ -352,7 +352,7 @@ pub fn agent(u: &Ui, a: Option<Agent>) {
 pub fn agents_list(b: &Panel, m: &Model, current: Option<Id>) -> gtk::DropDown {
     let mut list = vec!["Sem agente"];
     list.extend(m.agents.iter().map(|a| a.name.as_str()));
-    choice(
+    let w = choice(
         b,
         "Agente",
         &list,
@@ -360,7 +360,9 @@ pub fn agents_list(b: &Panel, m: &Model, current: Option<Id>) -> gtk::DropDown {
             .iter()
             .position(|a| Some(a.id) == current)
             .map_or(0, |i| i + 1),
-    )
+    );
+    w.set_widget_name("agent-selection");
+    w
 }
 pub fn selected(m: &Model, w: &gtk::DropDown) -> Option<Agent> {
     m.agents

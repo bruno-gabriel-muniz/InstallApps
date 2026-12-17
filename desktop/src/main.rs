@@ -336,6 +336,24 @@ impl Ui {
         self.model.borrow().as_ref().unwrap().clone()
     }
     fn install(&self, m: Model) {
+        if self
+            .model
+            .borrow()
+            .as_ref()
+            .is_some_and(|old| old.profile.id == m.profile.id && old.agents.len() < m.agents.len())
+        {
+            let mut names = vec!["Sem agente"];
+            names.extend(m.agents.iter().map(|a| a.name.as_str()));
+            let list = gtk::StringList::new(&names);
+            for frame in self.frames.borrow().iter() {
+                if let Some(w) = find(&frame.root.clone().upcast(), "agent-selection")
+                    .and_downcast::<gtk::DropDown>()
+                {
+                    w.set_model(Some(&list));
+                    w.set_selected(m.agents.len() as u32);
+                }
+            }
+        }
         self.profile.set_visible(true);
         self.profile.set_label(&format!(
             "{}  ▾",
