@@ -1,0 +1,24 @@
+<interface>
+  <object class="GtkBox" id="root">
+    <property name="orientation">vertical</property>
+    <child><object class="GtkBox" id="header">
+      <style><class name="header"/></style>
+      <property name="spacing">12</property>
+      <child><object class="GtkButton" id="menu"><property name="label">Menu</property></object></child>
+      <child><object class="GtkImage"><property name="icon-name">application-x-executable-symbolic</property></object></child>
+      <child><object class="GtkLabel"><property name="label">InstallApps</property><style><class name="brand"/></style></object></child>
+      <child><object class="GtkButton" id="profile"/></child>
+      <child><object class="GtkBox"><property name="hexpand">true</property></object></child>
+      <child><object class="GtkSpinner" id="busy"/></child>
+      <child><object class="GtkButton" id="activity"/></child>
+      <child><object class="GtkButton" id="help"><property name="label">Ajuda  F1</property></object></child>
+    </object></child>
+    <child><object class="GtkBox">
+      <property name="vexpand">true</property>
+      <child><object class="GtkBox" id="nav"><property name="orientation">vertical</property><property name="spacing">8</property><style><class name="nav"/></style></object></child>
+      <child><object class="GtkBox" id="body"><property name="orientation">vertical</property><property name="hexpand">true</property></object></child>
+    </object></child>
+    <child><object class="GtkLabel" id="message"><property name="wrap">true</property><property name="xalign">0</property><property name="max-width-chars">64</property><style><class name="message"/></style></object></child>
+    <child><object class="GtkLabel" id="foot"><property name="xalign">0</property><property name="ellipsize">end</property><style><class name="foot"/></style></object></child>
+  </object>
+</interface>

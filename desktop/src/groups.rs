@@ -1,0 +1,215 @@
+use super::*;
+type Queue = Rc<RefCell<Vec<Id>>>;
+fn title(m: &Model, id: Id, groups: bool) -> String {
+    if groups {
+        m.groups.iter().find(|g| g.id == id).map(|g| g.name.clone())
+    } else {
+        m.scripts
+            .iter()
+            .find(|s| s.id == id)
+            .map(|s| s.head.content.name.clone())
+    }
+    .unwrap_or_default()
+}
+fn draw(u: &Ui, b: &Panel, q: &Queue, groups: bool, dirty: &Rc<Cell<bool>>) {
+    clear(b);
+    let ids = q.borrow().clone();
+    if ids.is_empty() {
+        label(
+            b,
+            if groups {
+                "Marque grupos para montar uma sequência."
+            } else {
+                "Adicione scripts disponíveis."
+            },
+        );
+    }
+    for (i, id) in ids.iter().enumerate() {
+        let c = card(b);
+        heading(&c, &format!("{}. {}", i + 1, title(&u.data(), *id, groups)));
+        let r = row();
+        c.append(&r);
+        for (offset, name) in [
+            (-1, "Subir"),
+            (1, "Descer"),
+            (
+                0,
+                if groups {
+                    "Remover da seleção"
+                } else {
+                    "Retirar"
+                },
+            ),
+        ] {
+            let j = i.saturating_add_signed(offset);
+            let weak = b.downgrade();
+            let w = button(
+                &r,
+                name,
+                cb!(u,q,dirty=>{
+                if offset==0{q.borrow_mut().remove(i);}else{q.borrow_mut().swap(i,j);}
+                dirty.set(true);
+                if let Some(panel)=weak.upgrade(){
+                draw(&u,&panel,&q,groups,&dirty);
+                let pos=j.min(q.borrow().len().saturating_sub(1));
+                if let Some(w)=find(&panel.upcast(),&format!("move{pos}")){w.grab_focus();}
+                u.say(&format!("Sequência atualizada · posição {}",pos+1));
+                }
+                }),
+            );
+            if offset == 0 {
+                w.set_widget_name(&format!("move{i}"))
+            }
+            if offset != 0 && (i == j || j >= ids.len()) {
+                w.set_sensitive(false);
+                w.set_label(if offset < 0 { "Primeiro" } else { "Último" })
+            }
+        }
+    }
+}
+pub fn groups(u: &Ui) {
+    let b = u.page(
+        "Grupos",
+        "Marque um ou mais grupos. A fila segue a ordem de seleção.",
+    );
+    primary(&b, "Novo grupo", cb!(u=>edit(&u,None)));
+    let search = entry(&b, "Pesquisar", "");
+    search.set_widget_name("search");
+    let q: Queue = Rc::default();
+    let queue = col();
+    let flag: Rc<Cell<bool>> = Rc::default();
+    let m = u.data();
+    for g in m.groups.clone() {
+        let c = card(&b);
+        let w = check(
+            &c,
+            &format!("{} · {} scripts", g.name, g.scripts.len()),
+            false,
+        );
+        let id = g.id;
+        let names = g
+            .scripts
+            .iter()
+            .map(|s| title(&m, *s, false))
+            .collect::<Vec<_>>()
+            .join(" → ");
+        label(
+            &c,
+            if names.is_empty() {
+                "Edite para adicionar scripts."
+            } else {
+                &names
+            },
+        );
+        let r = row();
+        c.append(&r);
+        button(&r, "Editar grupo", cb!(u,g=>edit(&u,Some(g.clone()))));
+        button(
+            &r,
+            "Excluir grupo",
+            cb!(u,g=>u.confirm(&format!("Excluir {}? Os scripts serão preservados.",g.name),"Excluir",cb!(u=>u.change(Change::RemoveGroup(id),|u|u.reset(2))))),
+        );
+        let render = cb!(u,queue,q,flag=>draw(&u,&queue,&q,true,&flag));
+        let order = q.clone();
+        w.connect_toggled(move |w| {
+            order.borrow_mut().retain(|x| *x != id);
+            if w.is_active() {
+                order.borrow_mut().push(id)
+            }
+            render()
+        });
+        search.connect_changed(move |e| {
+            c.set_visible(g.name.to_lowercase().contains(&e.text().to_lowercase()))
+        });
+    }
+    heading(&b, "Fila de grupos");
+    b.append(&queue);
+    draw(u, &queue, &q, true, &flag);
+    button(
+        &b,
+        "Revisar instalação",
+        cb!(u=>{
+        let ids=q.borrow().iter().flat_map(|id|m.groups.iter().find(|g|g.id==*id).unwrap().scripts.clone()).collect();
+        review::plan(&u,ids)
+        }),
+    );
+}
+pub fn edit(u: &Ui, g: Option<Group>) {
+    let b = u.page(
+        "Organizar grupo",
+        "Adicione cada script uma vez e ajuste a ordem de instalação.",
+    );
+    let n = entry(&b, "Nome do grupo", g.as_ref().map_or("", |g| &g.name));
+    n.grab_focus();
+    let id = g.as_ref().map_or_else(Id::new_v4, |g| g.id);
+    let q = Rc::new(RefCell::new(g.map_or_else(Vec::new, |g| g.scripts)));
+    let save = primary(
+        &b,
+        "Salvar grupo",
+        cb!(u,q=>u.change(Change::PutGroup(Group{id,name:n.text().into(),scripts:q.borrow().clone()}),|u|u.reset(2))),
+    );
+    let dirty = u.watch(&save);
+    let lists = Panel::new(
+        if u.win.width() < 1040 {
+            gtk::Orientation::Vertical
+        } else {
+            gtk::Orientation::Horizontal
+        },
+        16,
+    );
+    b.append(&lists);
+    let left = col();
+    let right = col();
+    left.set_hexpand(true);
+    right.set_hexpand(true);
+    lists.append(&left);
+    lists.append(&right);
+    heading(&left, "Disponíveis");
+    heading(&right, "Ordem de instalação");
+    let search = entry(&left, "Buscar", "");
+    search.set_widget_name("search");
+    let out = col();
+    right.append(&out);
+    draw(u, &out, &q, false, &dirty);
+    for s in u.data().scripts.clone() {
+        let id = s.id;
+        let name = s.head.content.name;
+        let w = button(
+            &left,
+            &format!("Adicionar · {name}"),
+            cb!(u,q,out,dirty=>{
+            if q.borrow().contains(&id){u.say("Script já incluído.");return}
+            q.borrow_mut().push(id);dirty.set(true);draw(&u,&out,&q,false,&dirty);u.say("Script incluído.");
+            }),
+        );
+        search.connect_changed(move |e| {
+            w.set_visible(name.to_lowercase().contains(&e.text().to_lowercase()))
+        });
+    }
+    button(&b, "Cancelar", cb!(u=>u.back()));
+}
+pub fn add(u: &Ui, ids: Vec<Id>) {
+    if ids.is_empty() {
+        u.say("Marque pelo menos um script.");
+        return;
+    }
+    let (d, b) = u.dialog("Adicionar a grupo");
+    let m = u.data();
+    let mut names = vec!["Criar grupo"];
+    names.extend(m.groups.iter().map(|g| g.name.as_str()));
+    let pick = choice(&b, "Grupo", &names, 0);
+    let name = entry(&b, "Nome do novo grupo", "");
+    button(&b, "Cancelar", cb!(d=>d.close()));
+    primary(
+        &b,
+        "Adicionar ao fim",
+        cb!(u,d=>{
+        let mut group=m.groups.get((pick.selected() as usize).wrapping_sub(1)).cloned().unwrap_or_else(||Group{id:Id::new_v4(),name:name.text().into(),scripts:vec![]});
+        let before=group.scripts.len();
+        for id in &ids{if !group.scripts.contains(id){group.scripts.push(*id)}}
+        let n=group.scripts.len()-before;let skipped=ids.len()-n;
+        d.close();u.change(Change::PutGroup(group),move|u|{u.reset(2);u.say(&format!("{n} adicionados · {skipped} duplicados."))})
+        }),
+    );
+    d.present()
+}

@@ -38,3 +38,21 @@ Dados em $XDG_DATA_HOME/installapps ou ~/.local/share/installapps. Host usa ID e
 [Distrobox](https://distrobox.it/) compartilha recursos. Para evitar partida implícita pelo [enter](https://distrobox.it/usage/distrobox-enter/), a rota usa podman --remote=false info e ps com label manager=distrobox e exec -i por ID completo. Confere UID, HOME, Bash, /proc e setsid. O supervisor recebe o script por pipe, abre descritor, remove o arquivo, usa setsid e stdin nulo. Outra chamada exec sinaliza cancelamento por arquivo privado e aguarda remoção do diretório. O supervisor controla prazo, TERM e KILL. Perda do runtime pode impedir confirmação. Não testado em caixa real.
 
 Direto usa descritor em /proc de temporário sem nome, diretório por passo, Bash sem inicialização e stdin nulo. Ambiente PATH, LANG=C.UTF-8, HOME, DISPLAY, WAYLAND_DISPLAY, XDG_RUNTIME_DIR, DBUS_SESSION_BUS_ADDRESS, XDG_DATA_HOME, XDG_CONFIG_HOME, XDG_CACHE_HOME e XAUTHORITY quando presentes. Na caixa, PATH, LANG e HOME. O executor sinaliza o grupo, aguarda até três segundos e força encerramento. Descendentes fora do grupo podem sobreviver. Saída limitada a 256 KiB, fila de 16 blocos e espera limitada por pipes herdados. Não há sandbox ou reversão.
+
+## Jornadas GTK
+Cada quadro retém seus widgets durante a navegação interna. Saídas de workers voltam pelo contexto GLib com número de página. Trocar de tela invalida a entrega de tarefas anteriores. A instalação mantém canal separado. A preferência privada last contém o UUID do último perfil em dados XDG.
+
+|Telas|Intenção e diálogos|
+|---|---|
+|S00, S01|Criar ou reabrir, experimentar sem salvar, acessar grupos e última execução|
+|S02, S03|Filtrar, selecionar, editar, salvar, atribuir D01, arquivar D02, acrescentar D03, proteger edição D08|
+|S04, S05|Pedido, D10, conferência, proposta, diferenças, versões e restauração D02|
+|S06, S07|Selecionar grupos, ordenar fila e membros, excluir D02|
+|S08|Manter agente, testar modelo, definir padrão, remover D02|
+|S09, S10|Revisar plano, D04 autorizar uma vez, progresso, D05 interromper|
+|S11, S12|Resultado, logs, histórico e nova revisão|
+|S13, S14|Perfis, D06 nome, D07 exportação, prévia e cópia independente|
+|S15, S16|Tema, pré-prompt, tempo e ajuda pesquisável|
+|S17|Contexto opcional, detecção D09, edição, apagar D02|
+
+Alt+1…7 abre seções. F1, Ctrl+? ou Ctrl+/ abre ajuda. Ctrl+N cria, Ctrl+S salva, Ctrl+F procura. Ctrl+Q sai. F6 e Shift+F6 alternam regiões. Tab e Shift+Tab percorrem controles. Enter ativa, Espaço marca, setas escolhem opções. Esc e Alt+← voltam. Ctrl+C, Ctrl+V, Ctrl+Z e Ctrl+Shift+Z usam edição nativa.

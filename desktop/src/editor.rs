@@ -1,0 +1,534 @@
+use super::*;
+use profiles::{agents_list, selected};
+pub fn example() -> Draft {
+    Draft {
+        name: "Exemplo".into(),
+        description: "Demonstração local".into(),
+        bash: "printf '%s\\n' 'Exemplo concluído'".into(),
+        author: "Manual".into(),
+        target: Target {
+            destination: Destination::Direct,
+            distros: vec![],
+            arches: vec![],
+            requires: vec![],
+        },
+    }
+}
+fn join(v: &[String]) -> String {
+    if v.is_empty() {
+        "Qualquer".into()
+    } else {
+        v.join(", ")
+    }
+}
+fn split(e: &Entry) -> Vec<String> {
+    e.text()
+        .split([',', ' '])
+        .filter(|s| !s.is_empty())
+        .map(String::from)
+        .collect()
+}
+pub fn details(d: &Draft) -> String {
+    format!(
+        "{} · {} · {}\nDistribuições: {} · Arquiteturas: {} · Comandos: {}\n{}",
+        d.name,
+        d.author,
+        target(d.target.destination),
+        join(&d.target.distros),
+        join(&d.target.arches),
+        join(&d.target.requires),
+        d.description
+    )
+}
+pub fn checks(c: &Check) -> String {
+    format!(
+        "{}\n{}",
+        if c.blockers.is_empty() {
+            "✓ Sem bloqueios detectados".into()
+        } else {
+            format!("⚠ Bloqueado · {}", c.blockers.join(" · "))
+        },
+        c.warnings.join(" · ")
+    )
+}
+pub fn scripts(u: &Ui, focus: Option<Id>) {
+    let b = u.page(
+        "Scripts",
+        "Marque scripts para agrupá-los ou revisar uma instalação.",
+    );
+    primary(&b, "Novo script", cb!(u=>edit(&u,None,None)));
+    let search = entry(&b, "Buscar por nome ou descrição", "");
+    search.set_widget_name("search");
+    let m = u.data();
+    let filter = choice(
+        &b,
+        "Filtro de compatibilidade",
+        &["Todos", "Sem bloqueios", "Com bloqueios"],
+        0,
+    );
+    let mut agents = vec!["Todos os agentes", "Sem agente"];
+    agents.extend(m.agents.iter().map(|a| a.name.as_str()));
+    let by = choice(&b, "Filtrar por agente", &agents, 0);
+    button(
+        &b,
+        "Limpar filtros",
+        cb!(search,filter,by=>{search.set_text("");filter.set_selected(0);by.set_selected(0)}),
+    );
+    let list = col();
+    b.append(&list);
+    let selection = Rc::new(RefCell::new(Vec::new()));
+    let count = label(&b, "0 selecionados");
+    let mut marks = vec![];
+    if m.scripts.is_empty() {
+        label(&list, "Use Novo script para começar.");
+    }
+    let id = m.profile.id;
+    for s in m.scripts.clone() {
+        let c = card(&list);
+        let d = &s.head.content;
+        let agent = m
+            .agents
+            .iter()
+            .position(|a| Some(a.id) == s.agent)
+            .map_or(1, |i| i + 2);
+        let w = check(&c, &format!("{} · {}", d.name, agents[agent]), false);
+        marks.push(w.clone());
+        let script = s.id;
+        let selected = selection.clone();
+        let l = count.clone();
+        w.connect_toggled(move |w| {
+            selected.borrow_mut().retain(|v| *v != script);
+            if w.is_active() {
+                selected.borrow_mut().push(script)
+            }
+            l.set_text(&format!("{} selecionados", selected.borrow().len()))
+        });
+        if focus == Some(s.id) {
+            w.set_active(true);
+            w.grab_focus();
+        }
+        label(&c, &format!("{}\n{}", details(d), time(s.head.created_utc)));
+        let result = label(&c, "Verificando…");
+        let words = format!("{} {}", d.name, d.description).to_lowercase();
+        let compat = Rc::new(Cell::new(0));
+        let refresh = cb!(c,compat,search,by,filter=>c.set_visible(words.contains(&search.text().to_lowercase())&&(by.selected()==0||by.selected()==agent as u32)&&(filter.selected()==0||filter.selected()==compat.get())));
+        let f = refresh.clone();
+        search.connect_changed(move |_| f());
+        let f = refresh.clone();
+        filter.connect_selected_notify(move |_| f());
+        let f = refresh.clone();
+        by.connect_selected_notify(move |_| f());
+        let draft = d.clone();
+        u.task(
+            move |a| Ok((a.versions(id, script)?.len(), a.inspect(id, &draft))),
+            move |_, (n, r)| {
+                compat.set(if r.as_ref().is_ok_and(|c| c.blockers.is_empty()) {
+                    1
+                } else {
+                    2
+                });
+                result.set_text(&format!(
+                    "Versão {n} · {}",
+                    r.map_or_else(|e| e.message, |c| checks(&c))
+                ));
+                refresh()
+            },
+        );
+        let r = row();
+        c.append(&r);
+        button(&r, "Editar", cb!(u,s=>edit(&u,Some(s.clone()),None)));
+        button(&r, "Versões", cb!(u=>versions(&u,script)));
+        button(
+            &r,
+            "Trocar agente",
+            cb!(u,s=>{
+            let (dialog,b)=u.dialog("Trocar agente");label(&b,"Somente pedidos futuros mudam. A autoria é preservada.");
+            let m=u.data();let w=agents_list(&b,&m,s.agent);
+            button(&b,"Cancelar",cb!(dialog=>dialog.close()));
+            primary(&b,"Aplicar",cb!(u,dialog=>{dialog.close();u.change(Change::Assign{script,agent:profiles::selected(&m,&w).map(|a|a.id)},|u|u.reset(1))}));
+            dialog.present()
+            }),
+        );
+        button(
+            &r,
+            "Arquivar",
+            cb!(u=>u.confirm(&format!("Arquivar {} e remover dos grupos? O histórico permanece.",s.head.content.name),"Arquivar script",cb!(u=>u.change(Change::RemoveScript(script),|u|u.reset(1))))),
+        );
+    }
+    let r = row();
+    b.append(&r);
+    button(
+        &r,
+        "Adicionar a grupo",
+        cb!(u,selection=>groups::add(&u,selection.borrow().clone())),
+    );
+    button(
+        &r,
+        "Revisar instalação",
+        cb!(u=>review::plan(&u,selection.borrow().clone())),
+    );
+    button(&r, "Limpar", move || {
+        for w in &marks {
+            w.set_active(false)
+        }
+    });
+}
+pub fn versions(u: &Ui, script: Id) {
+    let id = u.data().profile.id;
+    u.task(move|a|a.versions(id,script),move|u,versions|{
+ let b=u.page("Versões","Restaurar abre o editor. Salve para criar outra versão.");
+ let current=u.data().scripts.iter().find(|s|s.id==script).cloned();
+ for (i,r) in versions.iter().enumerate(){
+ let c=card(&b);
+ heading(&c,&format!("Versão {} · {} · {} · {}",versions.len()-i,time(r.created_utc),r.content.author,r.commit.chars().take(10).collect::<String>()));
+ label(&c,&details(&r.content));area(&c,"Código",&r.content.bash,false);
+ button(&c,"Copiar código",cb!(r=>copy(&r.content.bash)));
+ if i!=0{
+ area(&c,"Diferenças para a atual",&diff(&r.content.bash,&versions[0].content.bash),false);
+ if let Some(s)=current.clone(){
+ button(&c,"Restaurar como nova versão",cb!(u,r=>u.confirm(&format!("Abrir {} no editor para restaurar? A atual permanece no histórico.",r.content.name),"Restaurar",cb!(u,r,s=>edit(&u,Some(s.clone()),Some(r.content.clone()))))));
+ }
+ }
+ }
+ })
+}
+#[derive(Clone)]
+struct Form {
+    name: Entry,
+    description: Entry,
+    code: gtk::TextView,
+    dest: gtk::DropDown,
+    distros: Entry,
+    arches: Entry,
+    requires: Entry,
+    author: Rc<RefCell<(String, String)>>,
+    agent: gtk::DropDown,
+    base: Option<Revision>,
+    dirty: Rc<Cell<bool>>,
+}
+impl Form {
+    fn destination(&self) -> Option<Destination> {
+        match self.dest.selected() {
+            1 => Some(Destination::Direct),
+            2 => Some(Destination::Distrobox),
+            _ => None,
+        }
+    }
+    fn read(&self, u: &Ui) -> Option<Draft> {
+        let Some(destination) = self.destination() else {
+            u.say("Escolha explicitamente o destino de execução.");
+            return None;
+        };
+        let bash = text(&self.code);
+        let a = self.author.borrow();
+        let author = if bash == a.1 || a.0 == "Manual" {
+            a.0.clone()
+        } else {
+            format!("{} + edição", a.0.chars().take(70).collect::<String>())
+        };
+        Some(Draft {
+            name: self.name.text().into(),
+            description: self.description.text().into(),
+            bash,
+            author,
+            target: Target {
+                destination,
+                distros: split(&self.distros),
+                arches: split(&self.arches),
+                requires: split(&self.requires),
+            },
+        })
+    }
+}
+pub fn edit(u: &Ui, s: Option<Script>, override_draft: Option<Draft>) {
+    let m = u.data();
+    let b = u.page(
+        if s.is_none() {
+            "Criar script"
+        } else {
+            "Editar script"
+        },
+        "Confira destino, requisitos e código. Salvar uma versão não instala nada.",
+    );
+    let name = entry(&b, "Nome", "");
+    name.grab_focus();
+    let description = entry(&b, "Descrição", "");
+    let agent = agents_list(
+        &b,
+        &m,
+        s.as_ref().map_or(m.settings.default_agent, |s| s.agent),
+    );
+    button(&b, "Gerenciar agentes", cb!(u=>profiles::agent(&u,None)));
+    let prefer_box = m.context.strategy == Strategy::PreferDistrobox
+        && m.context.preferred_box.is_some()
+        && !m.host.container;
+    let dest = choice(
+        &b,
+        "Destino de execução",
+        &["Escolha o destino", "Ambiente atual", "Distrobox"],
+        if prefer_box { 2 } else { 0 },
+    );
+    label(
+        &b,
+        "Prefira uma caixa ativa para dependências de usuário. Para Flatpak local escolha Ambiente atual. Sem caixa verificada o destino Distrobox fica pendente.",
+    );
+    let ask = Button::with_label("Pedir à IA");
+    describe(&ask, "Pedir à IA");
+    b.append(&ask);
+    let code = area(&b, "Escrever código Bash", "", true);
+    let r = row();
+    b.append(&r);
+    button(&r, "Desfazer", cb!(code=>code.buffer().undo()));
+    button(&r, "Refazer", cb!(code=>code.buffer().redo()));
+    button(
+        &r,
+        "Indentar",
+        cb!(code=>code.buffer().insert_at_cursor("    ")),
+    );
+    check(&r, "Quebra visual", true).connect_toggled({
+        let code = code.clone();
+        move |w| {
+            code.set_wrap_mode(if w.is_active() {
+                gtk::WrapMode::WordChar
+            } else {
+                gtk::WrapMode::None
+            })
+        }
+    });
+    heading(&b, "Onde pode rodar");
+    button(
+        &b,
+        "Escolher caixa em Minha máquina",
+        cb!(u=>machine::show(&u)),
+    );
+    label(
+        &b,
+        "Separe nomes por vírgula. Vazio significa Qualquer. Exemplos: ubuntu, x86_64, flatpak.",
+    );
+    let distros = entry(&b, "Distribuições", "");
+    let arches = entry(&b, "Arquiteturas", "");
+    let requires = entry(&b, "Comandos necessários", "");
+    let base = s.as_ref().map(|s| s.head.clone());
+    let mut a = ("Manual".into(), String::new());
+    if let Some(d) = override_draft
+        .as_ref()
+        .or_else(|| base.as_ref().map(|r| &r.content))
+    {
+        name.set_text(&d.name);
+        description.set_text(&d.description);
+        code.buffer().set_text(&d.bash);
+        dest.set_selected(if d.target.destination == Destination::Direct {
+            1
+        } else {
+            2
+        });
+        distros.set_text(&d.target.distros.join(", "));
+        arches.set_text(&d.target.arches.join(", "));
+        requires.set_text(&d.target.requires.join(", "));
+        a = (d.author.clone(), d.bash.clone());
+    }
+    let save = Button::with_label("Salvar versão");
+    describe(&save, "Salvar versão");
+    save.add_css_class("primary");
+    let dirty = u.watch(&save);
+    dirty.set(override_draft.is_some());
+    let form = Form {
+        name,
+        description,
+        code,
+        dest,
+        distros,
+        arches,
+        requires,
+        author: Rc::new(RefCell::new(a)),
+        agent,
+        base,
+        dirty,
+    };
+    let script = s.as_ref().map_or_else(Id::new_v4, |s| s.id);
+    let id = m.profile.id;
+    ask.connect_clicked({
+        let f = cb!(u,form=>assistant(&u,form.clone()));
+        move |_| f()
+    });
+    button(
+        &b,
+        "Usar ambiente escolhido",
+        cb!(u,form=>{
+        let Some(mut d)=form.read(&u)else{return};
+        if d.target.destination==Destination::Direct{form.distros.set_text(&u.data().host.distro);form.arches.set_text(&u.data().host.arch);return}
+        d.bash="true".into();d.target.requires.clear();d.target.arches.clear();d.target.distros.clear();
+        if d.name.is_empty(){d.name="Verificação".into()}
+        u.task(move|a|a.inspect(id,&d),|u,c|u.say(&checks(&c)))
+        }),
+    );
+    button(
+        &b,
+        "Verificar",
+        cb!(u,form=>if let Some(d)=form.read(&u){u.task(move|a|a.inspect(id,&d),|u,c|u.say(&checks(&c)))}),
+    );
+    label(
+        &b,
+        &format!(
+            "Autoria: {} · Base: {}",
+            form.author.borrow().0,
+            form.base.as_ref().map_or("nova", |r| &r.commit)
+        ),
+    );
+    save.connect_clicked({
+        let u = u.clone();
+        move |_| {
+            let Some(draft) = form.read(&u) else { return };
+            let agent = selected(&m, &form.agent).map(|a| a.id);
+            u.change(
+                Change::Save {
+                    script,
+                    expected_head: form.base.as_ref().map(|r| r.id),
+                    draft,
+                    agent,
+                },
+                move |u| {
+                    u.frames.borrow_mut().clear();
+                    u.section.set(1);
+                    scripts(u, Some(script));
+                    u.say("Versão salva. Adicione a um grupo ou revise para instalar.")
+                },
+            )
+        }
+    });
+    b.append(&save);
+}
+
+fn assistant(u: &Ui, f: Form) {
+    let Some(d) = f.read(u) else { return };
+    let m = u.data();
+    let b=u.page("1 de 3 · Pedido",&format!("Destino: {}. Nenhum dado automático incluído. Avatar e modelo recebem apenas a prévia confirmada.",target(d.target.destination)));
+    let agents = agents_list(&b, &m, selected(&m, &f.agent).map(|a| a.id));
+    button(&b, "Cadastrar agente", cb!(u=>profiles::agent(&u,None)));
+    let goal = area(&b, "O que deseja instalar ou mudar?", "", true);
+    let on = check(&b, "Usar pré-prompt", m.settings.use_preamble);
+    let facts = Rc::new(RefCell::new(Vec::<Fact>::new()));
+    let clear = cb!(facts=>facts.borrow_mut().clear());
+    let reset = clear.clone();
+    agents.connect_selected_notify(move |_| reset());
+    let reset = clear.clone();
+    on.connect_toggled(move |_| reset());
+    button(&b, "Minha máquina", cb!(u=>{clear();machine::show(&u)}));
+    button(
+        &b,
+        "Escolher dados para este pedido",
+        cb!(u,agents,facts,on=>{
+        if !on.is_active(){u.say("Ative o pré-prompt para selecionar dados.");return}
+        let Some(a)=selected(&u.data(),&agents)else{u.say("Escolha um agente.");return};
+        machine::share(&u,a,d.target.destination,facts.clone())
+        }),
+    );
+    let pre = area(
+        &b,
+        "Exibir e editar nesta solicitação",
+        &m.settings.preamble,
+        true,
+    );
+    button(
+        &b,
+        "Restaurar",
+        cb!(pre,u=>pre.buffer().set_text(&u.data().settings.preamble)),
+    );
+    primary(
+        &b,
+        "Preparar solicitação",
+        cb!(u=>{
+        let Some(agent)=selected(&u.data(),&agents)else{u.say("Escolha ou cadastre um agente. Volte ao pedido após cadastrar.");return};
+        let req=Request{agent,goal:text(&goal),base:f.base.clone(),context:facts.borrow().clone(),preamble:on.is_active().then(||text(&pre))};
+        let form=f.clone();
+        u.task(move|a|a.compose(&req),move|u,p|confer(u,form,p))
+        }),
+    );
+}
+fn confer(u: &Ui, f: Form, p: Prompt) {
+    let b = u.page(
+        "2 de 3 · Conferência",
+        &format!(
+            "{} · {} · {}\n{}",
+            p.agent.name,
+            profiles::provider(&p.agent),
+            target(f.destination().unwrap()),
+            if p.text.contains("<<<DADOS") {
+                "Campos incluídos no bloco de dados. Para alterar, volte ao pedido."
+            } else {
+                "Nenhum dado automático incluído"
+            }
+        ),
+    );
+    area(&b, "Solicitação completa", &p.text, false);
+    button(
+        &b,
+        "Copiar solicitação",
+        cb!(u,p=>{copy(&p.text);u.say("Solicitação copiada. Atenção ao histórico da área de transferência.")}),
+    );
+    if matches!(p.agent.provider, Provider::Ollama { .. }) {
+        primary(
+            &b,
+            "Enviar ao modelo",
+            cb!(u,p,f=>{
+            u.invalidate();
+            let cancel=Arc::new(AtomicBool::new(false));u.cancel.replace(Some(cancel.clone()));
+            let p=p.clone();let a=p.agent.clone();let f=f.clone();
+            u.task(move|api|api.generate(&p,&cancel),move|u,v|proposal(u,f,a,v))
+            }),
+        );
+        button(
+            &b,
+            "Cancelar pedido",
+            cb!(u=>{u.invalidate();u.say("Pedido cancelado. O serviço pode continuar processando.")}),
+        );
+    }
+    let response = area(&b, "Colar ou digitar resposta", "", true);
+    let pure = check(&b, "Tratar como Bash puro", false);
+    primary(
+        &b,
+        "Analisar resposta",
+        cb!(u=>{
+        let raw=text(&response);let mode=pure.is_active();let f=f.clone();let a=p.agent.clone();let id=u.data().profile.id;
+        let mut draft=f.read(&u).unwrap();
+        u.task(move|api|{
+        let mut v=api.parse(&raw)?;
+        if mode&&v.bash.is_empty(){
+        draft.bash=raw.clone();draft.target=example().target;
+        let c=api.inspect(id,&draft)?;
+        if !c.blockers.is_empty(){return Err(Failure{kind:Kind::Invalid,message:c.blockers.join("\n")})}
+        v.bash=raw;v.explanation="Bash puro classificado manualmente.".into();
+        }
+        Ok(v)
+        },move|u,v|proposal(u,f,a,v))
+        }),
+    );
+    button(&b, "Ajustar pedido", cb!(u=>u.pop()));
+}
+fn proposal(u: &Ui, f: Form, a: Agent, v: Proposal) {
+    if v.bash.is_empty() {
+        u.say(&format!("Esclarecimento: {} · Ajuste o pedido ou marque Tratar como Bash puro para validar código sem cercas.",v.explanation.chars().take(350).collect::<String>()));
+        return;
+    }
+    let b = u.page(
+        "3 de 3 · Proposta",
+        &format!(
+            "{} · Revise rede, permissões e comandos. O texto pode conter dados pessoais.",
+            a.name
+        ),
+    );
+    label(&b, &v.explanation);
+    area(&b, "Código completo", &v.bash, false);
+    area(&b, "Diferenças", &diff(&text(&f.code), &v.bash), false);
+    primary(
+        &b,
+        "Usar no editor",
+        cb!(u=>{
+        f.code.buffer().set_text(&v.bash);f.author.replace((a.name.clone(),v.bash.clone()));f.dirty.set(true);
+        if let Some(i)=u.data().agents.iter().position(|x|x.id==a.id){f.agent.set_selected(i as u32+1)}
+        u.pop();u.pop();u.pop();f.code.grab_focus();u.say("Proposta no editor. Confira antes de salvar.")
+        }),
+    );
+    button(&b, "Ajustar pedido", cb!(u=>{u.pop();u.pop()}));
+    button(&b, "Descartar proposta", cb!(u=>{u.pop();u.pop();u.pop()}));
+}

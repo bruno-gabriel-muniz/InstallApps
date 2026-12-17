@@ -1,0 +1,419 @@
+use super::*;
+use gtk::FileChooserAction;
+
+pub fn welcome(u: &Ui, available: Vec<Profile>) {
+    let b = u.page(
+        "Onde você quer começar?",
+        "Seu perfil fica neste computador. Você pode levá-lo em um arquivo.",
+    );
+    b.set_halign(gtk::Align::Center);
+    b.set_valign(gtk::Align::Center);
+    b.set_size_request(440, -1);
+    let n = entry(&b, "Nome do perfil", "");
+    n.grab_focus();
+    primary(
+        &b,
+        "Criar perfil",
+        cb!(u=>{let name=n.text().to_string();u.update(move|a|a.create(&name),|u|u.reset(0))}),
+    );
+    button(&b, "Importar arquivo", cb!(u=>import(&u)));
+    for p in available {
+        button(
+            &b,
+            &format!("Abrir perfil existente · {}", p.name),
+            cb!(u=>u.update(move|a|a.open(p.id),|u|u.reset(0))),
+        );
+    }
+    button(&b, "Como funciona?", cb!(u=>help::show(&u)));
+}
+pub fn menu(u: &Ui) {
+    let (d, b) = u.dialog("Perfil atual");
+    label(&b, &u.data().profile.name);
+    button(&b, "Minha máquina", cb!(d,u=>{d.close();machine::show(&u)}));
+    button(&b, "Perfis e arquivos", cb!(d,u=>{d.close();u.go(5)}));
+    label(&b, machine::NOTICE);
+    d.present()
+}
+pub fn home(u: &Ui) {
+    let m = u.data();
+    let b = u.page(
+        "O que você quer instalar?",
+        "Crie uma versão, organize a sequência e confira cada passo antes de executar.",
+    );
+    primary(&b, "Criar script", cb!(u=>editor::edit(&u,None,None))).set_halign(gtk::Align::Start);
+    let c = card(&b);
+    heading(&c, &host(&m.host));
+    let actions = row();
+    c.append(&actions);
+    button(&actions, "Minha máquina", cb!(u=>machine::show(&u)));
+    button(&actions, "Entender ambiente", cb!(u=>help::show(&u)));
+    if u.invite.replace(false) && m.context.facts.is_empty() {
+        let i = card(&b);
+        label(
+            &i,
+            "Quer adaptar as sugestões de instalação a este computador?",
+        );
+        let r = row();
+        i.append(&r);
+        button(&r, "Configurar", cb!(u=>machine::show(&u)));
+        let weak = i.downgrade();
+        button(&r, "Agora não", move || {
+            if let Some(i) = weak.upgrade() {
+                i.set_visible(false)
+            }
+        });
+    }
+    if m.scripts.is_empty() {
+        let c = card(&b);
+        heading(
+            &c,
+            "1. Crie um script · 2. Monte um grupo · 3. Revise e instale",
+        );
+        button(
+            &c,
+            "Experimentar exemplo",
+            cb!(u=>editor::edit(&u,None,Some(editor::example()))),
+        );
+    }
+    let mut groups = m.groups.clone();
+    groups.sort_by_key(|g| {
+        (
+            m.history
+                .iter()
+                .position(|r| {
+                    r.results.iter().any(|o| {
+                        m.scripts
+                            .iter()
+                            .any(|s| g.scripts.contains(&s.id) && s.head.id == o.revision)
+                    })
+                })
+                .unwrap_or(usize::MAX),
+            g.name.clone(),
+        )
+    });
+    heading(&b, "Grupos recentes");
+    for g in groups {
+        let c = card(&b);
+        label(&c, &format!("{} · {} scripts", g.name, g.scripts.len()));
+        button(
+            &c,
+            "Revisar instalação",
+            cb!(u=>review::plan(&u,g.scripts.clone())),
+        );
+    }
+    button(&b, "Organizar grupos", cb!(u=>u.go(2)));
+    heading(&b, "Última execução");
+    if let Some(r) = m.history.first().cloned() {
+        label(&b, status(r.status));
+        button(&b, "Ver detalhes", cb!(u=>review::result(&u,r.clone())));
+    } else {
+        label(&b, "Nenhuma instalação iniciada.");
+    }
+}
+pub fn name(u: &Ui, p: Option<Profile>) {
+    let (d, b) = u.dialog(if p.is_some() {
+        "Renomear perfil"
+    } else {
+        "Criar perfil"
+    });
+    let e = entry(&b, "Nome do perfil", p.as_ref().map_or("", |p| &p.name));
+    e.grab_focus();
+    button(&b, "Cancelar", cb!(d=>d.close()));
+    primary(
+        &b,
+        if p.is_some() { "Renomear" } else { "Criar" },
+        cb!(u,d=>{
+        let n=e.text().to_string();let id=p.as_ref().map(|p|p.id);
+        let done=d.clone();
+        u.update(move|a|match id{Some(id)=>a.apply(id,a.open(id)?.generation,Change::Rename(n)),None=>a.create(&n)},move|u|{done.close();u.reset(0)})
+        }),
+    );
+    d.present()
+}
+pub fn profiles(u: &Ui) {
+    let b = u.page(
+        "Perfis e arquivos",
+        "A cópia é manual. Alterações futuras não são sincronizadas.",
+    );
+    button(&b, "Criar perfil", cb!(u=>name(&u,None)));
+    button(&b, "Importar", cb!(u=>import(&u)));
+    button(&b, "Exportar perfil ativo", cb!(u=>export(&u)));
+    label(
+        &b,
+        "Viajam preferências, agentes, grupos e scripts ativos com versões. Contexto, caixa, arquivados, resultados e logs ficam aqui.",
+    );
+    u.task(
+        |a| a.profiles(),
+        move |u, profiles| {
+            for p in profiles {
+                let c = card(&b);
+                let active = p.id == u.data().profile.id;
+                heading(
+                    &c,
+                    &format!("{}{}", p.name, if active { " · Ativo" } else { "" }),
+                );
+                if !active {
+                    button(
+                        &c,
+                        "Abrir",
+                        cb!(u=>u.update(move|a|a.open(p.id),|u|u.reset(0))),
+                    );
+                }
+                button(&c, "Renomear", cb!(u=>name(&u,Some(p.clone()))));
+            }
+        },
+    )
+}
+fn choose(u: &Ui, b: &Panel, save: bool) -> Entry {
+    let path = entry(
+        b,
+        if save {
+            "Destino da cópia"
+        } else {
+            "Arquivo do perfil"
+        },
+        "",
+    );
+    let s = if save {
+        "Escolher destino"
+    } else {
+        "Escolher arquivo"
+    };
+    button(
+        b,
+        s,
+        cb!(u,path=>{
+        let chooser=gtk::FileChooserNative::new(Some(s),Some(&u.win),if save{FileChooserAction::Save}else{FileChooserAction::Open},Some("Selecionar"),Some("Cancelar"));
+        if save{chooser.set_current_name("perfil.installapps.json")}
+        let e=path.clone();
+        chooser.connect_response(move|c,r|{if r==gtk::ResponseType::Accept&&let Some(p)=c.file().and_then(|f|f.path()){e.set_text(&p.to_string_lossy())}});
+        chooser.show();
+        }),
+    );
+    path
+}
+fn export(u: &Ui) {
+    let b=u.page("Exportar perfil ativo","A cópia não é criptografada. Revise segredos em texto livre e Bash. Use um novo nome .installapps.json.");
+    let path = choose(u, &b, true);
+    let id = u.data().profile.id;
+    primary(
+        &b,
+        "Salvar cópia",
+        cb!(u=>{
+        let p=PathBuf::from(path.text().as_str());
+        u.task(move|a|{a.export(id,&p)?;Ok(p)},|u,p|{u.pop();u.say(&format!("Cópia salva em {}",p.display()))})
+        }),
+    );
+}
+fn import(u: &Ui) {
+    let b = u.page(
+        "Importar perfil",
+        "Escolha um arquivo .installapps.json. A cópia terá novas identidades e exigirá revisão.",
+    );
+    let path = choose(u, &b, false);
+    let details = col();
+    let preview = button(
+        &b,
+        "Conferir arquivo",
+        cb!(u,path,details=>{
+        clear(&details);
+        let p=PathBuf::from(path.text().as_str());
+        let out=details.clone();let current=path.clone();
+        u.task(move|a|Ok((a.preview(&p)?,p,a.profiles()?)),move|u,(v,p,profiles)|{
+        if current.text().as_str()!=p.to_string_lossy(){return}
+        label(&out,&format!("{} · formato 1 · {} scripts · {} grupos · {} agentes\nSHA-256 {}\n{}",v.name,v.scripts,v.groups,v.agents,v.sha256,v.warnings.join("\n")));
+        let mut i=1;
+        let n=loop{let n=format!("{} (cópia {i})",v.name.chars().take(65).collect::<String>());if !profiles.iter().any(|p|p.name.to_lowercase()==n.to_lowercase()){break n}i+=1};
+        let name=entry(&out,"Nome da cópia",&n);
+        primary(&out,"Importar como novo perfil",cb!(u=>{
+        let n=name.text().to_string();let p=p.clone();let h=v.sha256.clone();
+        u.update(move|a|a.import(&p,&h,&n),|u|{u.reset(0);u.say("Cópia criada. Revise os scripts e escolha o destino local.")})
+        }));
+        });
+        }),
+    );
+    path.connect_changed({
+        let out = details.clone();
+        move |_| clear(&out)
+    });
+    path.connect_activate(move |_| preview.emit_clicked());
+    b.append(&details);
+    button(&b, "Cancelar", cb!(u=>u.back()));
+}
+pub fn agents(u: &Ui) {
+    let b = u.page(
+        "Agentes",
+        "No modo manual, copie a solicitação e cole a resposta. O Ollama é opcional.",
+    );
+    primary(&b, "Novo agente", cb!(u=>agent(&u,None)));
+    let m = u.data();
+    for a in m.agents.clone() {
+        let c = card(&b);
+        heading(
+            &c,
+            &format!(
+                "{} · {}{} · {} scripts",
+                a.name,
+                provider(&a),
+                if m.settings.default_agent == Some(a.id) {
+                    " · Padrão"
+                } else {
+                    ""
+                },
+                m.scripts.iter().filter(|s| s.agent == Some(a.id)).count()
+            ),
+        );
+        button(&c, "Editar agente", cb!(u=>agent(&u,Some(a.clone()))));
+    }
+    button(&b, "Configurar pré-prompt", cb!(u=>u.go(6)));
+}
+pub fn provider(a: &Agent) -> String {
+    match &a.provider {
+        Provider::Manual => "Manual".into(),
+        Provider::Ollama { model } => format!("Ollama · {model}"),
+    }
+}
+pub fn agent(u: &Ui, a: Option<Agent>) {
+    let m = u.data();
+    let b = u.page(
+        if a.is_some() {
+            "Editar agente"
+        } else {
+            "Novo agente"
+        },
+        "Manual usa cópia e colagem. O Ollama usa somente http://127.0.0.1:11434.",
+    );
+    let id = a.as_ref().map_or_else(Id::new_v4, |a| a.id);
+    let n = entry(&b, "Nome do agente", a.as_ref().map_or("", |a| &a.name));
+    n.grab_focus();
+    let model = match a.as_ref().map(|a| &a.provider) {
+        Some(Provider::Ollama { model }) => model.as_str(),
+        _ => "",
+    };
+    let kind = choice(
+        &b,
+        "Tipo",
+        &["Manual", "Ollama"],
+        usize::from(!model.is_empty()),
+    );
+    let area = col();
+    b.append(&area);
+    let model = entry(&area, "Modelo", model);
+    let get = Rc::new(move || Agent {
+        id,
+        name: n.text().into(),
+        provider: if kind.selected() == 0 {
+            Provider::Manual
+        } else {
+            Provider::Ollama {
+                model: model.text().into(),
+            }
+        },
+    });
+    button(
+        &area,
+        "Testar conexão",
+        cb!(u,get=>{let a=get();u.task(move|api|api.probe(&a),|u,_|u.say("Modelo disponível."))}),
+    );
+    let default = check(
+        &b,
+        "Definir como padrão",
+        m.settings.default_agent == Some(id),
+    );
+    let save = primary(
+        &b,
+        "Salvar agente",
+        cb!(u=>{
+        let a=get();let id=m.profile.id;let g=m.snap.generation;let make=default.is_active();
+        u.update(move|api|{
+        let aid=a.id;
+        let s=api.apply(id,g,Change::PutAgent(a))?;
+        let mut prefs=s.data.settings.clone();
+        if make{prefs.default_agent=Some(aid)}else if prefs.default_agent==Some(aid){prefs.default_agent=None}
+        if prefs==s.data.settings{Ok(s)}else{api.apply(id,s.generation,Change::Preferences(prefs))}
+        },|u|{if u.section.get()==3{u.reset(3)}else{u.pop()}u.say("Agente salvo.")})
+        }),
+    );
+    if let Some(a) = a {
+        let count = u
+            .data()
+            .scripts
+            .iter()
+            .filter(|s| s.agent == Some(a.id))
+            .count();
+        button(
+            &b,
+            "Excluir agente",
+            cb!(u=>u.confirm(&format!("Excluir {} remove o padrão e {} vínculos. Versões permanecem.",a.name,count),"Excluir",cb!(u=>u.change(Change::RemoveAgent(id),|u|u.reset(3))))),
+        );
+    }
+    u.watch(&save);
+}
+pub fn agents_list(b: &Panel, m: &Model, current: Option<Id>) -> gtk::DropDown {
+    let mut list = vec!["Sem agente"];
+    list.extend(m.agents.iter().map(|a| a.name.as_str()));
+    choice(
+        b,
+        "Agente",
+        &list,
+        m.agents
+            .iter()
+            .position(|a| Some(a.id) == current)
+            .map_or(0, |i| i + 1),
+    )
+}
+pub fn selected(m: &Model, w: &gtk::DropDown) -> Option<Agent> {
+    m.agents
+        .get((w.selected() as usize).wrapping_sub(1))
+        .cloned()
+}
+pub fn preferences(u: &Ui) {
+    let m = u.data();
+    let s = &m.settings;
+    let b = u.page(
+        "Preferências",
+        "Estas escolhas valem para novos planos e solicitações.",
+    );
+    button(
+        &b,
+        "Minha máquina e destino padrão",
+        cb!(u=>machine::show(&u)),
+    );
+    let themes = [Theme::Graphite, Theme::Paper, Theme::Ocean];
+    let t = choice(
+        &b,
+        "Aparência",
+        &["Grafite", "Papel", "Oceano"],
+        s.theme as usize,
+    );
+    t.connect_selected_notify({
+        let css = u.css.clone();
+        move |w| theme(&css, themes[w.selected() as usize])
+    });
+    let a = agents_list(&b, &m, s.default_agent);
+    let on = check(&b, "Usar pré-prompt por padrão", s.use_preamble);
+    let notice = label(&b, "Não será enviado");
+    notice.set_visible(!s.use_preamble);
+    on.connect_toggled(move |w| notice.set_visible(!w.is_active()));
+    let p = area(&b, "Texto do pré-prompt", &s.preamble, true);
+    button(
+        &b,
+        "Restaurar texto original",
+        cb!(p=>p.buffer().set_text(include_str!("../../core/src/preamble.txt").trim_end())),
+    );
+    let secs = entry(
+        &b,
+        "Tempo máximo por script em segundos",
+        &s.timeout_secs.to_string(),
+    );
+    button(&b, "Cancelar alterações", cb!(u=>u.reset(6)));
+    let save = primary(
+        &b,
+        "Salvar preferências",
+        cb!(u=>{
+        let settings=Settings{theme:themes[t.selected() as usize],default_agent:selected(&u.data(),&a).map(|a|a.id),use_preamble:on.is_active(),preamble:text(&p),timeout_secs:secs.text().parse().unwrap_or(0)};
+        u.change(Change::Preferences(settings),|u|{u.reset(6);u.say("Preferências salvas.")})
+        }),
+    );
+    u.watch(&save);
+}

@@ -15,3 +15,15 @@ Archive → infra/src/archive.rs, Document privado. Teste cargo test --locked -p
 AgentClient → infra/src/ollama.rs. Teste de loopback com cargo test --locked -p installapps-infra isolated_http.
 
 Environment → system::Linux. Runner → process::Bash e supervisor.sh/interrupt.sh. connect compõe o serviço. Teste cargo test --locked -p installapps-infra --test journeys.
+
+Desktop em desktop/src. main.rs mantém Ui, quadros e tasks. shell.ui e style.css definem estrutura e temas. widgets.rs e help.rs concentram controles e dicas.
+
+|Telas|Módulo → ação → fachada|Teste|
+|---|---|---|
+|S00–01, S08, S13–15|profiles → criar, editar e copiar → create/apply/export/preview/import|scripts/accessibility.py, journeys::offline|
+|S02–05|editor → pedir, conferir e salvar → compose/parse/inspect/apply/versions|accessibility, prompt|
+|S06–07|groups → ordenar e salvar → apply|accessibility, keeps_first|
+|S09–12|review → confirmar e acompanhar → plan/execute/history|accessibility, failure_cancel_and_limit|
+|S16–17|help e machine → detectar e selecionar → collect/save_context|only_authorized_fields_and_no_traffic|
+
+Rode ./scripts/test-e2e.sh no Linux como usuário comum. CAPTURE=1 atualiza capturas. Veja [jornadas](DOCS.md#jornadas-gtk).

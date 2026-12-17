@@ -15,3 +15,22 @@ cargo test --workspace --locked
 
 Veja a [referência técnica](DOCS.md), [navegação do projeto](DOCS-AGENTS.md)
 e a [especificação original](specifications/InstallApps-DualShot.md).
+
+## Primeiro uso seguro em até dez minutos
+1. Crie o perfil Bruno. Em Agentes crie Meu chat, Manual, marque como padrão e salve.
+2. Em Scripts crie Exemplo. Escolha explicitamente Ambiente atual. Confira se você está em contêiner.
+3. Em Pedir à IA escreva “Prepare o app de exemplo”. Prepare e copie sem enviar a um serviço.
+4. Digite a resposta abaixo, marque Tratar como Bash puro e analise.
+
+```bash
+printf '%s\n' 'Exemplo concluído'
+```
+
+5. Confira o código e as diferenças, use no editor e salve a versão 1 com Ctrl+S.
+6. Com o script marcado use Adicionar a grupo e crie Essenciais. Marque o grupo, revise e confirme somente se reconhecer o comando.
+7. Marque a autorização, execute e confira “Exemplo concluído”.
+8. Em Perfis e arquivos exporte para um arquivo novo com final .installapps.json. Importe, confira o hash e abra com outro nome. Verifique conteúdo e histórico vazio. Para executar na cópia faça nova revisão.
+
+Bash pode acessar a rede e seus arquivos. O InstallApps não desfaz alterações. Não execute código que não compreenda. O arquivo de perfil é texto legível e pode conter segredos digitados.
+
+[Início](docs/inicio.png) · [Revisão](docs/revisao.png) · [Resultado](docs/resultado.png). Capturas do teste GTK em Xvfb.

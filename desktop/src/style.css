@@ -1,0 +1,25 @@
+* { font-family: sans-serif; font-size: 11pt; }
+window, scrolledwindow, viewport { background: @bg; color: @fg; }
+.header, .nav, .card, .foot { background: @surface; color: @fg; padding: 12px; }
+.header { padding: 8px 16px; }
+.nav { min-width: 184px; }
+.card { border-radius: 10px; padding: 16px; }
+.foot, .muted { color: @muted; }
+.message { padding: 8px 24px; color: @accent; }
+.error { color: @err; }
+.title { font-size: 18pt; font-weight: 600; }
+.brand { font-size: 13pt; font-weight: bold; }
+button, entry, dropdown, checkbutton { min-height: 36px; border-radius: 10px; }
+button, entry, textview, textview text, popover contents, listview, dropdown, spinbutton {
+ background: @surface; color: @fg; text-shadow: none; box-shadow: none;
+}
+button { border: 1px solid alpha(@muted,.48); padding: 2px 12px; }
+button:hover, row:hover { background: mix(@surface,@accent,0.16); }
+button:disabled { color: @muted; }
+button.primary, button.current, row:selected, selection { background: @accent; color: @on; }
+button.primary { min-height: 40px; font-weight: bold; }
+.nav button { border: 0; padding: 4px 8px; }
+entry, textview { border: 1px solid alpha(@muted,.6); padding: 6px; }
+textview text, .code { font-family: monospace; }
+*:focus-visible, entry:focus-within, textview:focus-within { outline: 3px solid @accent; outline-offset: 1px; }
+check:checked { color: @on; background: @accent; }
