@@ -96,7 +96,10 @@ pub fn home(u: &Ui) {
     heading(&b, "Grupos recentes");
     for g in groups {
         let c = card(&b);
-        label(&c, &format!("{} · {} scripts", g.name, g.scripts.len()));
+        label(
+            &c,
+            &format!("{} · {}", g.name, count_label(g.scripts.len(), "script")),
+        );
         button(
             &c,
             "Revisar instalação",
@@ -223,7 +226,7 @@ fn import(u: &Ui) {
         let out=details.clone();let current=path.clone();
         u.task(move|a|Ok((a.preview(&p)?,p,a.profiles()?)),move|u,(v,p,profiles)|{
         if current.text().as_str()!=p.to_string_lossy(){return}
-        label(&out,&format!("{} · formato 1 · {} scripts · {} grupos · {} agentes\nSHA-256 {}\n{}",v.name,v.scripts,v.groups,v.agents,v.sha256,v.warnings.join("\n")));
+        label(&out,&format!("{} · formato 1 · {} · {} · {}\nSHA-256 {}\n{}",v.name,count_label(v.scripts,"script"),count_label(v.groups,"grupo"),count_label(v.agents,"agente"),v.sha256,v.warnings.join("\n")));
         let mut i=1;
         let n=loop{let n=format!("{} (cópia {i})",v.name.chars().take(65).collect::<String>());if !profiles.iter().any(|p|p.name.to_lowercase()==n.to_lowercase()){break n}i+=1};
         let name=entry(&out,"Nome da cópia",&n);
@@ -254,7 +257,7 @@ pub fn agents(u: &Ui) {
         heading(
             &c,
             &format!(
-                "{} · {}{} · {} scripts",
+                "{} · {}{} · {}",
                 a.name,
                 provider(&a),
                 if m.settings.default_agent == Some(a.id) {
@@ -262,7 +265,10 @@ pub fn agents(u: &Ui) {
                 } else {
                     ""
                 },
-                m.scripts.iter().filter(|s| s.agent == Some(a.id)).count()
+                count_label(
+                    m.scripts.iter().filter(|s| s.agent == Some(a.id)).count(),
+                    "script"
+                )
             ),
         );
         button(&c, "Editar agente", cb!(u=>agent(&u,Some(a.clone()))));

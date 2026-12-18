@@ -106,7 +106,7 @@ pub fn groups(u: &Ui) {
         let c = card(&b);
         let w = check(
             &c,
-            &format!("{} · {} scripts", g.name, g.scripts.len()),
+            &format!("{} · {}", g.name, count_label(g.scripts.len(), "script")),
             false,
         );
         let id = g.id;

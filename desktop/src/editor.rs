@@ -101,7 +101,7 @@ pub fn scripts(u: &Ui, focus: Option<Id>) {
             if w.is_active() {
                 selected.borrow_mut().push(script)
             }
-            l.set_text(&format!("{} selecionados", selected.borrow().len()))
+            l.set_text(&count_label(selected.borrow().len(), "selecionado"))
         });
         if focus == Some(s.id) {
             w.set_active(true);

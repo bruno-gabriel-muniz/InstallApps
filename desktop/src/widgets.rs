@@ -104,6 +104,9 @@ pub fn copy(s: &str) {
         .clipboard()
         .set_text(s)
 }
+pub fn count_label(n: usize, singular: &str) -> String {
+    format!("{n} {singular}{}", if n == 1 { "" } else { "s" })
+}
 pub fn time(t: i64) -> String {
     glib::DateTime::from_unix_local(t)
         .and_then(|d| d.format("%d/%m/%Y %H:%M:%S"))

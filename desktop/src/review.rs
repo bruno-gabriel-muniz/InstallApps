@@ -26,13 +26,17 @@ pub fn plan(u: &Ui, ids: Vec<Id>) {
 }
 fn show(u: &Ui, p: Plan, versions: Vec<Vec<Revision>>, total: usize) {
     let n = p.steps.len();
+    let steps = count_label(n, "passo");
+    let duplicates = match total - n {
+        0 => String::new(),
+        1 => " · 1 duplicata removida".into(),
+        count => format!(" · {count} duplicatas removidas"),
+    };
     let ids: Vec<_> = p.steps.iter().map(|s| s.revision.script).collect();
     let b = u.page(
         "Revisar instalação",
         &format!(
-            "{} passos · {} duplicatas removidas · {} s por passo\n{}",
-            n,
-            total - n,
+            "{steps}{duplicates} · {} s por passo\n{}",
             p.timeout_secs,
             host(&p.host)
         ),
@@ -102,7 +106,7 @@ fn show(u: &Ui, p: Plan, versions: Vec<Vec<Revision>>, total: usize) {
         "Confirmar instalação…",
         cb!(u=>{
         let (d,b)=u.dialog("Confirmar instalação");
-        label(&b,&format!("{n} passos · {}\n{RISK}\nO aplicativo não é uma sandbox.",destinations.join(", ")));
+        label(&b,&format!("{steps} · {}\n{RISK}\nO aplicativo não é uma sandbox.",destinations.join(", ")));
         let mark=check(&b,"Revisei os scripts e autorizo esta execução",false);
         button(&b,"Voltar",cb!(d=>d.close())).grab_focus();
         let run=primary(&b,"Executar agora",cb!(u,d,p,mark=>if mark.is_active(){d.close();start(&u,p.clone())}));
@@ -274,10 +278,10 @@ fn revision(m: &Model, id: Id) -> Option<&Script> {
 }
 fn summary(r: &Run) -> String {
     format!(
-        "{} · {} · {} passos · {} s",
+        "{} · {} · {} · {} s",
         time(r.started_utc),
         status(r.status),
-        r.results.len(),
+        count_label(r.results.len(), "passo"),
         r.ended_utc.unwrap_or(r.started_utc) - r.started_utc
     )
 }
@@ -370,4 +374,26 @@ pub fn result(u: &Ui, r: Run) {
     }
     button(&b, "Revisar novamente", cb!(u=>plan(&u,ids.clone())));
     button(&b, "Voltar ao histórico", cb!(u=>u.go(4)));
+}
+
+#[test]
+fn single_step_summary() {
+    let mut run = Run {
+        id: Id::new_v4(),
+        profile: Id::new_v4(),
+        started_utc: 1,
+        ended_utc: Some(3),
+        status: Status::Succeeded,
+        results: vec![Outcome {
+            script: Id::new_v4(),
+            revision: Id::new_v4(),
+            destination: Destination::Direct,
+            status: Status::Succeeded,
+            code: Some(0),
+            log: String::new(),
+        }],
+    };
+    assert!(summary(&run).ends_with("Concluída · 1 passo · 2 s"));
+    run.results.push(run.results[0].clone());
+    assert!(summary(&run).ends_with("Concluída · 2 passos · 2 s"));
 }
