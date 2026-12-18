@@ -435,7 +435,7 @@ pub fn edit(u: &Ui, s: Option<Script>, override_draft: Option<Draft>) {
         &m,
         s.as_ref().map_or(m.settings.default_agent, |s| s.agent),
     );
-    button(&b, "Gerenciar agentes", cb!(u=>profiles::agent(&u,None)));
+    button(&b, "Gerenciar agentes", cb!(u=>profiles::agents(&u)));
     let prefer_box = m.context.strategy == Strategy::PreferDistrobox
         && m.context.preferred_box.is_some()
         && !m.host.container;

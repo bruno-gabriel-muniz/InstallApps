@@ -368,6 +368,21 @@ pub fn agents(u: &Ui) {
         cb!(u=>{ preferences(&u); u.open_details(0) }),
     );
 }
+fn finish_agent(u: &Ui) {
+    u.pop();
+    if u.frames
+        .borrow()
+        .last()
+        .is_some_and(|f| f.title == "Agentes")
+    {
+        if u.frames.borrow().len() == 1 {
+            u.reset(3);
+        } else {
+            u.pop();
+            agents(u);
+        }
+    }
+}
 pub fn provider(a: &Agent) -> String {
     match &a.provider {
         Provider::Manual => "Manual".into(),
@@ -436,7 +451,7 @@ pub fn agent(u: &Ui, a: Option<Agent>) {
         let mut prefs=s.data.settings.clone();
         if make{prefs.default_agent=Some(aid)}else if prefs.default_agent==Some(aid){prefs.default_agent=None}
         if prefs==s.data.settings{Ok(s)}else{api.apply(id,s.generation,Change::Preferences(prefs))}
-        },|u|{if u.section.get()==3{u.reset(3)}else{u.pop()}u.say("Agente salvo.")})
+        },|u|{finish_agent(u);u.say("Agente salvo.")})
         }),
     );
     if let Some(a) = a {
@@ -449,7 +464,7 @@ pub fn agent(u: &Ui, a: Option<Agent>) {
         button(
             &b,
             "Excluir agente",
-            cb!(u=>u.confirm(&format!("Excluir {} remove o padrão e {} vínculos. Versões permanecem.",a.name,count),"Excluir",cb!(u=>u.change(Change::RemoveAgent(id),|u|u.reset(3))))),
+            cb!(u=>u.confirm(&format!("Excluir {} remove o padrão e {} vínculos. Versões permanecem.",a.name,count),"Excluir",cb!(u=>u.change(Change::RemoveAgent(id),finish_agent)))),
         );
     }
     u.watch(&save);
