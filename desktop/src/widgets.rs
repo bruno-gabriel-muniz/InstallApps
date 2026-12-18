@@ -152,7 +152,7 @@ pub fn area(b: &Panel, s: &str, value: &str, editable: bool) -> gtk::TextView {
     let scroll = gtk::ScrolledWindow::builder()
         .child(&w)
         .min_content_height(match s {
-            "Escrever código Bash" => 260,
+            "Escrever código Bash" | "Código" | "Solicitação completa" => 280,
             "Saída ampliada" => 420,
             _ if editable => 154,
             _ => 110,

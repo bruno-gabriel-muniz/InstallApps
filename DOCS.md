@@ -62,7 +62,7 @@ A navegação de 208 px inclui a seção ativa e a identificação do sistema e 
 |Área|Detalhes sob demanda|
 |---|---|
 |S01|Gerenciadores e informações do ambiente, com acesso à ajuda|
-|S02–S05|Filtros, versões, compatibilidade, requisitos e instruções temporárias da IA. O destino e os bloqueios continuam no fluxo central.|
+|S02–S05|Filtros e ficha do script em S02. S03 monta Bash e requisitos à direita. S05 lista o histórico sem ocupar a direita. S05-D mostra uma revisão imutável com código e diferenças na direita.|
 |S06–S07|Ordem, requisitos dos membros e tempo por passo. A fila continua editável no centro.|
 |S08|Instruções do perfil. Modelo e teste de conexão aparecem ao escolher Ollama.|
 |S09–S12|Revisão e confirmação continuam explícitas. Abrir execução mostra os passos, revisão e destino. Ampliar resultado e Ver saída completa abrem a área principal.|

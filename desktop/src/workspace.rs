@@ -8,6 +8,10 @@ pub(super) struct Details {
     open: bool,
 }
 impl Details {
+    pub(super) fn action(&self, name: &str) -> Option<Button> {
+        let (_, page) = self.pages.get(self.selected)?;
+        find(page.upcast_ref(), name).and_downcast()
+    }
     pub(super) fn watch(&self, dirty: &Rc<Cell<bool>>) {
         for (_, page) in &self.pages {
             watch(page.upcast_ref(), dirty);
@@ -56,6 +60,16 @@ impl Ui {
         content
     }
 
+    /// Área complementar montada de início no desktop. Em janela estreita o
+    /// mesmo botão alterna a página sem reconstruir o formulário.
+    pub(super) fn split(&self, parent: &Panel, title: &str) -> Panel {
+        let panel = self.details(parent, title);
+        if self.win.width() >= 1040 {
+            let index = self.frames.borrow().last().unwrap().details.pages.len() - 1;
+            self.mount_details(index, false);
+        }
+        panel
+    }
     pub(super) fn detach_details(&self) {
         self.context_panel.set_visible(false);
         clear(&self.context_panel);
@@ -108,6 +122,9 @@ impl Ui {
         }
     }
     fn open_details(&self, index: usize) {
+        self.mount_details(index, true)
+    }
+    fn mount_details(&self, index: usize, focus: bool) {
         let (trigger, page) = {
             let mut frames = self.frames.borrow_mut();
             let Some(frame) = frames.last_mut() else {
@@ -138,7 +155,7 @@ impl Ui {
         panel.append(&page);
         panel.set_visible(true);
         self.layout(self.win.width());
-        if !page.child_focus(gtk::DirectionType::TabForward) {
+        if focus && !page.child_focus(gtk::DirectionType::TabForward) {
             close.grab_focus();
         }
     }

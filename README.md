@@ -55,7 +55,9 @@ Para atualizar, extraia o pacote novo e rode `./scripts/install.sh update` dentr
 
 ## Usar o painel lateral
 
-A navegação reúne sete seções. No desktop a área de trabalho tem duas colunas iguais, cada uma com rolagem própria. Os botões no centro abrem detalhes à direita sem deslocar o conteúdo. Em janelas estreitas o painel ocupa a área de trabalho até você fechar. Os campos preservam as alterações durante a troca de painel. No editor use **Compatibilidade → Usar ambiente escolhido** para consultar distribuição e arquitetura antes de salvar. Para Distrobox, selecione e salve uma caixa ativa em Minha máquina. Ambiente atual é onde o InstallApps está rodando, mesmo se a versão foi criada em outro ambiente.
+Em Scripts, abra **Detalhes do script → Versões** e escolha a revisão. Restaurar abre uma cópia editável. A revisão original continua disponível. Na edição use **Editor Bash** para reabrir a coluna de código, requisitos e salvamento.
+
+A navegação reúne sete seções. No desktop a área de trabalho tem duas colunas iguais, cada uma com rolagem própria. Os botões no centro abrem detalhes à direita sem deslocar o conteúdo. Em janelas estreitas o painel ocupa a área de trabalho até você fechar. Os campos preservam as alterações durante a troca de painel. No editor use **Usar ambiente escolhido** para consultar distribuição e arquitetura antes de salvar. Para Distrobox, selecione e salve uma caixa ativa em Minha máquina. Ambiente atual é onde o InstallApps está rodando, mesmo se a versão foi criada em outro ambiente.
 
 No Histórico use **Abrir execução** para consultar a revisão executada, destino e log, inclusive após arquivar o script. O resultado anterior não comprova que um aplicativo continua instalado. Uma nova revisão considera apenas scripts ativos.
 

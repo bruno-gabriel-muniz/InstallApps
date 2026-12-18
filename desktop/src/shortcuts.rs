@@ -44,9 +44,11 @@ impl Command {
         } else {
             root
         };
-        if let Some(button) = find(&scope, self.binding().0).and_downcast::<Button>()
+        if let Some(button) = find(&scope, self.binding().0)
+            .and_downcast::<Button>()
+            .or_else(|| u.frames.borrow().last()?.details.action(self.binding().0))
             && button.is_sensitive()
-            && button.is_visible()
+            && button.get_visible()
         {
             button.emit_clicked();
         } else if matches!(self, Self::Refresh)
@@ -122,7 +124,9 @@ pub(super) fn install(u: &Ui, help: Button) {
         "find",
         &["<Control>f"],
         Box::new(cb!(u=>{
-            if let Some(w)=find(u.body.upcast_ref(),"search"){
+            if let Some(w)=find(u.context_panel.upcast_ref(),"search"){
+                w.grab_focus();
+            }else if let Some(w)=find(u.body.upcast_ref(),"search"){
                 if !u.body.is_visible(){u.close_details()}
                 w.grab_focus();
             }

@@ -114,7 +114,16 @@ pub fn scripts(u: &Ui, focus: Option<Id>) {
             w.set_active(true);
             w.grab_focus();
         }
-        label(&c, &format!("{}\n{}", details(d), time(s.head.created_utc)));
+        label(
+            &c,
+            &format!(
+                "{} · {} · {}\n{}",
+                target(d.target.destination),
+                d.author,
+                time(s.head.created_utc),
+                d.description
+            ),
+        );
         let result = label(&c, "Verificando…");
         let words = format!("{} {}", d.name, d.description).to_lowercase();
         let compat = Rc::new(Cell::new(0));
@@ -148,21 +157,20 @@ pub fn scripts(u: &Ui, focus: Option<Id>) {
             "Editar",
             cb!(u,s=>edit(&u,Some(s.clone()),None)),
         ));
-        let versions = u.details(&r, "Versões");
-        let ui = u.clone();
-        versions.connect_map(move |panel| {
-            if panel.first_child().is_none() {
-                let panel = panel.clone();
-                ui.task(
-                    move |a| a.versions(id, script),
-                    move |u, revs| {
-                        if panel.first_child().is_none() {
-                            display_versions(u, &panel, script, &revs, None);
-                        }
-                    },
-                );
-            }
-        });
+        let side = u.details(&r, "Detalhes do script");
+        wrap_actions(&c, &r);
+        heading(&side, &d.name);
+        label(&side, &details(d));
+        label(
+            &side,
+            &format!(
+                "Atualizado em {} · {}",
+                time(s.head.created_utc),
+                s.head.commit.chars().take(10).collect::<String>()
+            ),
+        );
+        let r = row();
+        button(&r, "Versões", cb!(u=>versions(&u,script,None)));
         button(
             &r,
             "Trocar agente",
@@ -179,7 +187,7 @@ pub fn scripts(u: &Ui, focus: Option<Id>) {
             "Arquivar",
             cb!(u=>u.confirm(&format!("Arquivar {} e remover dos grupos? O histórico permanece.",s.head.content.name),"Arquivar script",cb!(u=>u.change(Change::RemoveScript(script),|u|u.reset(1))))),
         );
-        wrap_actions(&c, &r);
+        wrap_actions(&side, &r);
     }
     let r = row();
 
@@ -201,57 +209,89 @@ pub fn scripts(u: &Ui, focus: Option<Id>) {
     wrap_actions(&b, &r);
 }
 pub fn historical_version(u: &Ui, script: Id, revision: Id) {
+    versions(u, script, Some(revision))
+}
+fn versions(u: &Ui, script: Id, selected: Option<Id>) {
     let id = u.data().profile.id;
     u.task(
         move |a| a.versions(id, script),
         move |u, revs| {
-            let b = u.page("Versões", "Revisão usada nesta execução.");
-            display_versions(u, &b, script, &revs, Some(revision));
+            let revs = Rc::new(revs);
+            if let Some(revision) = selected {
+                if let Some(i) = revs.iter().position(|r| r.id == revision) {
+                    version(u, &revs, i);
+                } else {
+                    u.say("Revisão indisponível. A saída da execução continua no histórico.");
+                }
+                return;
+            }
+            let b = u.page(
+                "Versões",
+                "Da mais recente à mais antiga. Restaurar cria outra versão.",
+            );
+            if revs.is_empty() {
+                label(&b, "Nenhuma versão disponível.");
+            }
+            for (i, r) in revs.iter().enumerate() {
+                let c = card(&b);
+                heading(
+                    &c,
+                    &format!(
+                        "Versão {} · {}{}",
+                        revs.len() - i,
+                        r.content.name,
+                        if i == 0 { " · Atual" } else { "" }
+                    ),
+                );
+                label(&c, &metadata(r));
+                button(
+                    &c,
+                    &format!("Abrir versão {}", revs.len() - i),
+                    cb!(u,revs=>version(&u,&revs,i)),
+                );
+            }
         },
     )
 }
-fn display_versions(u: &Ui, b: &Panel, script: Id, revs: &[Revision], selected: Option<Id>) {
-    let model = u.data();
-    let current = model.scripts.iter().find(|s| s.id == script);
-    if selected.is_none() {
-        label(b, "Restaurar abre o editor. Salve para criar outra versão.");
-    }
-    for (i, r) in revs.iter().enumerate() {
-        if selected.is_some_and(|id| id != r.id) {
-            continue;
-        }
-        let c = card(b);
-        heading(
-            &c,
-            &format!(
-                "Versão {} · {} · {} · {}",
-                revs.len() - i,
-                time(r.created_utc),
-                r.content.author,
-                r.commit.chars().take(10).collect::<String>()
-            ),
+fn metadata(r: &Revision) -> String {
+    format!(
+        "{} · {} · {}",
+        time(r.created_utc),
+        r.content.author,
+        r.commit.chars().take(10).collect::<String>()
+    )
+}
+fn version(u: &Ui, revs: &[Revision], i: usize) {
+    let r = &revs[i];
+    let b = u.page(
+        &format!("Versão {} · {}", revs.len() - i, r.content.name),
+        &metadata(r),
+    );
+    label(&b, &details(&r.content));
+    let side = u.split(&b, "Código da versão");
+    area(&side, "Código", &r.content.bash, false);
+    button(&side, "Copiar código", cb!(r=>copy(&r.content.bash)));
+    if i != 0 {
+        area(
+            &side,
+            "Diferenças para a atual",
+            &diff(&r.content.bash, &revs[0].content.bash),
+            false,
         );
-        label(&c, &details(&r.content));
-        area(&c, "Código", &r.content.bash, false);
-        button(&c, "Copiar código", cb!(r=>copy(&r.content.bash)));
-        if i != 0 {
-            area(
-                &c,
-                "Diferenças para a atual",
-                &diff(&r.content.bash, &revs[0].content.bash),
-                false,
+    }
+    if let Some(s) = u.data().scripts.iter().find(|s| s.id == r.script) {
+        let restore = cb!(u,s,r=>edit(&u,Some(s.clone()),Some(r.content.clone())));
+        if i == 0 {
+            primary(&b, "Editar como nova versão", restore);
+        } else {
+            primary(
+                &b,
+                "Restaurar como nova versão",
+                cb!(u,r=>u.confirm(&format!("Abrir {} no editor para restaurar? A atual permanece no histórico.",r.content.name),"Restaurar",restore.clone())),
             );
-            if let Some(s) = current {
-                button(
-                    &c,
-                    "Restaurar como nova versão",
-                    cb!(u,r,s=>{
-                        u.confirm(&format!("Abrir {} no editor para restaurar? A atual permanece no histórico.",r.content.name),"Restaurar",
-                            cb!(u,r,s=>edit(&u,Some(s.clone()),Some(r.content.clone()))))
-                    }),
-                );
-            }
         }
+    } else {
+        label(&b, "Script arquivado · somente leitura");
     }
 }
 #[derive(Clone)]
@@ -310,6 +350,7 @@ fn fill_target(u: &Ui, f: &Form, probe: &machine::Probe, origin: &gtk::Label) {
     let (distros, arches, info) = (f.distros.clone(), f.arches.clone(), origin.clone());
     probe.verify(u, dest, None, move |u, site| {
         let distro = site.system.distro;
+        let version = site.system.version;
         let arch = site.system.arch;
         let src = site.selected_box.map_or_else(
             || "Ambiente atual".to_string(),
@@ -323,7 +364,7 @@ fn fill_target(u: &Ui, f: &Form, probe: &machine::Probe, origin: &gtk::Label) {
         let apply = move || {
             distros.set_text(&distro);
             arches.set_text(&arch);
-            info.set_text(&format!("{src} · {distro} · {arch} · verificado"));
+            info.set_text(&format!("{src} · {distro} {version} · {arch} · verificado"));
         };
         if confirm {
             u.confirm(&question, "Substituir", apply)
@@ -342,7 +383,9 @@ pub fn edit(u: &Ui, s: Option<Script>, override_draft: Option<Draft>) {
         },
         "Confira destino, requisitos e código. Salvar uma versão não instala nada.",
     );
+    b.set_spacing(8);
     let name = entry(&b, "Nome", "");
+    name.set_halign(gtk::Align::Fill);
     name.grab_focus();
     let description = entry(&b, "Descrição", "");
     let agent = agents_list(
@@ -374,7 +417,23 @@ pub fn edit(u: &Ui, s: Option<Script>, override_draft: Option<Draft>) {
             cb!(u=>machine::show(&u)),
         );
     });
-    let code = area(&b, "Escrever código Bash", "", true);
+    ask.add_css_class("primary");
+    let origin = label(&b, "");
+    origin.set_widget_name("target-origin");
+    let probe = machine::Probe::new(&origin);
+    let preferred = label(&b, "");
+    let update = cb!(u,dest,preferred=>{
+        preferred.set_visible(dest.selected()==2);
+        if let Some(name)=&u.data().context.preferred_box{
+            preferred.set_text(&format!("Caixa do perfil · {name}"))
+        }else{ preferred.set_text("Nenhuma caixa selecionada no perfil.") }
+    });
+    let redraw = update.clone();
+    dest.connect_selected_notify(move |_| redraw());
+    b.connect_map(move |_| update());
+    let side = u.split(&b, "Editor Bash");
+    side.set_spacing(8);
+    let code = area(&side, "Escrever código Bash", "", true);
     let r = row();
 
     button(&r, "Desfazer", cb!(code=>code.buffer().undo()));
@@ -394,25 +453,21 @@ pub fn edit(u: &Ui, s: Option<Script>, override_draft: Option<Draft>) {
             })
         }
     });
-    wrap_actions(&b, &r);
-    let options = row();
-    let side = u.details(&options, "Compatibilidade");
-    let origin = label(&b, "");
-    origin.set_widget_name("target-origin");
-    let probe = machine::Probe::new(&origin);
+    wrap_actions(&side, &r);
+    heading(&side, "Compatibilidade e requisitos");
     label(
         &side,
-        "Separe nomes por vírgula. Vazio significa Qualquer. Exemplos: ubuntu, x86_64, flatpak.",
-    );
+        "Separe valores por vírgula. Vazio aceita qualquer sistema ou dispensa comandos extras.",
+    )
+    .add_css_class("muted");
     let distros = entry(&side, "Distribuições", "");
     let arches = entry(&side, "Arquiteturas", "");
-    let requirements = u.details(&options, "Requisitos do sistema");
-    wrap_actions(&b, &options);
-    label(
-        &requirements,
-        "Liste executáveis separados por vírgula. Deixe vazio para não exigir comandos.",
-    );
-    let requires = entry(&requirements, "Comandos necessários", "");
+    let requires = entry(&side, "Comandos necessários", "");
+    for field in [&distros, &arches, &requires] {
+        field.set_halign(gtk::Align::Fill);
+    }
+    dest.set_halign(gtk::Align::Fill);
+    agent.set_halign(gtk::Align::Fill);
     let base = s.as_ref().map(|s| s.head.clone());
     let mut a = ("Manual".into(), String::new());
     if let Some(d) = override_draft
@@ -434,6 +489,11 @@ pub fn edit(u: &Ui, s: Option<Script>, override_draft: Option<Draft>) {
     }
     let reset = probe.clone();
     dest.connect_selected_notify(move |_| reset.reset("Destino alterado · confira os requisitos."));
+    probe.reset(match dest.selected() {
+        2 => "Caixa do perfil pendente de verificação.",
+        1 => "Ambiente atual pendente de verificação.",
+        _ => "Selecione o destino para verificar.",
+    });
     let save = compact("Salvar versão");
     save.add_css_class("primary");
     let dirty = u.watch(&save);
@@ -462,12 +522,13 @@ pub fn edit(u: &Ui, s: Option<Script>, override_draft: Option<Draft>) {
         field.connect_changed(move |_| origin.set_text("Compatibilidade preenchida manualmente."));
     }
     button(
-        &side,
+        &b,
         "Usar ambiente escolhido",
         cb!(u,form,probe,origin=>fill_target(&u,&form,&probe,&origin)),
     );
+    let commands = row();
     Command::Refresh.bind(button(
-        &b,
+        &commands,
         "Verificar",
         cb!(u,form=>{
             if let Some(d)=form.read(&u){
@@ -489,7 +550,6 @@ pub fn edit(u: &Ui, s: Option<Script>, override_draft: Option<Draft>) {
             form.base.as_ref().map_or("nova", |r| &r.commit)
         ),
     );
-    let commands = row();
     commands.append(&save);
     Command::Review.bind(button(&commands,"Revisar instalação",cb!(u,form=>{
         if form.base.is_some() && !form.dirty.get(){
@@ -503,8 +563,7 @@ pub fn edit(u: &Ui, s: Option<Script>, override_draft: Option<Draft>) {
         let u = u.clone();
         move |_| save_draft(&u, &form, script, false)
     });
-    let controls = wrap_actions(&b, &commands);
-    b.reorder_child_after(&controls, b.first_child().as_ref());
+    wrap_actions(&side, &commands);
 }
 
 fn save_draft(u: &Ui, form: &Form, script: Id, review_after: bool) {

@@ -534,7 +534,7 @@ impl Ui {
         root.set_child(Some(&b));
         self.body.append(&root);
         if !self.frames.borrow().is_empty() {
-            button(&b, "Voltar", cb!(u=>u.back())).set_halign(gtk::Align::Start)
+            button(&b, "Voltar", cb!(u=>u.back())).grab_focus();
         }
         label(&b, title).add_css_class("title");
         label(&b, subtitle).add_css_class("muted");
