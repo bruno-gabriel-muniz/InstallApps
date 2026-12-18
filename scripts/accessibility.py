@@ -249,6 +249,12 @@ def main():
             pass
         return focused().queryText().getText(0,-1)==sample
     wait(pasted)
+    key("alt+Left")
+    seen("Continuar editando")
+    assert not any(w.name=="Salvar" for w in all_nodes())
+    press("Continuar editando")
+    refocus()
+    assert go("Colar ou digitar resposta").queryText().getText(0,-1)==sample
     mark("Tratar como Bash puro")
     press("Analisar resposta")
     seen("Usar no editor")
@@ -705,6 +711,15 @@ def privacy():
     content=go("Solicitação completa").queryText().getText(0,-1)
     assert "Considere a máquina" not in content and "SENTINELA" not in content
     press("Ajustar pedido")
+    press("Preparar solicitação")
+    press("Continuar sem dados")
+    press("Analisar resposta")
+    contains("Resposta vazia ou inválida")
+    go("Colar ou digitar resposta")
+    type_text("Qual sistema?")
+    press("Analisar resposta")
+    contains("Esclarecimento · Qual sistema?")
+    assert go("O que deseja instalar ou mudar?").queryText().getText(0,-1)=="Revisar"
     mark("Usar pré-prompt")
     press("Preparar solicitação")
     seen("0 campos")
@@ -735,6 +750,10 @@ def privacy():
     content=go("Solicitação completa").queryText().getText(0,-1)
     assert "SENTINELA" not in content
     key("alt+2")
+    seen("Continuar editando")
+    press("Descartar")
+    refocus()
+    seen("Adicionar a grupo")
 
 def versioning():
     print("Edição da cópia, versões e original",flush=True)
@@ -942,6 +961,15 @@ def model():
                 go("Código completo")
                 key("ctrl+End")
                 type_text(" extra")
+                key("alt+Left")
+                seen("Continuar editando")
+                assert not any(w.name=="Salvar" for w in all_nodes())
+                press("Continuar editando")
+                refocus()
+                assert " extra" in go("Código completo").queryText().getText(0,-1)
+                press("Ajustar pedido")
+                press("Continuar editando")
+                refocus()
                 press("Usar no editor")
                 assert "extra" in go("Escrever código Bash").queryText().getText(0,-1)
                 assert "teste2" in go("Escrever código Bash").queryText().getText(0,-1)

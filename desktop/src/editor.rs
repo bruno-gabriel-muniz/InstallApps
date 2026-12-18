@@ -633,6 +633,7 @@ fn assistant(u: &Ui, f: Form) {
     let m = u.data();
     let b=u.page("1 de 4 · Pedido","Na próxima etapa você escolhe se quer informar o destino ao agente. O nome da caixa fica neste computador.");
     let goal = area(&b, "O que deseja instalar ou mudar?", "", true);
+    u.watch_text(&goal);
     let agents = agents_list(&b, &m, selected(&m, &f.agent).map(|a| a.id));
     button(&b, "Cadastrar agente", cb!(u=>profiles::agent(&u,None)));
     let destination = choice(
@@ -669,6 +670,7 @@ fn assistant(u: &Ui, f: Form) {
         cb!(pre,u=>pre.buffer().set_text(&u.data().settings.preamble)),
     );
     pre.buffer().connect_changed(move |_| clear());
+    u.watch_text(&pre);
     primary(
         &b,
         "Preparar solicitação",
@@ -703,7 +705,7 @@ fn confer(u: &Ui, f: Form, p: Prompt, dest: Destination, preamble: bool, summary
     label(&b, &summary);
     let side = u.split(&b, "Texto integral");
     area(&side, "Solicitação completa", &p.text, false);
-    button(&b, "Alterar seleção", cb!(u=>u.pop()));
+    button(&b, "Alterar seleção", cb!(u=>u.back()));
     label(
         &b,
         "Confira também o objetivo, o Bash base e qualquer texto livre antes de compartilhar.",
@@ -734,6 +736,7 @@ fn confer(u: &Ui, f: Form, p: Prompt, dest: Destination, preamble: bool, summary
         );
     }
     let response = area(&b, "Colar ou digitar resposta", "", true);
+    u.watch_text(&response);
     let pure = check(&b, "Tratar como Bash puro", false);
     primary(
         &b,
@@ -754,7 +757,7 @@ fn confer(u: &Ui, f: Form, p: Prompt, dest: Destination, preamble: bool, summary
         },move|u,v|proposal(u,f,a,v,dest))
         }),
     );
-    button(&b, "Ajustar pedido", cb!(u=>{u.pop();u.pop()}));
+    button(&b, "Ajustar pedido", cb!(u=>u.back_steps(2)));
 }
 fn proposal(u: &Ui, f: Form, a: Agent, v: Proposal, dest: Destination) {
     if v.bash.is_empty() {
@@ -773,6 +776,7 @@ fn proposal(u: &Ui, f: Form, a: Agent, v: Proposal, dest: Destination) {
     label(&b, &v.explanation);
     let side = u.split(&b, "Revisar código");
     let code = area(&side, "Código completo", &v.bash, true);
+    u.watch_text(&code);
     let base = text(&f.code);
     let comparison = area(&side, "Diferenças", &diff(&base, &v.bash), false);
     code.buffer().connect_changed(move |buf| {
@@ -799,7 +803,7 @@ fn proposal(u: &Ui, f: Form, a: Agent, v: Proposal, dest: Destination) {
         u.pop();u.pop();u.pop();u.pop();if !u.context_panel.is_visible(){u.toggle_details()}f.code.grab_focus();u.say("Proposta no editor. Confira antes de salvar.")
         }),
     );
-    button(&b, "Ajustar pedido", cb!(u=>{u.pop();u.pop();u.pop()}));
+    button(&b, "Ajustar pedido", cb!(u=>u.back_steps(3)));
     button(
         &b,
         "Descartar proposta",

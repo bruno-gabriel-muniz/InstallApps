@@ -587,23 +587,28 @@ impl Ui {
         f.details.watch(&f.dirty);
         f.dirty.clone()
     }
+    fn watch_text(&self, view: &gtk::TextView) {
+        let frames = self.frames.borrow();
+        watch(view.upcast_ref(), &frames.last().unwrap().dirty);
+    }
     fn guard(&self, f: impl Fn() + 'static) {
         if !self.dirty() {
             f();
             return;
         }
         let u = self;
+        self.confirm_discard(cb!(u=>{
+            for frame in u.frames.borrow().iter() {
+                frame.dirty.set(false);
+            }
+            f()
+        }));
+    }
+    fn confirm_discard(&self, discard: impl Fn() + 'static) {
         let (d, b) = self.dialog("Alterações pendentes");
-        label(
-            &b,
-            "Deseja sair da edição? Revise a proposta antes de salvar.",
-        );
+        label(&b, "Se sair agora, você perderá as alterações pendentes.");
         dialog_actions(&d, &b, "Continuar editando", |r| {
-            button(
-                r,
-                "Descartar",
-                cb!(u,d=>{d.close();for frame in u.frames.borrow().iter(){frame.dirty.set(false)} f()}),
-            );
+            button(r, "Descartar", cb!(d=>{d.close();discard()}));
             if let Some(w) = self.frames.borrow().last().and_then(|f| f.save.clone()) {
                 button(r, "Salvar", cb!(d,w=>{d.close();w.emit_clicked()}));
             }
@@ -617,12 +622,23 @@ impl Ui {
             }
             return;
         }
+        self.back_steps(1);
+    }
+    /// Protege somente os quadros que vão sair. Preserva as edições anteriores.
+    fn back_steps(&self, count: usize) {
         let u = self;
-        if self.frames.borrow().last().unwrap().dirty.get() {
-            let flags: Vec<_> = self.frames.borrow().iter().map(|f| f.dirty.get()).collect();
-            self.guard(cb!(u=>{u.pop();for (f,v) in u.frames.borrow().iter().zip(&flags){f.dirty.set(*v)}}))
+        let leave = cb!(u=>for _ in 0..count {u.pop()});
+        if self
+            .frames
+            .borrow()
+            .iter()
+            .rev()
+            .take(count)
+            .any(|f| f.dirty.get())
+        {
+            self.confirm_discard(leave)
         } else {
-            self.pop()
+            leave()
         }
     }
     fn pop(&self) {

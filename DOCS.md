@@ -104,6 +104,8 @@ Em Scripts, Grupos, Histórico e Ajuda, ao ocultar o cartão da seleção o filt
 
 As confirmações D02, D04, D05 e D08 usam uma linha de botões com quebra de texto quando falta espaço. O foco inicial fica na ação que permite voltar. Em D04, os centros de Voltar e Executar agora antes diferiam em 53 px na vertical. O teste mede o alinhamento e o foco dentro de D04, D05 e D08. O GtkBox permite chegar à autorização por Tab mesmo com Executar agora desabilitado.
 
+S04 protege o objetivo, as instruções personalizadas, a resposta manual e as alterações no código proposto. Ao voltar ou ajustar o pedido, D08 considera os textos das etapas que serão fechadas. Descartar essas alterações preserva o rascunho anterior. O diálogo não oferece Salvar nestas etapas. Usar no editor transfere a proposta ao formulário e a gravação da versão continua separada.
+
 O driver usa eventos X11 e observa a árvore AT-SPI. O driver mantém o ID X11 da janela principal por processo para evitar a corrida contra o fechamento de modais. Mede as duas áreas, confirma a ausência de filhos nos contextos vazios e verifica a retenção do rascunho em 640×480. O cenário de prazo usa uma espera descartável interrompida após dez segundos. A área de transferência da sessão isolada recebe o exemplo em UTF-8 para impedir perdas de acento na emulação de teclas. Os testes não acessam o perfil pessoal. Em Xvfb sem gerenciador de janelas o driver devolve a ativação X11 à janela depois dos modais.
 
 ## Cobertura
