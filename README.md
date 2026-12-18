@@ -19,7 +19,7 @@ e a [especificação original](specifications/InstallApps-DualShot.md).
 ## Primeiro uso seguro em até dez minutos
 1. Crie o perfil Bruno. Em Agentes crie Meu chat, Manual, marque como padrão e salve.
 2. Em Scripts crie Exemplo. Escolha explicitamente Ambiente atual. Confira se você está em contêiner.
-3. Em Pedir à IA escreva “Prepare o app de exemplo”. Prepare e copie sem enviar a um serviço.
+3. Em Pedir à IA escreva “Prepare o app de exemplo”. Escolha **Preparar solicitação → Continuar sem dados** e copie o texto integral sem enviar a um serviço.
 4. Digite a resposta abaixo, marque Tratar como Bash puro e analise.
 
 ```bash
@@ -84,7 +84,7 @@ O cadastro em Minha máquina é opcional. Deixe em branco, preencha à mão ou e
 
 O InstallApps usa estes dados neste computador e não os envia a serviços de armazenamento externo. Detectar não envia nada à IA. Você escolhe o que salvar e o que incluir em cada pedido. Ao copiar e colar em outro serviço, os dados passam a seguir as regras dele.
 
-Em Pedir à IA selecione os campos para aquele pedido e confira a solicitação integral. Desligar o pré-prompt remove também os campos. No modo manual a cópia pode ficar no histórico da área de transferência. O Ollama opcional precisa estar em 127.0.0.1:11434 com o nome exato do modelo instalado. Não há download automático. A conexão local não comprova processamento offline, por isso a integração recusa o bloco de dados selecionados. Recomponha sem dados ou faça a cópia manual deliberada. Examine também o objetivo, o Bash base e qualquer resposta antes de compartilhar ou salvar.
+Em Pedir à IA passe por Pedido, Compartilhamento, Conferência e Proposta. Você pode editar o código proposto e comparar as diferenças antes de transferi-lo ao rascunho. Selecione os campos para aquele pedido e confira a solicitação integral. Desligar o pré-prompt remove também os campos. No modo manual a cópia pode ficar no histórico da área de transferência. O Ollama opcional precisa estar em 127.0.0.1:11434 com o nome exato do modelo instalado. Não há download automático. A conexão local não comprova processamento offline, por isso a integração recusa o bloco de dados selecionados. Recomponha sem dados ou faça a cópia manual deliberada. Examine também o objetivo, o Bash base e qualquer resposta antes de compartilhar ou salvar.
 
 ## Destino e diagnóstico
 Não há garantia de que um script funcione em toda distribuição. Compare a distribuição, arquitetura e comandos necessários com o alvo da revisão. Em Bazzite evite operações no sistema imutável. Para aplicativos em espaço de usuário avalie uma caixa compatível ou Flatpak de usuário quando disponível. O destino direto permanece onde o aplicativo foi iniciado, mesmo dentro de contêiner.

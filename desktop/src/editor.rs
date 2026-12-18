@@ -589,7 +589,7 @@ fn save_draft(u: &Ui, form: &Form, script: Id, review_after: bool) {
 fn assistant(u: &Ui, f: Form) {
     let Some(d) = f.read(u) else { return };
     let m = u.data();
-    let b=u.page("1 de 3 · Pedido",&format!("Destino: {}. Nenhum dado automático incluído. O agente e o modelo recebem apenas a prévia confirmada.",target(d.target.destination)));
+    let b=u.page("1 de 4 · Pedido",&format!("Destino: {}. Nenhum dado automático incluído. O agente e o modelo recebem apenas a prévia confirmada.",target(d.target.destination)));
     let agents = agents_list(&b, &m, selected(&m, &f.agent).map(|a| a.id));
     button(&b, "Cadastrar agente", cb!(u=>profiles::agent(&u,None)));
     let goal = area(&b, "O que deseja instalar ou mudar?", "", true);
@@ -601,17 +601,12 @@ fn assistant(u: &Ui, f: Form) {
     agents.connect_selected_notify(move |_| reset());
     let reset = clear.clone();
     on.connect_toggled(move |_| reset());
-    button(&b, "Minha máquina", cb!(u=>{clear();machine::show(&u)}));
-    button(
-        &b,
-        "Escolher dados para este pedido",
-        cb!(u,agents,facts,on=>{
-        if !on.is_active(){u.say("Ative o pré-prompt para selecionar dados.");return}
-        let Some(a)=selected(&u.data(),&agents)else{u.say("Escolha um agente.");return};
-        machine::share(&u,a,d.target.destination,facts.clone())
-        }),
+    button(&b, "Minha máquina", cb!(u=>machine::show(&u)));
+    let extra = u.split(&b, "Personalizar instruções");
+    label(
+        &extra,
+        "Revise os requisitos do destino. Na próxima etapa você escolhe os dados a compartilhar. Nenhuma informação é coletada automaticamente.",
     );
-    let extra = u.details(&b, "Personalizar instruções");
     let pre = area(
         &extra,
         "Exibir e editar nesta solicitação",
@@ -623,20 +618,21 @@ fn assistant(u: &Ui, f: Form) {
         "Restaurar",
         cb!(pre,u=>pre.buffer().set_text(&u.data().settings.preamble)),
     );
+    pre.buffer().connect_changed(move |_| clear());
     primary(
         &b,
         "Preparar solicitação",
         cb!(u=>{
         let Some(agent)=selected(&u.data(),&agents)else{u.say("Escolha ou cadastre um agente.");return};
-        let req=Request{agent,goal:text(&goal),base:f.base.clone(),context:facts.borrow().clone(),preamble:on.is_active().then(||text(&pre))};
+        let req=Request{agent,goal:text(&goal),base:f.base.clone(),context:Vec::new(),preamble:on.is_active().then(||text(&pre))};
         let form=f.clone();
-        u.task(move|a|a.compose(&req),move|u,p|confer(u,form,p))
+        machine::share(&u,req,d.target.destination,facts.clone(),move|u,p|confer(u,form.clone(),p))
         }),
     );
 }
 fn confer(u: &Ui, f: Form, p: Prompt) {
     let b = u.page(
-        "2 de 3 · Conferência",
+        "3 de 4 · Conferência",
         &format!(
             "{} · {} · {}\n{}",
             p.agent.name,
@@ -649,13 +645,21 @@ fn confer(u: &Ui, f: Form, p: Prompt) {
             }
         ),
     );
-    area(&b, "Solicitação completa", &p.text, false);
+    let side = u.split(&b, "Texto integral");
+    area(&side, "Solicitação completa", &p.text, false);
+    button(&b, "Alterar seleção", cb!(u=>u.pop()));
+    label(
+        &b,
+        "Confira também o objetivo, o Bash base e qualquer texto livre antes de compartilhar.",
+    );
     button(
         &b,
         "Copiar solicitação",
         cb!(u,p=>{copy(&p.text);u.say("Solicitação copiada. Atenção ao histórico da área de transferência.")}),
     );
-    if matches!(p.agent.provider, Provider::Ollama { .. }) {
+    if matches!(p.agent.provider, Provider::Ollama { .. }) && p.text.contains("<<<DADOS") {
+        label(&b,"Processamento local não comprovado. Remova os dados para enviar ao modelo ou use a cópia manual.").add_css_class("warning");
+    } else if matches!(p.agent.provider, Provider::Ollama { .. }) {
         primary(
             &b,
             "Enviar ao modelo",
@@ -683,7 +687,7 @@ fn confer(u: &Ui, f: Form, p: Prompt) {
         u.task(move|api|{
         let mut v=api.parse(&raw)?;
         if mode&&v.bash.is_empty(){
-        draft.bash=raw.clone();draft.target=example().target;
+        draft.bash=raw.clone();
         let c=api.inspect(id,&draft)?;
         if !c.blockers.is_empty(){return Err(Failure{kind:Kind::Invalid,message:c.blockers.join("\n")})}
         v.bash=raw;v.explanation="Bash puro classificado manualmente.".into();
@@ -692,32 +696,51 @@ fn confer(u: &Ui, f: Form, p: Prompt) {
         },move|u,v|proposal(u,f,a,v))
         }),
     );
-    button(&b, "Ajustar pedido", cb!(u=>u.pop()));
+    button(&b, "Ajustar pedido", cb!(u=>{u.pop();u.pop()}));
 }
 fn proposal(u: &Ui, f: Form, a: Agent, v: Proposal) {
     if v.bash.is_empty() {
-        u.say(&format!("Esclarecimento: {} · Ajuste o pedido ou marque Tratar como Bash puro para validar código sem cercas.",v.explanation.chars().take(350).collect::<String>()));
+        u.pop();
+        u.pop();
+        u.say(&format!("Esclarecimento · {} · Ajuste o pedido. Para código sem cercas, marque Bash puro antes de analisar.",v.explanation.chars().take(350).collect::<String>()));
         return;
     }
     let b = u.page(
-        "3 de 3 · Proposta",
+        "4 de 4 · Proposta",
         &format!(
             "{} · Revise rede, permissões e comandos. O texto pode conter dados pessoais.",
             a.name
         ),
     );
     label(&b, &v.explanation);
-    area(&b, "Código completo", &v.bash, false);
-    area(&b, "Diferenças", &diff(&text(&f.code), &v.bash), false);
+    let side = u.split(&b, "Revisar código");
+    let code = area(&side, "Código completo", &v.bash, true);
+    let base = text(&f.code);
+    let comparison = area(&side, "Diferenças", &diff(&base, &v.bash), false);
+    code.buffer().connect_changed(move |buf| {
+        comparison.buffer().set_text(&diff(
+            &base,
+            &buf.text(&buf.start_iter(), &buf.end_iter(), true),
+        ));
+    });
+    button(&side, "Copiar código", cb!(code=>copy(&text(&code))));
+    label(
+        &b,
+        "Usar transfere o texto para o rascunho. Só Salvar versão grava uma revisão.",
+    );
     primary(
         &b,
         "Usar no editor",
         cb!(u=>{
-        f.code.buffer().set_text(&v.bash);f.author.replace((a.name.clone(),v.bash.clone()));f.dirty.set(true);
+        f.code.buffer().set_text(&text(&code));f.author.replace((a.name.clone(),v.bash.clone()));f.dirty.set(true);
         if let Some(i)=u.data().agents.iter().position(|x|x.id==a.id){f.agent.set_selected(i as u32+1)}
-        u.pop();u.pop();u.pop();f.code.grab_focus();u.say("Proposta no editor. Confira antes de salvar.")
+        u.pop();u.pop();u.pop();u.pop();if !u.context_panel.is_visible(){u.toggle_details()}f.code.grab_focus();u.say("Proposta no editor. Confira antes de salvar.")
         }),
     );
-    button(&b, "Ajustar pedido", cb!(u=>{u.pop();u.pop()}));
-    button(&b, "Descartar proposta", cb!(u=>{u.pop();u.pop();u.pop()}));
+    button(&b, "Ajustar pedido", cb!(u=>{u.pop();u.pop();u.pop()}));
+    button(
+        &b,
+        "Descartar proposta",
+        cb!(u=>{u.pop();u.pop();u.pop();u.pop()}),
+    );
 }

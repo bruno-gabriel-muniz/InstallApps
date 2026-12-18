@@ -335,17 +335,35 @@ fn collect(u: &Ui, inputs: Vec<Input>) {
     );
     d.present()
 }
-pub fn share(u: &Ui, a: Agent, dest: Destination, values: Rc<RefCell<Vec<Fact>>>) {
-    let (d, b) = u.dialog("Dados para esta solicitação");
-    label(
-        &b,
+pub(super) fn share(
+    u: &Ui,
+    mut request: Request,
+    dest: Destination,
+    values: Rc<RefCell<Vec<Fact>>>,
+    done: impl Fn(&Ui, Prompt) + 'static,
+) {
+    let b = u.page(
+        "2 de 4 · Compartilhamento",
+        "Escolha o que incluir só neste pedido. Nada será coletado ou enviado nesta etapa.",
+    );
+    let side = u.split(&b, "Resumo da seleção");
+    heading(
+        &side,
         &format!(
-            "{} · {}\n{}\nAtenção ao histórico da área de transferência.",
-            a.name,
-            profiles::provider(&a),
-            NOTICE
+            "{} · {}",
+            request.agent.name,
+            profiles::provider(&request.agent)
         ),
     );
+    label(&side, NOTICE);
+    label(
+        &side,
+        "O histórico da área de transferência pode guardar a cópia.",
+    )
+    .add_css_class("warning");
+    let summary = label(&side, "Nenhum campo selecionado");
+    let controls = row();
+    let fields = col();
     let ctx = &u.data().context;
     let mut facts = ctx.facts.clone();
     for (field, value) in [
@@ -368,30 +386,86 @@ pub fn share(u: &Ui, a: Agent, dest: Destination, values: Rc<RefCell<Vec<Fact>>>
             })
         }
     }
-    let marks: Vec<_> = facts
-        .into_iter()
-        .map(|f| {
-            let name = FIELDS.iter().find(|e| e.0 == f.field).map_or(
-                match f.field {
-                    Field::Experience => "Nível",
-                    Field::Preferences => "Preferências",
-                    _ => "Destino",
-                },
-                |v| v.1,
-            );
-            let w = check(&b, &format!("{name} · {}", f.value), false);
-            (f, w)
-        })
-        .collect();
-    button(
-        &b,
-        "Continuar sem dados",
-        cb!(d,values=>{values.borrow_mut().clear();d.close()}),
-    );
-    primary(
-        &b,
-        "Incluir na prévia",
-        cb!(d=>{values.replace(marks.iter().filter(|(_,w)|w.is_active()).map(|(v,_)|v.clone()).collect());d.close()}),
-    );
-    d.present()
+    facts.retain(|f| !f.value.trim().is_empty());
+    let mut marks = vec![];
+    if request.preamble.is_none() {
+        values.borrow_mut().clear();
+        label(
+            &b,
+            "Pré-prompt desligado. O pedido seguirá sem dados da máquina.",
+        );
+    } else {
+        for (field, name, _) in FIELDS.into_iter().chain([
+            (Field::Experience, "Nível", ""),
+            (Field::Preferences, "Preferências", ""),
+            (Field::Destination, "Destino", ""),
+        ]) {
+            if let Some(f) = facts.iter().find(|f| f.field == field).cloned() {
+                let active = values.borrow().contains(&f);
+                let w = check(&fields, &format!("{name} · {}", f.value), active);
+                let state = values.clone();
+                let output = summary.clone();
+                w.connect_toggled(move |w| {
+                    let mut chosen = state.borrow_mut();
+                    chosen.retain(|v| v.field != field);
+                    if w.is_active() {
+                        chosen.push(f.clone())
+                    }
+                    summarize(&output, &chosen);
+                });
+                marks.push(w);
+            } else {
+                label(&fields, &format!("{name} · indisponível")).add_css_class("muted");
+            }
+        }
+        bulk(&controls, &marks);
+        wrap_actions(&b, &controls);
+    }
+    summarize(&summary, &values.borrow());
+    b.append(&fields);
+    request.context.clear();
+    let done = Rc::new(done);
+    let advance = cb!(u,values=>{
+        let mut r=request.clone();
+        r.context=values.borrow().clone();
+        let next=done.clone();
+        u.task(move|api|api.compose(&r),move|u,p|next(u,p));
+    });
+    let actions = row();
+    primary(&actions, "Conferir solicitação", advance.clone());
+    button(&actions, "Continuar sem dados", move || {
+        for w in &marks {
+            w.set_active(false)
+        }
+        advance();
+    });
+    let actions = wrap_actions(&b, &actions);
+    b.reorder_child_after(&actions, fields.prev_sibling().as_ref());
+}
+fn summarize(label: &gtk::Label, chosen: &[Fact]) {
+    let mut lines = vec![count_label(chosen.len(), "campo")];
+    for f in chosen {
+        let name = FIELDS.iter().find(|item| item.0 == f.field).map_or(
+            match f.field {
+                Field::Experience => "Nível",
+                Field::Preferences => "Preferências",
+                _ => "Destino",
+            },
+            |item| item.1,
+        );
+        lines.push(format!("{name} · {}", f.value));
+    }
+    label.set_text(&lines.join("\n"));
+}
+fn bulk(parent: &Panel, marks: &[gtk::CheckButton]) {
+    for (name, active) in [("Selecionar tudo", true), ("Desmarcar tudo", false)] {
+        let marks = marks.to_vec();
+        button(parent, name, move || {
+            for w in &marks {
+                if w.is_sensitive() {
+                    w.set_active(active)
+                }
+            }
+        });
+    }
 }

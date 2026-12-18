@@ -8,7 +8,7 @@ O módulo contracts preserva os dois blocos Rust da especificação inicial com 
 ## Regras da fachada
 Uma instância mantém uma trava de mutação, um plano por perfil e uma execução global. Geração e cabeça precisam coincidir. Alterações de contexto, atribuição e catálogo invalidam o plano. Salvar passa pela checagem local com alvo irrestrito. A compatibilidade efetiva é exigida ao executar. Arquivar preserva versões. Restaurar cria outra cabeça. A cópia valida referências e hashes antes de recriar IDs e commits.
 
-O pedido contém pré-prompt opcional, dados marcados delimitados, objetivo, Bash base se houver e formato. Sem pré-prompt os fatos são ignorados. O modo automático recusa pedidos com o bloco de dados. Perguntas e texto puro permanecem como explicação até classificação humana.
+S04-B começa sem dados marcados e fica entre o pedido e a conferência mesmo com o pré-prompt desligado. Voltar preserva a seleção e editar instruções ou trocar agente a limpa. O texto do Prompt alimenta a visualização, cópia e envio. A proposta editada conserva o código recebido como referência de autoria mista. O pré-prompt revisado é usado em perfis novos e ao restaurar o original. O pedido contém pré-prompt opcional, dados marcados delimitados, objetivo, Bash base se houver e formato. Sem pré-prompt os fatos são ignorados. O modo automático recusa pedidos com o bloco de dados. Perguntas e texto puro permanecem como explicação até classificação humana.
 
 O plano fixa as primeiras ocorrências em ordem. O digest usa JSON de estruturas ordenadas com digest vazio e SHA-256, após conferir hashes e histórico. A aprovação é removida antes da comparação. Cada etapa revalida geração, host, ambiente e versão. Pendente passa a em execução e ao resultado final. Em falha, cancelamento ou tempo esgotado, as seguintes são ignoradas. Falha ao registrar impede avanço.
 
@@ -46,7 +46,7 @@ Cada quadro retém seus widgets durante a navegação interna. Saídas de worker
 |---|---|
 |S00, S01|Criar ou reabrir, experimentar sem salvar, acessar grupos e última execução|
 |S02, S03|Filtrar, selecionar, editar, salvar, atribuir D01, arquivar D02, acrescentar D03, proteger edição D08|
-|S04, S05|Pedido, D10, conferência, proposta, diferenças, versões e restauração D02|
+|S04, S05|Pedido, compartilhamento explícito, conferência, proposta editável, diferenças, versões e restauração D02|
 |S06, S07|Selecionar grupos, ordenar fila e membros, excluir D02|
 |S08|Manter agente, testar modelo, definir padrão, remover D02|
 |S09, S10|Revisar plano, D04 autorizar uma vez, progresso, D05 interromper|
