@@ -350,6 +350,29 @@ struct Form {
     base: Option<Revision>,
     dirty: Rc<Cell<bool>>,
 }
+fn draft_author(source: &(String, String), bash: &str) -> String {
+    let (author, original) = source;
+    if bash == original || author == "Manual" {
+        author.clone()
+    } else {
+        format!("{} + edição", author.chars().take(70).collect::<String>())
+    }
+}
+#[test]
+fn attribution_tracks_the_original_proposal() {
+    let source = ("Meu chat".into(), "printf exemplo".into());
+    assert_eq!(draft_author(&source, "printf exemplo"), "Meu chat");
+    assert_eq!(draft_author(&source, "printf outro"), "Meu chat + edição");
+    assert_eq!(
+        draft_author(&("Manual".into(), String::new()), "true"),
+        "Manual"
+    );
+    let long = ("á".repeat(80), "false".into());
+    assert_eq!(
+        draft_author(&long, "true"),
+        format!("{} + edição", "á".repeat(70))
+    );
+}
 impl Form {
     fn destination(&self) -> Option<Destination> {
         match self.dest.selected() {
@@ -364,12 +387,7 @@ impl Form {
             return None;
         };
         let bash = text(&self.code);
-        let a = self.author.borrow();
-        let author = if bash == a.1 || a.0 == "Manual" {
-            a.0.clone()
-        } else {
-            format!("{} + edição", a.0.chars().take(70).collect::<String>())
-        };
+        let author = draft_author(&self.author.borrow(), &bash);
         Some(Draft {
             name: self.name.text().into(),
             description: self.description.text().into(),
@@ -584,14 +602,14 @@ pub fn edit(u: &Ui, s: Option<Script>, override_draft: Option<Draft>) {
             }
         }),
     ));
-    label(
-        &b,
-        &format!(
-            "Autoria: {} · Base: {}",
-            form.author.borrow().0,
-            form.base.as_ref().map_or("nova", |r| &r.commit)
-        ),
-    );
+    let source = form.author.clone();
+    let base = form.base.as_ref().map_or("nova", |r| &r.commit).to_owned();
+    let caption = move |name: &str| format!("Autoria: {name} · Base: {base}");
+    let authorship = label(&b, &caption(&source.borrow().0));
+    form.code.buffer().connect_changed(move |buf| {
+        let bash = buf.text(&buf.start_iter(), &buf.end_iter(), true);
+        authorship.set_text(&caption(&draft_author(&source.borrow(), &bash)));
+    });
     commands.append(&save);
     Command::Review.bind(button(&commands,"Revisar instalação",cb!(u,form=>{
         if form.base.is_some() && !form.dirty.get(){
@@ -798,7 +816,9 @@ fn proposal(u: &Ui, f: Form, a: Agent, v: Proposal, dest: Destination) {
         "Usar no editor",
         cb!(u=>{
         f.dest.set_selected(if dest==Destination::Direct{1}else{2});
-        f.code.buffer().set_text(&text(&code));f.author.replace((a.name.clone(),v.bash.clone()));f.dirty.set(true);
+        f.author.replace((a.name.clone(),v.bash.clone()));
+        f.code.buffer().set_text(&text(&code));
+        f.dirty.set(true);
         if let Some(i)=u.data().agents.iter().position(|x|x.id==a.id){f.agent.set_selected(i as u32+1)}
         u.pop();u.pop();u.pop();u.pop();if !u.context_panel.is_visible(){u.toggle_details()}f.code.grab_focus();u.say("Proposta no editor. Confira antes de salvar.")
         }),
