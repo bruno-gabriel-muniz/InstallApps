@@ -98,11 +98,11 @@ fn show(u: &Ui, p: Plan, versions: Vec<Vec<Revision>>, total: usize) {
             );
         });
     }
-    button(
+    Command::Refresh.bind(button(
         &b,
         "Verificar novamente",
         cb!(u,ids=>{u.pop();plan(&u,ids.clone())}),
-    );
+    ));
     label(&b, RISK);
     let blocked = p.steps.iter().any(|s| !s.check.blockers.is_empty());
     let w = primary(
@@ -376,7 +376,13 @@ pub fn result(u: &Ui, r: Run) {
         area(&c, "Saída", &o.log, false);
         button(&c, "Copiar saída", cb!(o=>copy(&o.log)));
     }
-    button(&b, "Revisar novamente", cb!(u=>plan(&u,ids.clone())));
+    if !ids.is_empty() {
+        Command::Review.bind(button(
+            &b,
+            "Revisar novamente",
+            cb!(u=>plan(&u,ids.clone())),
+        ));
+    }
     button(&b, "Voltar ao histórico", cb!(u=>u.go(4)));
 }
 

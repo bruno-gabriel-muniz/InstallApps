@@ -4,10 +4,7 @@ const HELP: &[(&str, &str)] = &[
         "Primeiros passos",
         "Crie um perfil local. Escreva um script ou peça ajuda. Salve, agrupe e revise antes de instalar. Para experimentar use o exemplo de saída.",
     ),
-    (
-        "Atalhos",
-        "Tab e Shift+Tab percorrem controles. Setas escolhem opções. Espaço marca, Enter ativa. F6 e Shift+F6 alternam regiões. Alt+1 a 7 navega. Esc ou Alt+← volta. Alt+↑ e Alt+↓ movem o item na fila. Ctrl+N cria, Ctrl+S salva, Ctrl+F busca, F1 ou Ctrl+? abre ajuda. Ctrl+C e Ctrl+V copiam e colam. Use Indentar para quatro espaços.",
-    ),
+    ("Atalhos", shortcuts::GUIDE),
     (
         "Script e Bash",
         "Um script é texto com comandos. Bash é o programa que os interpreta. Verificar sintaxe não prova segurança. Confira rede, remoção e arquivos pessoais.",

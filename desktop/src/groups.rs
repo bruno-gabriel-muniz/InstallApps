@@ -95,7 +95,7 @@ pub fn groups(u: &Ui) {
         "Grupos",
         "Marque um ou mais grupos. A fila segue a ordem de seleção.",
     );
-    primary(&b, "Novo grupo", cb!(u=>edit(&u,None)));
+    Command::New.bind(primary(&b, "Novo grupo", cb!(u=>edit(&u,None))));
     let search = entry(&b, "Pesquisar", "");
     search.set_widget_name("search");
     let q: Queue = Rc::default();
@@ -126,7 +126,11 @@ pub fn groups(u: &Ui) {
             },
         );
         let r = row();
-        button(&r, "Editar grupo", cb!(u,g=>edit(&u,Some(g.clone()))));
+        Command::Rename.bind(button(
+            &r,
+            "Editar grupo",
+            cb!(u,g=>edit(&u,Some(g.clone()))),
+        ));
         button(
             &r,
             "Excluir grupo",
@@ -166,14 +170,14 @@ pub fn groups(u: &Ui) {
     heading(&b, "Fila de grupos");
     b.append(&queue);
     draw(u, &queue, &q, true, &flag);
-    button(
+    Command::Review.bind(button(
         &b,
         "Revisar instalação",
         cb!(u=>{
         let ids=q.borrow().iter().flat_map(|id|m.groups.iter().find(|g|g.id==*id).unwrap().scripts.clone()).collect();
         review::plan(&u,ids)
         }),
-    );
+    ));
 }
 pub fn edit(u: &Ui, g: Option<Group>) {
     let b = u.page(

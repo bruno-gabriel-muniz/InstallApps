@@ -1,7 +1,69 @@
 //! Comandos da janela. Os atalhos de edição ficam a cargo do GTK.
 use super::*;
 
+pub const GUIDE: &str = "Alt+1…7 abre as seções na ordem do menu. Ctrl+, abre Preferências. F1 e Ctrl+/ ou Ctrl+? abrem esta ajuda. Ctrl+F busca. Tab e Shift+Tab percorrem controles. F6 e Shift+F6 alternam áreas. Esc fecha o painel ou volta. Alt+← volta. Enter ativa e Espaço marca. Ctrl+N cria, Ctrl+S salva, F2 edita o nome do item em foco e F5 atualiza. Ctrl+Enter revisa a seleção. Ctrl+Shift+A abre o pedido à IA. Ctrl+Shift+P alterna detalhes. Alt+↑ e Alt+↓ ordenam a fila. Ctrl+A seleciona tudo. Ctrl+C, Ctrl+X e Ctrl+V copiam, recortam e colam. Ctrl+Z desfaz e Ctrl+Shift+Z refaz (Ctrl+Y quando aceito pelo campo). Ctrl+Q sai.";
+
+// Nenhum comando deste catálogo aceita um botão de confirmação ou execução.
+#[derive(Clone, Copy)]
+pub enum Command {
+    New,
+    Review,
+    Ask,
+    Rename,
+    Refresh,
+}
+impl Command {
+    fn binding(self) -> (&'static str, &'static str, &'static str) {
+        match self {
+            Self::New => ("new", "<Control>n", "Ctrl+N"),
+            Self::Review => ("review", "<Control>Return", "Ctrl+Enter"),
+            Self::Ask => ("ask", "<Control><Shift>a", "Ctrl+Shift+A"),
+            Self::Rename => ("rename", "F2", "F2"),
+            Self::Refresh => ("refresh", "F5", "F5"),
+        }
+    }
+    pub fn bind(self, w: Button) {
+        let (name, _, key) = self.binding();
+        w.set_widget_name(name);
+        let tip = w.tooltip_text().unwrap_or_default();
+        if !tip.contains(key) {
+            w.set_tooltip_text(Some(&format!("{key} · {tip}")));
+        }
+    }
+    fn invoke(self, u: &Ui) {
+        let root = u.body.clone().upcast();
+        let scope = if matches!(self, Self::Rename) {
+            let mut node = gtk::prelude::GtkWindowExt::focus(&u.win);
+            loop {
+                let Some(w) = node else { return };
+                if w.has_css_class("card") && w.is_ancestor(&root) {
+                    break w;
+                }
+                node = w.parent();
+            }
+        } else {
+            root
+        };
+        if let Some(button) = find(&scope, self.binding().0).and_downcast::<Button>()
+            && button.is_sensitive()
+            && button.is_visible()
+        {
+            button.emit_clicked();
+        } else if matches!(self, Self::Refresh)
+            && u.section.get() != 6
+            && u.frames.borrow().len() == 1
+            && u.model.borrow().is_some()
+            && !u.dirty()
+            && u.running.borrow().is_none()
+        {
+            let profile = u.data().profile.id;
+            u.update(move |a| a.open(profile), |u| u.reset(u.section.get()));
+        }
+    }
+}
+
 pub(super) fn install(u: &Ui, help: Button) {
+    use Command::*;
     let action = |name: &str, keys: &[&str], f: Box<dyn Fn()>| {
         let a = gio::SimpleAction::new(name, None);
         a.connect_activate(move |_, _| f());
@@ -34,13 +96,10 @@ pub(super) fn install(u: &Ui, help: Button) {
         u.nav.append(&w);
     }
 
-    action(
-        "new",
-        &["<Control>n"],
-        Box::new(cb!(u=>{
-        if u.model.borrow().is_some(){u.guard(cb!(u=>match u.section.get(){2=>groups::edit(&u,None),3=>profiles::agent(&u,None),5=>profiles::name(&u,None),_=>editor::edit(&u,None,None)}))}
-        })),
-    );
+    for cmd in [New, Review, Ask, Rename, Refresh] {
+        let (name, key, _) = cmd.binding();
+        action(name, &[key], Box::new(cb!(u=>cmd.invoke(&u))));
+    }
     action("back", &["<Alt>Left"], Box::new(cb!(u=>u.back())));
     action(
         "escape",

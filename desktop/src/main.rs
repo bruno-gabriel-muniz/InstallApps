@@ -20,6 +20,7 @@ mod review;
 mod shortcuts;
 mod widgets;
 mod workspace;
+use shortcuts::Command;
 use widgets::*;
 
 const NAV: [&str; 7] = [

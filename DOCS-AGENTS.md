@@ -16,7 +16,7 @@ AgentClient → infra/src/ollama.rs. Teste de loopback com cargo test --locked -
 
 Environment → system::Linux. Runner → process::Bash e supervisor.sh/interrupt.sh. connect compõe o serviço. Teste cargo test --locked -p installapps-infra --test journeys.
 
-Desktop em desktop/src. main.rs mantém Ui, quadros e tasks. shell.ui e style.css definem estrutura e temas. workspace.rs conserva painéis por Frame. shortcuts.rs registra GActions de navegação. widgets.rs e help.rs concentram controles e dicas.
+Desktop em desktop/src. main.rs mantém Ui, quadros e tasks. shell.ui e style.css definem estrutura e temas. workspace.rs conserva painéis por Frame. shortcuts.rs registra GActions e vincula comandos aos botões. widgets.rs e help.rs concentram controles e dicas.
 
 |Telas|Módulo → ação → fachada|Teste|
 |---|---|---|

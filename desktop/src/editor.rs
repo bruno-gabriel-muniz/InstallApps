@@ -56,7 +56,7 @@ pub fn scripts(u: &Ui, focus: Option<Id>) {
         "Scripts",
         "Marque scripts para agrupá-los ou revisar uma instalação.",
     );
-    primary(&b, "Novo script", cb!(u=>edit(&u,None,None)));
+    Command::New.bind(primary(&b, "Novo script", cb!(u=>edit(&u,None,None))));
     let search = entry(&b, "Buscar por nome ou descrição", "");
     search.set_widget_name("search");
     let m = u.data();
@@ -143,7 +143,11 @@ pub fn scripts(u: &Ui, focus: Option<Id>) {
         );
         let r = row();
 
-        button(&r, "Editar", cb!(u,s=>edit(&u,Some(s.clone()),None)));
+        Command::Rename.bind(button(
+            &r,
+            "Editar",
+            cb!(u,s=>edit(&u,Some(s.clone()),None)),
+        ));
         button(&r, "Versões", cb!(u=>versions(&u,script)));
         button(
             &r,
@@ -170,11 +174,11 @@ pub fn scripts(u: &Ui, focus: Option<Id>) {
         "Adicionar a grupo",
         cb!(u,selection=>groups::add(&u,selection.borrow().clone())),
     );
-    button(
+    Command::Review.bind(button(
         &r,
         "Revisar instalação",
         cb!(u=>review::plan(&u,selection.borrow().clone())),
-    );
+    ));
     button(&r, "Limpar", move || {
         for w in &marks {
             w.set_active(false)
@@ -282,6 +286,7 @@ pub fn edit(u: &Ui, s: Option<Script>, override_draft: Option<Draft>) {
         "Prefira uma caixa ativa para dependências de usuário. Para Flatpak local escolha Ambiente atual. Sem caixa verificada o destino Distrobox fica pendente.",
     );
     let ask = compact("Pedir à IA");
+    Command::Ask.bind(ask.clone());
     actions(&b, |r| {
         r.append(&ask);
         button(
@@ -379,11 +384,21 @@ pub fn edit(u: &Ui, s: Option<Script>, override_draft: Option<Draft>) {
         u.task(move|a|a.inspect(id,&d),|u,c|u.say(&checks(&c)))
         }),
     );
-    button(
+    Command::Refresh.bind(button(
         &b,
         "Verificar",
-        cb!(u,form=>if let Some(d)=form.read(&u){u.task(move|a|a.inspect(id,&d),|u,c|u.say(&checks(&c)))}),
-    );
+        cb!(u,form=>{
+            if let Some(d)=form.read(&u){
+                let submitted=d.clone();
+                let f=form.clone();
+                u.task(move|a|Ok(a.inspect(id,&d)),move|u,result|{
+                    if f.read(u).as_ref()==Some(&submitted){
+                        match result{Ok(c)=>u.say(&checks(&c)),Err(e)=>u.error(e)}
+                    }
+                })
+            }
+        }),
+    ));
     label(
         &b,
         &format!(
@@ -392,28 +407,42 @@ pub fn edit(u: &Ui, s: Option<Script>, override_draft: Option<Draft>) {
             form.base.as_ref().map_or("nova", |r| &r.commit)
         ),
     );
+    let commands = row();
+    commands.append(&save);
+    Command::Review.bind(button(&commands,"Revisar instalação",cb!(u,form=>{
+        if form.base.is_some() && !form.dirty.get(){
+            review::plan(&u,vec![script]);
+        }else{
+            u.confirm("O plano usa uma versão salva. Salvar este rascunho e abrir a revisão?","Salvar e revisar",
+                cb!(u,form=>save_draft(&u,&form,script,true)));
+        }
+    })));
     save.connect_clicked({
         let u = u.clone();
-        move |_| {
-            let Some(draft) = form.read(&u) else { return };
-            let agent = selected(&u.data(), &form.agent).map(|a| a.id);
-            u.change(
-                Change::Save {
-                    script,
-                    expected_head: form.base.as_ref().map(|r| r.id),
-                    draft,
-                    agent,
-                },
-                move |u| {
-                    u.frames.borrow_mut().clear();
-                    u.section.set(1);
-                    scripts(u, Some(script));
-                    u.say("Versão salva. Adicione a um grupo ou revise para instalar.")
-                },
-            )
-        }
+        move |_| save_draft(&u, &form, script, false)
     });
-    b.append(&save);
+    let controls = wrap_actions(&b, &commands);
+    b.reorder_child_after(&controls, b.first_child().as_ref());
+}
+
+fn save_draft(u: &Ui, form: &Form, script: Id, review_after: bool) {
+    let Some(draft) = form.read(u) else { return };
+    let agent = selected(&u.data(), &form.agent).map(|a| a.id);
+    u.change(
+        Change::Save {
+            script,
+            expected_head: form.base.as_ref().map(|r| r.id),
+            draft,
+            agent,
+        },
+        move |u| {
+            u.reset_to(1, Some(script));
+            u.say("Versão salva. Adicione a um grupo ou revise para instalar.");
+            if review_after {
+                review::plan(u, vec![script]);
+            }
+        },
+    )
 }
 
 fn assistant(u: &Ui, f: Form) {

@@ -70,7 +70,26 @@ A navegação de 208 px inclui a seção ativa e a identificação do sistema e 
 
 ### Atalhos
 
-Alt+1…7 abre seções. F1, Ctrl+? ou Ctrl+/ abre ajuda. Ctrl+N cria, Ctrl+S salva, Ctrl+F procura. Ctrl+Q sai. F6 e Shift+F6 alternam regiões. Tab e Shift+Tab percorrem controles. Enter ativa, Espaço marca, setas escolhem opções. Esc e Alt+← voltam. Ctrl+C, Ctrl+V, Ctrl+Z e Ctrl+Shift+Z usam edição nativa.
+|Teclas|Efeito|
+|---|---|
+|Alt+1…7|Início, Scripts, Grupos, Agentes, Histórico, Perfis e arquivos, Preferências|
+|Alt+←, Esc|Voltar. Esc prioriza seletor, diálogo ou painel e respeita a proteção de edição.|
+|Ctrl+F, Ctrl+,|Buscar na tela atual e abrir Preferências, respectivamente|
+|F1, Ctrl+/, Ctrl+?|Ajuda pesquisável com atalhos. Ctrl+? continua disponível em ABNT2 e US.|
+|F6, Shift+F6|Próxima área visível ou anterior|
+|Tab, Shift+Tab|Próximo controle ou anterior|
+|Ctrl+N|Criar script no Início ou em Scripts, grupo, agente ou perfil na respectiva lista|
+|Ctrl+S|Salvar o formulário atual, incluindo campos de painéis fechados|
+|Ctrl+Enter|Revisar seleção, versão do editor ou resultado. Rascunhos exigem decisão para salvar. Não confirma o plano.|
+|Ctrl+Shift+A, Ctrl+Shift+P|Pedir à IA no editor e alternar painel contextual|
+|F2|Editar nome no formulário da linha em foco ou renomear perfil|
+|F5|Atualizar visão principal, verificar rascunho, atualizar caixas ou recalcular plano, conforme a página|
+|Alt+↑, Alt+↓|Mover na fila ou no grupo|
+|Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y|Desfazer e refazer pelo GTK. Ctrl+Y depende do componente.|
+|Ctrl+A/C/V/X|Selecionar tudo, copiar, colar e recortar pelo GTK|
+|Ctrl+Q|Sair com proteção de edição e de instalação ativa|
+
+As GActions de operação ativam os botões sensíveis do quadro atual. A autorização de execução é local ao diálogo D04. Os atalhos de edição permanecem com o GTK. Os editores GtkTextView desta versão não têm busca interna. Ctrl+F usa o campo de busca da página quando disponível.
 
 ### Ensaio de caixa
 O teste automático substitui o executável do runtime por fixture que exige ID completo e usuário, responde às sondagens e executa o supervisor localmente com saída e espera inofensivas. Não simula isolamento real. Para ensaio opcional em máquina fora de contêiner, somente com caixa rootless de teste autorizada e já ativa, rode `INSTALLAPPS_TEST_BOX=nome cargo test --locked -p installapps-infra existing_box -- --ignored`. O corpo só imprime ok.

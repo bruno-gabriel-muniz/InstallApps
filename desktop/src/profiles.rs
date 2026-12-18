@@ -40,7 +40,11 @@ pub fn home(u: &Ui) {
         "O que você quer instalar?",
         "Crie uma versão, organize a sequência e confira cada passo antes de executar.",
     );
-    primary(&b, "Criar script", cb!(u=>editor::edit(&u,None,None))).set_halign(gtk::Align::Start);
+    Command::New.bind(primary(
+        &b,
+        "Criar script",
+        cb!(u=>editor::edit(&u,None,None)),
+    ));
     let c = card(&b);
     heading(
         &c,
@@ -174,7 +178,7 @@ pub fn profiles(u: &Ui) {
         "Perfis e arquivos",
         "A cópia é manual. Alterações futuras não são sincronizadas.",
     );
-    button(&b, "Criar perfil", cb!(u=>name(&u,None)));
+    Command::New.bind(button(&b, "Criar perfil", cb!(u=>name(&u,None))));
     button(&b, "Importar", cb!(u=>import(&u)));
     button(&b, "Exportar perfil ativo", cb!(u=>export(&u)));
     button(&b, "Minha máquina", cb!(u=>machine::show(&u)));
@@ -219,7 +223,7 @@ pub fn profiles(u: &Ui) {
                         cb!(u=>u.update(move|a|a.open(p.id),|u|u.reset(0))),
                     );
                 }
-                button(&c, "Renomear", cb!(u=>name(&u,Some(p.clone()))));
+                Command::Rename.bind(button(&c, "Renomear", cb!(u=>name(&u,Some(p.clone())))));
             }
         },
     )
@@ -305,7 +309,7 @@ pub fn agents(u: &Ui) {
         "Agentes",
         "No modo manual, copie a solicitação e cole a resposta. O Ollama é opcional.",
     );
-    primary(&b, "Novo agente", cb!(u=>agent(&u,None)));
+    Command::New.bind(primary(&b, "Novo agente", cb!(u=>agent(&u,None))));
     let m = u.data();
     for a in m.agents.clone() {
         let c = card(&b);
@@ -326,7 +330,11 @@ pub fn agents(u: &Ui) {
                 )
             ),
         );
-        button(&c, "Editar agente", cb!(u=>agent(&u,Some(a.clone()))));
+        Command::Rename.bind(button(
+            &c,
+            "Editar agente",
+            cb!(u=>agent(&u,Some(a.clone()))),
+        ));
     }
     let side = u.details(&b, "Instruções do perfil");
     label(
