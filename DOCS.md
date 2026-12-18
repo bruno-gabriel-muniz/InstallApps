@@ -110,6 +110,8 @@ Cada Run contém um Outcome por passo, inclusive passos pendentes ou ignorados. 
 
 InstallApps::resolve(profile, destination, selected) verifica o perfil antes de consultar o runtime. Direct requer None. Distrobox exige BoxInfo ativo e igual à entrada atual, inclusive nome, runtime e ID completo. Environment::resolve confere a caixa de novo antes da sondagem interna. A fachada exige que o site corresponda à seleção e que distribuição e arquitetura estejam disponíveis. Não gera plano nem executa o rascunho.
 
+S17 diferencia o sistema do InstallApps e o interior da caixa consultada. S03 consulta a caixa salva no perfil ou o ambiente atual. Campos já preenchidos com valores diferentes exigem confirmação. A geração da página protege contra respostas de outro perfil e o contador da consulta descarta respostas obsoletas mesmo ao voltar ao primeiro destino. A verificação do plano permanece independente.
+
 ## Distribuição local
 
 O [guia de instalação](docs/instalacao.md) descreve o pacote Linux, as dependências e a reversão de atualizações. O teste test-install.sh simula colisão e falha após substituição. O modo INSTALLAPPS_PACKAGE do teste GTK abre o binário instalado fora da árvore do projeto, com XDG descartável, e verifica o catálogo após remover os arquivos instalados.

@@ -253,6 +253,36 @@ impl Form {
         })
     }
 }
+fn fill_target(u: &Ui, f: &Form, probe: &machine::Probe, origin: &gtk::Label) {
+    let Some(dest) = f.destination() else {
+        u.say("Escolha primeiro o destino de execução.");
+        return;
+    };
+    let (distros, arches, info) = (f.distros.clone(), f.arches.clone(), origin.clone());
+    probe.verify(u, dest, None, move |u, site| {
+        let distro = site.system.distro;
+        let arch = site.system.arch;
+        let src = site.selected_box.map_or_else(
+            || "Ambiente atual".to_string(),
+            |b| format!("Caixa {}", b.name),
+        );
+        let changed =
+            |field: &Entry, value: &str| !field.text().is_empty() && field.text() != value;
+        let confirm = changed(&distros, &distro) || changed(&arches, &arch);
+        let question = format!("Substituir os requisitos atuais por {distro} e {arch} de {src}?");
+        info.set_text("Requisitos mantidos até confirmar a substituição.");
+        let apply = move || {
+            distros.set_text(&distro);
+            arches.set_text(&arch);
+            info.set_text(&format!("{src} · {distro} · {arch} · verificado"));
+        };
+        if confirm {
+            u.confirm(&question, "Substituir", apply)
+        } else {
+            apply()
+        }
+    });
+}
 pub fn edit(u: &Ui, s: Option<Script>, override_draft: Option<Draft>) {
     let m = u.data();
     let b = u.page(
@@ -318,6 +348,9 @@ pub fn edit(u: &Ui, s: Option<Script>, override_draft: Option<Draft>) {
     wrap_actions(&b, &r);
     let options = row();
     let side = u.details(&options, "Compatibilidade");
+    let origin = label(&b, "");
+    origin.set_widget_name("target-origin");
+    let probe = machine::Probe::new(&origin);
     label(
         &side,
         "Separe nomes por vírgula. Vazio significa Qualquer. Exemplos: ubuntu, x86_64, flatpak.",
@@ -350,6 +383,8 @@ pub fn edit(u: &Ui, s: Option<Script>, override_draft: Option<Draft>) {
         requires.set_text(&d.target.requires.join(", "));
         a = (d.author.clone(), d.bash.clone());
     }
+    let reset = probe.clone();
+    dest.connect_selected_notify(move |_| reset.reset("Destino alterado · confira os requisitos."));
     let save = compact("Salvar versão");
     save.add_css_class("primary");
     let dirty = u.watch(&save);
@@ -373,16 +408,14 @@ pub fn edit(u: &Ui, s: Option<Script>, override_draft: Option<Draft>) {
         let f = cb!(u,form=>assistant(&u,form.clone()));
         move |_| f()
     });
+    for field in [&form.distros, &form.arches] {
+        let origin = origin.clone();
+        field.connect_changed(move |_| origin.set_text("Compatibilidade preenchida manualmente."));
+    }
     button(
         &side,
         "Usar ambiente escolhido",
-        cb!(u,form=>{
-        let Some(mut d)=form.read(&u)else{return};
-        if d.target.destination==Destination::Direct{form.distros.set_text(&u.data().host.distro);form.arches.set_text(&u.data().host.arch);return}
-        d.bash="true".into();d.target.requires.clear();d.target.arches.clear();d.target.distros.clear();
-        if d.name.is_empty(){d.name="Verificação".into()}
-        u.task(move|a|a.inspect(id,&d),|u,c|u.say(&checks(&c)))
-        }),
+        cb!(u,form,probe,origin=>fill_target(&u,&form,&probe,&origin)),
     );
     Command::Refresh.bind(button(
         &b,

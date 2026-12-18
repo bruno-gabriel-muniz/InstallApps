@@ -216,6 +216,13 @@ impl Ui {
     /// Descarta apenas a conferência e a proposta que dependiam do contexto anterior.
     fn context_changed(&self) {
         self.pop();
+        for frame in self.frames.borrow().iter() {
+            if let Some(origin) =
+                find(frame.root.upcast_ref(), "target-origin").and_downcast::<gtk::Label>()
+            {
+                origin.set_text("Configuração local alterada. Verifique novamente o destino.");
+            }
+        }
         let request = self
             .frames
             .borrow()

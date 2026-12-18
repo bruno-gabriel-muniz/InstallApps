@@ -21,7 +21,7 @@ Desktop em desktop/src. main.rs mantém Ui, quadros e tasks. shell.ui e style.cs
 |Telas|Módulo → ação → fachada|Teste|
 |---|---|---|
 |S00–01, S08, S13–15|profiles → criar, editar e copiar → create/apply/export/preview/import|scripts/accessibility.py, journeys::offline|
-|S02–05|editor → pedir, conferir e salvar → compose/parse/inspect/apply/versions|accessibility, prompt|
+|S02–05|editor → pedir, conferir e salvar → compose/parse/resolve/inspect/apply/versions|accessibility, prompt|
 |S06–07|groups → ordenar e salvar → apply|accessibility, keeps_first|
 |S09–12|review → confirmar e acompanhar → plan/execute/history|accessibility, failure_cancel_and_limit|
 |S16–17|help e machine → detectar e selecionar → collect/resolve/save_context|only_authorized_fields_and_no_traffic|
@@ -36,4 +36,4 @@ O teste de contraste fica em widgets::tests. A sequência completa em scripts/ac
 
 CI em .github/workflows/linux.yml. Para reproduzir a [cobertura](DOCS.md#cobertura), use ./scripts/coverage.sh. Não confunda a contagem de entradas DA com os totais LF/LH do LLVM.
 
-Veja [histórico e destino](DOCS.md#histórico-e-destino). A migração 002 está em store::migrate_history. Testes legacy_history e resolve_before_save. Preserve o isolamento por perfil e não leia SQLite direto do desktop. Após mexer nos fluxos, execute também cargo build --workspace --locked e cargo doc --workspace --no-deps --locked.
+Veja [histórico e destino](DOCS.md#histórico-e-destino). A migração 002 está em store::migrate_history. Testes legacy_history e resolve_before_save. S03 e S17 usam machine::Probe. Preserve o isolamento por perfil e não leia SQLite direto do desktop. Após mexer nos fluxos, execute também cargo build --workspace --locked e cargo doc --workspace --no-deps --locked.

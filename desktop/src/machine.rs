@@ -30,6 +30,158 @@ struct Input {
     e: Entry,
     stamp: Rc<Cell<Option<i64>>>,
 }
+/// Uma consulta repetida ou troca de destino substitui a anterior, inclusive A → B → A.
+#[derive(Clone, Default)]
+struct Requests(Rc<Cell<u64>>);
+
+impl Requests {
+    fn next(&self) -> impl Fn() -> bool + use<> {
+        let ticket = self.0.get() + 1;
+        self.0.set(ticket);
+        let current = self.0.clone();
+        move || current.get() == ticket
+    }
+}
+
+#[test]
+fn latest_destination_wins_even_after_switching_back() {
+    let requests = Requests::default();
+    let direct = requests.next();
+    let container = requests.clone().next();
+    let retry = requests.next();
+    assert!(!direct() && !container() && retry());
+}
+
+#[derive(Clone)]
+pub(super) struct Probe {
+    requests: Requests,
+    label: gtk::Label,
+}
+impl Probe {
+    pub(super) fn new(label: &gtk::Label) -> Self {
+        Self {
+            requests: Requests::default(),
+            label: label.clone(),
+        }
+    }
+    pub(super) fn reset(&self, text: &str) {
+        let _ = self.requests.next();
+        self.label.set_text(text);
+    }
+    pub(super) fn verify(
+        &self,
+        u: &Ui,
+        dest: Destination,
+        selected: Option<BoxInfo>,
+        done: impl FnOnce(&Ui, ExecutionSite) + 'static,
+    ) {
+        let id = u.data().profile.id;
+        self.label.set_text("Verificando ambiente…");
+        let current = self.requests.next();
+        let probe = self.clone();
+        u.task(
+            move |api| {
+                let resolve = || {
+                    let item = match (dest, selected) {
+                        (Destination::Distrobox, None) => {
+                            let name = api.context(id)?.preferred_box.ok_or_else(|| Failure {
+                                kind: Kind::Missing,
+                                message: "Escolha uma caixa em Minha máquina.".into(),
+                            })?;
+                            Some(
+                                api.boxes()?
+                                    .into_iter()
+                                    .find(|b| b.name == name)
+                                    .ok_or_else(|| Failure {
+                                        kind: Kind::Missing,
+                                        message:
+                                            "Caixa ausente. Atualize a seleção em Minha máquina."
+                                                .into(),
+                                    })?,
+                            )
+                        }
+                        (_, item) => item,
+                    };
+                    api.resolve(id, dest, item.as_ref())
+                };
+                Ok(resolve())
+            },
+            move |u, result| {
+                if !current() {
+                    return;
+                }
+                match result {
+                    Ok(site) => done(u, site),
+                    Err(e) => {
+                        probe
+                            .label
+                            .set_text(&format!("Verificação indisponível · {}", e.message));
+                        u.error(e);
+                    }
+                }
+            },
+        );
+    }
+}
+fn search_boxes(u: &Ui, boxes: &Panel, preferred: &Entry, probe: &Probe) {
+    clear(boxes);
+    probe.label.set_text("Buscando caixas…");
+    let current = probe.requests.next();
+    let (out, e, probe) = (boxes.clone(), preferred.clone(), probe.clone());
+    u.task(
+        |a| Ok(a.boxes()),
+        move |u, list| {
+            if !current() {
+                return;
+            }
+            let list = match list {
+                Ok(v) => v,
+                Err(err) => {
+                    probe.reset("Consulta indisponível.");
+                    u.error(err);
+                    return;
+                }
+            };
+            probe.reset(if list.is_empty() {
+                "Nenhuma caixa encontrada."
+            } else if !e.text().is_empty() {
+                "Caixa preferida ausente. Escolha outra caixa."
+            } else {
+                "Selecione uma caixa para verificar o ambiente interno."
+            });
+            for item in list {
+                if item.name == e.text().as_str() {
+                    verify_box(u, &probe, &item);
+                }
+                let state = if item.running { "Ativa" } else { "Parada" };
+                button(
+                    &out,
+                    &format!("{} · {state}", item.name),
+                    cb!(u,e,probe=>{
+                        e.set_text(&item.name);
+                        verify_box(&u,&probe,&item);
+                    }),
+                );
+            }
+        },
+    )
+}
+
+fn verify_box(u: &Ui, probe: &Probe, item: &BoxInfo) {
+    let label = probe.label.clone();
+    let name = item.name.clone();
+    probe.verify(
+        u,
+        Destination::Distrobox,
+        Some(item.clone()),
+        move |_, site| {
+            label.set_text(&format!(
+                "Interior verificado de {name} · {}",
+                host(&site.system)
+            ));
+        },
+    );
+}
 pub fn show(u: &Ui) {
     let m = u.data();
     let id = m.profile.id;
@@ -103,23 +255,21 @@ pub fn show(u: &Ui) {
         &b,
         "Nome manual não verifica o runtime. Inicie antes uma caixa Podman rootless. Não use dentro de outro contêiner.",
     );
+    label(&b, &format!("Sistema do InstallApps · {}", host(&m.host)));
+    let state = label(&b, "Interior da caixa ainda não verificado.");
+    let probe = Probe::new(&state);
+    let reset = probe.clone();
+    preferred.connect_changed(move |_| reset.reset("Interior da caixa ainda não verificado."));
     let boxes = col();
     for name in ["Buscar caixas locais", "Verificar novamente"] {
-        button(
+        let refresh = button(
             &b,
             name,
-            cb!(u,boxes,preferred=>{
-            let out=boxes.clone();let e=preferred.clone();
-            u.task(|a|a.boxes(),move|_,list|{
-            clear(&out);
-            if list.is_empty(){label(&out,"Nenhuma caixa encontrada.");}
-            for item in list{
-            let entry=e.clone();
-            button(&out,&format!("{} · {}",item.name,if item.running{"Ativa"}else{"Parada"}),move||entry.set_text(&item.name));
-            }
-            })
-            }),
+            cb!(u,boxes,preferred,probe=>search_boxes(&u,&boxes,&preferred,&probe)),
         );
+        if name == "Verificar novamente" {
+            Command::Refresh.bind(refresh);
+        }
     }
     b.append(&boxes);
     heading(&b, "Dados locais");

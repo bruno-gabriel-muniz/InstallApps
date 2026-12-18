@@ -33,7 +33,7 @@ printf '%s\n' 'Exemplo concluído'
 
 Bash pode acessar a rede e seus arquivos. O InstallApps não desfaz alterações. Não execute código que não compreenda. O arquivo de perfil é texto legível e pode conter segredos digitados.
 
-[Início](docs/inicio.png) · [Revisão](docs/revisao.png) · [Resultado](docs/resultado.png). Capturas do teste GTK em Xvfb.
+[Início](docs/inicio.png) · [Editor com painel](docs/editor.png) · [Revisão](docs/revisao.png) · [Resultado](docs/resultado.png). Capturas do teste GTK em Xvfb.
 
 ## Instalação nativa no Bazzite
 
@@ -55,7 +55,7 @@ Para atualizar, extraia o pacote novo e rode `./scripts/install.sh update` dentr
 
 ## Usar o painel lateral
 
-A navegação reúne sete seções. Os botões no centro abrem detalhes à direita. Em janelas estreitas o painel ocupa a área de trabalho até você fechar. Os campos preservam as alterações durante a troca de painel.
+A navegação reúne sete seções. Os botões no centro abrem detalhes à direita. Em janelas estreitas o painel ocupa a área de trabalho até você fechar. Os campos preservam as alterações durante a troca de painel. No editor use **Compatibilidade → Usar ambiente escolhido** para consultar distribuição e arquitetura antes de salvar. Para Distrobox, selecione e salve uma caixa ativa em Minha máquina. Ambiente atual é onde o InstallApps está rodando, mesmo se a versão foi criada em outro ambiente.
 
 ## Testar
 Use usuário comum e porta 127.0.0.1:11434 livre. O driver exige bind exclusivo para o servidor Ollama descartável e falha se outro serviço estiver ativo. No Ubuntu 24.04 instale para os testes xvfb, xauth, dbus-x11, at-spi2-core, python3-pyatspi, python3-gi, gir1.2-gtk-4.0, x11-xkb-utils e xdotool. ImageMagick é opcional para capturas.
