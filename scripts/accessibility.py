@@ -115,8 +115,23 @@ def screen(name):
         time.sleep(.24)
         subprocess.run(["import","-window",window,"docs/"+name+".png"],check=True)
 
+def code_font():
+    # GTK 4.14 não expõe GetCharacterExtents no adaptador de GtkTextView.
+    from pathlib import Path
+    gi.require_version("Gtk","4.0")
+    from gi.repository import Gtk
+    css=Gtk.CssProvider()
+    css.load_from_data(Path("desktop/src/style.css").read_bytes())
+    view=Gtk.TextView(monospace=True)
+    Gtk.StyleContext.add_provider_for_display(view.get_display(),css,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+    narrow=view.create_pango_layout("iiii").get_pixel_size()[0]
+    wide=view.create_pango_layout("WWWW").get_pixel_size()[0]
+    Gtk.StyleContext.remove_provider_for_display(view.get_display(),css)
+    assert narrow==wide and narrow>0,(narrow,wide)
+
 def main():
     launch()
+    code_font()
     seen("Criar perfil")
     screen("S00")
     assert wait(focused).name=="Nome do perfil"

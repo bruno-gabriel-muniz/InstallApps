@@ -98,6 +98,8 @@ O teste automático substitui o executável do runtime por fixture que exige ID 
 ## Acessibilidade e validação
 Em S07 e na fila de S06, Alt+↑ e Alt+↓ funcionam com foco em um controle da linha. O teste de regressão reproduziu a ausência de movimento e verifica os títulos numerados antes de confirmar o plano deduplicado. A mudança preserva o foco no item. As paletas possuem teste de luminância relativa sRGB com razão mínima 4,5 para os pares de texto definidos.
 
+O driver compara a largura de quatro letras estreitas e quatro largas em GtkTextView com o CSS do aplicativo. A regressão reproduziu 16 e 60 px, respectivamente, quando a regra global de fonte prevalecia sobre a classe monospace.
+
 O driver usa eventos X11 e observa a árvore AT-SPI. O driver mantém o ID X11 da janela principal por processo para evitar a corrida contra o fechamento de modais. Mede as duas áreas, confirma a ausência de filhos nos contextos vazios e verifica a retenção do rascunho em 640×480. O cenário de prazo usa uma espera descartável interrompida após dez segundos. A área de transferência da sessão isolada recebe o exemplo em UTF-8 para impedir perdas de acento na emulação de teclas. Os testes não acessam o perfil pessoal. Em Xvfb sem gerenciador de janelas o driver devolve a ativação X11 à janela depois dos modais.
 
 ## Cobertura
