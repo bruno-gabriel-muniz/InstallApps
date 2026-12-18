@@ -57,6 +57,8 @@ Para atualizar, extraia o pacote novo e rode `./scripts/install.sh update` dentr
 
 A navegação reúne sete seções. Os botões no centro abrem detalhes à direita. Em janelas estreitas o painel ocupa a área de trabalho até você fechar. Os campos preservam as alterações durante a troca de painel. No editor use **Compatibilidade → Usar ambiente escolhido** para consultar distribuição e arquitetura antes de salvar. Para Distrobox, selecione e salve uma caixa ativa em Minha máquina. Ambiente atual é onde o InstallApps está rodando, mesmo se a versão foi criada em outro ambiente.
 
+No Histórico use **Abrir execução** para consultar a revisão executada, destino e log, inclusive após arquivar o script. O resultado anterior não comprova que um aplicativo continua instalado. Uma nova revisão considera apenas scripts ativos.
+
 ## Testar
 Use usuário comum e porta 127.0.0.1:11434 livre. O driver exige bind exclusivo para o servidor Ollama descartável e falha se outro serviço estiver ativo. No Ubuntu 24.04 instale para os testes xvfb, xauth, dbus-x11, at-spi2-core, python3-pyatspi, python3-gi, gir1.2-gtk-4.0, x11-xkb-utils e xdotool. ImageMagick é opcional para capturas.
 
@@ -93,6 +95,6 @@ Fora de contêiner, prepare manualmente uma caixa [Distrobox](https://distrobox.
 - Para migrar entre máquinas, leve apenas a cópia manual. Confira nome, origem e hash antes de importar. Hash não comprova autoria. Configure a caixa e os dados locais de novo. Não existe sincronização automática.
 
 ## Relatar problemas
-Informe a versão, distribuição, arquitetura, indicação de contêiner, destino direto ou caixa, tela, teclas, resultado esperado e observado. Reproduza com o exemplo inofensivo e uma biblioteca descartável quando possível. Não anexe perfis, logs completos, dados de máquina, caminhos pessoais, scripts privados, senhas ou tokens. Veja também [limitações de contrato](DOCS.md#limites-dos-contratos-para-revisão-de-bruno).
+Informe a versão, distribuição, arquitetura, indicação de contêiner, destino direto ou caixa, tela, teclas, resultado esperado e observado. Reproduza com o exemplo inofensivo e uma biblioteca descartável quando possível. Não anexe perfis, logs completos, dados de máquina, caminhos pessoais, scripts privados, senhas ou tokens. Veja também [histórico e destino](DOCS.md#histórico-e-destino).
 
 Para a validação manual de acessibilidade e Bazzite veja [evidência local e pendências](DOCS.md#evidência-local-da-alpha1). Na caixa de desenvolvimento usada para esta entrega, o Rust foi preparado fora do Git em .tools. Se o Cargo não estiver no PATH, execute `source .tools/env` na raiz dessa cópia antes dos comandos.

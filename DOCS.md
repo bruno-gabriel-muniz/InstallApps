@@ -62,9 +62,10 @@ A navegação de 208 px inclui a seção ativa e a identificação do sistema e 
 |Área|Detalhes sob demanda|
 |---|---|
 |S01|Gerenciadores e informações do ambiente, com acesso à ajuda|
-|S02–S05|Filtros, compatibilidade, requisitos e instruções temporárias da IA. O destino e os bloqueios continuam no fluxo central.|
+|S02–S05|Filtros, versões, compatibilidade, requisitos e instruções temporárias da IA. O destino e os bloqueios continuam no fluxo central.|
 |S06–S07|Ordem, requisitos dos membros e tempo por passo. A fila continua editável no centro.|
 |S08|Instruções do perfil. Modelo e teste de conexão aparecem ao escolher Ollama.|
+|S09–S12|Revisão e confirmação continuam explícitas. Abrir execução mostra os passos, revisão e destino. Ampliar resultado e Ver saída completa abrem a área principal.|
 |S13–S14 e S17|Dados do perfil e da cópia. Minha máquina permite revisar e editar o contexto opcional no painel Computador e sistema.|
 |S15–S16|Personalização do pré-prompt e limite de execução. Ajuda local pesquisável.|
 
@@ -80,7 +81,7 @@ A navegação de 208 px inclui a seção ativa e a identificação do sistema e 
 |Tab, Shift+Tab|Próximo controle ou anterior|
 |Ctrl+N|Criar script no Início ou em Scripts, grupo, agente ou perfil na respectiva lista|
 |Ctrl+S|Salvar o formulário atual, incluindo campos de painéis fechados|
-|Ctrl+Enter|Revisar seleção, versão do editor ou resultado. Rascunhos exigem decisão para salvar. Não confirma o plano.|
+|Ctrl+Enter|Revisar seleção, versão do editor ou resultado com scripts ativos. Rascunhos exigem decisão para salvar. Não confirma o plano.|
 |Ctrl+Shift+A, Ctrl+Shift+P|Pedir à IA no editor e alternar painel contextual|
 |F2|Editar nome no formulário da linha em foco ou renomear perfil|
 |F5|Atualizar visão principal, verificar rascunho, atualizar caixas ou recalcular plano, conforme a página|
@@ -107,6 +108,8 @@ Regressão S04 → S08. A lista de agentes era construída apenas ao abrir o for
 ## Histórico e destino
 
 Cada Run contém um Outcome por passo, inclusive passos pendentes ou ignorados. Outcome.script é o ID do script e Outcome.revision identifica os bytes revisados. A migração 002 roda na transação de abertura após adquirir o bloqueio e antes da recuperação de execuções interrompidas. O banco parte de 001 e avança para user_version 2. A leitura percorre uma execução por vez e a chave primária (perfil, revisão) identifica no máximo uma versão. São conferidos os IDs da execução e do perfil, a associação entre colunas e JSON da versão e a classe de destino. Em caso de ausência ou divergência, o campo script fica ausente no JSON e Id::nil() sinaliza ausência em memória. O domínio proíbe nil como ID de script. O log original permanece disponível. A migração não modifica cabeças, grupos, Git ou o formato portátil.
+
+O worker consulta versions uma vez por script identificado no histórico do perfil. Indexa os nomes da época e números de versão a partir das revisões imutáveis. A execução recém-concluída usa a numeração conferida na revisão. S11 e S12 permitem ler revisões arquivadas. Somente scripts ativos conhecidos voltam à seleção para revisão com as versões atuais.
 
 InstallApps::resolve(profile, destination, selected) verifica o perfil antes de consultar o runtime. Direct requer None. Distrobox exige BoxInfo ativo e igual à entrada atual, inclusive nome, runtime e ID completo. Environment::resolve confere a caixa de novo antes da sondagem interna. A fachada exige que o site corresponda à seleção e que distribuição e arquitetura estejam disponíveis. Não gera plano nem executa o rascunho.
 

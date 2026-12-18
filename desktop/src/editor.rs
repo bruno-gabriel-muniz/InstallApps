@@ -148,7 +148,21 @@ pub fn scripts(u: &Ui, focus: Option<Id>) {
             "Editar",
             cb!(u,s=>edit(&u,Some(s.clone()),None)),
         ));
-        button(&r, "Versões", cb!(u=>versions(&u,script)));
+        let versions = u.details(&r, "Versões");
+        let ui = u.clone();
+        versions.connect_map(move |panel| {
+            if panel.first_child().is_none() {
+                let panel = panel.clone();
+                ui.task(
+                    move |a| a.versions(id, script),
+                    move |u, revs| {
+                        if panel.first_child().is_none() {
+                            display_versions(u, &panel, script, &revs, None);
+                        }
+                    },
+                );
+            }
+        });
         button(
             &r,
             "Trocar agente",
@@ -186,24 +200,59 @@ pub fn scripts(u: &Ui, focus: Option<Id>) {
     });
     wrap_actions(&b, &r);
 }
-pub fn versions(u: &Ui, script: Id) {
+pub fn historical_version(u: &Ui, script: Id, revision: Id) {
     let id = u.data().profile.id;
-    u.task(move|a|a.versions(id,script),move|u,versions|{
- let b=u.page("Versões","Restaurar abre o editor. Salve para criar outra versão.");
- let current=u.data().scripts.iter().find(|s|s.id==script).cloned();
- for (i,r) in versions.iter().enumerate(){
- let c=card(&b);
- heading(&c,&format!("Versão {} · {} · {} · {}",versions.len()-i,time(r.created_utc),r.content.author,r.commit.chars().take(10).collect::<String>()));
- label(&c,&details(&r.content));area(&c,"Código",&r.content.bash,false);
- button(&c,"Copiar código",cb!(r=>copy(&r.content.bash)));
- if i!=0{
- area(&c,"Diferenças para a atual",&diff(&r.content.bash,&versions[0].content.bash),false);
- if let Some(s)=current.clone(){
- button(&c,"Restaurar como nova versão",cb!(u,r=>u.confirm(&format!("Abrir {} no editor para restaurar? A atual permanece no histórico.",r.content.name),"Restaurar",cb!(u,r,s=>edit(&u,Some(s.clone()),Some(r.content.clone()))))));
- }
- }
- }
- })
+    u.task(
+        move |a| a.versions(id, script),
+        move |u, revs| {
+            let b = u.page("Versões", "Revisão usada nesta execução.");
+            display_versions(u, &b, script, &revs, Some(revision));
+        },
+    )
+}
+fn display_versions(u: &Ui, b: &Panel, script: Id, revs: &[Revision], selected: Option<Id>) {
+    let model = u.data();
+    let current = model.scripts.iter().find(|s| s.id == script);
+    if selected.is_none() {
+        label(b, "Restaurar abre o editor. Salve para criar outra versão.");
+    }
+    for (i, r) in revs.iter().enumerate() {
+        if selected.is_some_and(|id| id != r.id) {
+            continue;
+        }
+        let c = card(b);
+        heading(
+            &c,
+            &format!(
+                "Versão {} · {} · {} · {}",
+                revs.len() - i,
+                time(r.created_utc),
+                r.content.author,
+                r.commit.chars().take(10).collect::<String>()
+            ),
+        );
+        label(&c, &details(&r.content));
+        area(&c, "Código", &r.content.bash, false);
+        button(&c, "Copiar código", cb!(r=>copy(&r.content.bash)));
+        if i != 0 {
+            area(
+                &c,
+                "Diferenças para a atual",
+                &diff(&r.content.bash, &revs[0].content.bash),
+                false,
+            );
+            if let Some(s) = current {
+                button(
+                    &c,
+                    "Restaurar como nova versão",
+                    cb!(u,r,s=>{
+                        u.confirm(&format!("Abrir {} no editor para restaurar? A atual permanece no histórico.",r.content.name),"Restaurar",
+                            cb!(u,r,s=>edit(&u,Some(s.clone()),Some(r.content.clone()))))
+                    }),
+                );
+            }
+        }
+    }
 }
 #[derive(Clone)]
 struct Form {

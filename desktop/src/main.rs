@@ -38,7 +38,7 @@ struct Model {
     snap: Snapshot,
     context: LocalContext,
     history: Vec<Run>,
-    previous: std::collections::HashMap<Id, (Id, usize, String)>,
+    revisions: std::collections::HashMap<Id, (Id, usize, String)>,
     host: Host,
 }
 impl std::ops::Deref for Model {
@@ -50,21 +50,21 @@ impl std::ops::Deref for Model {
 fn load(api: &Api, snap: Snapshot) -> Result<Model> {
     let id = snap.data.profile.id;
     let history = api.history(id)?;
-    let mut unmatched: std::collections::HashSet<_> = history
+    let wanted: std::collections::HashSet<_> = history
         .iter()
-        .flat_map(|r| r.results.iter().map(|o| o.revision))
+        .flat_map(|run| &run.results)
+        .filter(|o| !o.script.is_nil())
+        .map(|o| (o.script, o.revision))
         .collect();
-    let mut previous = std::collections::HashMap::new();
-    for s in &snap.data.scripts {
-        unmatched.remove(&s.head.id);
-    }
-    for s in &snap.data.scripts {
-        if unmatched.is_empty() {
-            break;
-        }
-        for (i, r) in api.versions(id, s.id)?.into_iter().rev().enumerate() {
-            if unmatched.remove(&r.id) {
-                previous.insert(r.id, (s.id, i + 1, r.content.name));
+    let mut revisions = std::collections::HashMap::new();
+    let scripts: std::collections::HashSet<_> = wanted.iter().map(|(s, _)| *s).collect();
+    for script in scripts {
+        // Missing metadata must not block access to a run or its log.
+        if let Ok(versions) = api.versions(id, script) {
+            for (i, r) in versions.into_iter().rev().enumerate() {
+                if r.script == script && wanted.contains(&(script, r.id)) {
+                    revisions.insert(r.id, (script, i + 1, r.content.name));
+                }
             }
         }
     }
@@ -72,7 +72,7 @@ fn load(api: &Api, snap: Snapshot) -> Result<Model> {
         snap,
         context: api.context(id)?,
         history,
-        previous,
+        revisions,
         host: api.detect()?,
     };
     if let Ok(dir) = installapps_infra::directory() {

@@ -104,6 +104,7 @@ fn show(u: &Ui, p: Plan, versions: Vec<Vec<Revision>>, total: usize) {
         cb!(u,ids=>{u.pop();plan(&u,ids.clone())}),
     ));
     label(&b, RISK);
+    let numbers: Vec<_> = versions.iter().map(Vec::len).collect();
     let blocked = p.steps.iter().any(|s| !s.check.blockers.is_empty());
     let w = primary(
         &b,
@@ -113,7 +114,7 @@ fn show(u: &Ui, p: Plan, versions: Vec<Vec<Revision>>, total: usize) {
         label(&b,&format!("{steps} · {}\n{RISK}\nO aplicativo não é uma sandbox.",destinations.join(", ")));
         let mark=check(&b,"Revisei os scripts e autorizo esta execução",false);
         button(&b,"Voltar",cb!(d=>d.close())).grab_focus();
-        let run=primary(&b,"Executar agora",cb!(u,d,p,mark=>if mark.is_active(){d.close();start(&u,p.clone())}));
+        let run=primary(&b,"Executar agora",cb!(u,d,p,mark,numbers=>if mark.is_active(){d.close();start(&u,p.clone(),numbers.clone())}));
         run.set_sensitive(false);
         label(&b,"Marque a autorização para habilitar a execução.");
         mark.connect_toggled(move|w|run.set_sensitive(w.is_active()));
@@ -129,7 +130,7 @@ enum Update {
     Step(Event),
     End(Result<Run>),
 }
-fn start(u: &Ui, p: Plan) {
+fn start(u: &Ui, p: Plan, numbers: Vec<usize>) {
     if u.running.borrow().is_some() {
         return;
     }
@@ -211,6 +212,11 @@ fn start(u: &Ui, p: Plan) {
                     match r {
                         Ok(run) => {
                             let mut m = (*u.data()).clone();
+                            for (step, n) in p.steps.iter().zip(numbers.iter()) {
+                                let r = &step.revision;
+                                m.revisions
+                                    .insert(r.id, (r.script, *n, r.content.name.clone()));
+                            }
                             m.history.insert(0, run.clone());
                             u.install(m);
                             if u.frames.borrow().last().is_some_and(|f| {
@@ -275,10 +281,19 @@ pub fn cancel(u: &Ui, exit: bool) {
     );
     d.present()
 }
-fn revision(m: &Model, id: Id) -> Option<&Script> {
+fn historical_name(m: &Model, o: &Outcome) -> String {
+    if let Some((id, n, name)) = m.revisions.get(&o.revision)
+        && *id == o.script
+    {
+        return format!("{name} · versão {n}");
+    }
     m.scripts
         .iter()
-        .find(|s| s.head.id == id || m.previous.get(&id).is_some_and(|old| old.0 == s.id))
+        .find(|s| s.id == o.script && s.head.id == o.revision)
+        .map_or_else(
+            || format!("Revisão {}", o.revision),
+            |s| s.head.content.name.clone(),
+        )
 }
 fn summary(r: &Run) -> String {
     format!(
@@ -316,23 +331,97 @@ pub fn history(u: &Ui) {
     if m.history.is_empty() {
         label(&b, "Comece revisando scripts ou grupos.");
     }
-    for r in m.history.clone() {
+    for r in &m.history {
         let c = card(&b);
-        heading(&c, &summary(&r));
+        heading(&c, &summary(r));
         let names = r
             .results
             .iter()
-            .filter_map(|o| revision(&m, o.revision))
-            .map(|s| s.head.content.name.clone())
+            .map(|o| historical_name(&m, o))
             .collect::<Vec<_>>()
             .join(", ");
         label(&c, &names);
-        button(&c, "Abrir execução", cb!(u,r=>result(&u,r.clone())));
-        let refresh = cb!(filter,e=>{let s=filter.selected_item().and_downcast::<gtk::StringObject>().unwrap();c.set_visible((filter.selected()==0||s.string()==status(r.status))&&names.to_lowercase().contains(&e.text().to_lowercase()))});
+        let side = u.details(&c, "Abrir execução");
+        let ui = u.clone();
+        let id = r.id;
+        side.connect_map(move |side| {
+            if side.first_child().is_none() {
+                run_details(&ui, side, id);
+            }
+        });
+        let state = r.status;
+        let refresh = cb!(filter,e=>{let s=filter.selected_item().and_downcast::<gtk::StringObject>().unwrap();c.set_visible((filter.selected()==0||s.string()==status(state))&&names.to_lowercase().contains(&e.text().to_lowercase()))});
         let f = refresh.clone();
         filter.connect_selected_notify(move |_| f());
         e.connect_changed(move |_| refresh());
     }
+}
+fn run_details(u: &Ui, side: &Panel, id: Id) {
+    let m = u.data();
+    let Some(run) = m.history.iter().find(|r| r.id == id) else {
+        return;
+    };
+    heading(side, &summary(run));
+    button(
+        side,
+        "Ampliar resultado",
+        cb!(u,run=>result(&u,run.clone())),
+    );
+    for (i, step) in run.results.iter().enumerate() {
+        step_info(u, side, &m, step);
+        button(
+            side,
+            "Ver saída completa",
+            cb!(u=>{
+                if let Some(out)=u.data().history.iter().find(|r|r.id==id).and_then(|r|r.results.get(i)){
+                    full_log(&u,out);
+                }
+            }),
+        );
+    }
+}
+fn full_log(u: &Ui, o: &Outcome) {
+    let b = u.page("Log da execução", &historical_name(&u.data(), o));
+    let view = area(&b, "Saída ampliada", &o.log, false);
+    button(&b, "Copiar saída", cb!(view=>copy(&text(&view))));
+    view.grab_focus();
+}
+fn step_info(u: &Ui, c: &Panel, m: &Model, o: &Outcome) -> Option<Id> {
+    heading(c, &historical_name(m, o));
+    let active = m.scripts.iter().find(|s| s.id == o.script);
+    let current = active.is_some_and(|s| s.head.id == o.revision);
+    let known = m
+        .revisions
+        .get(&o.revision)
+        .is_some_and(|v| v.0 == o.script);
+    label(
+        c,
+        &format!(
+            "{} · {} · {} · código {}",
+            o.revision,
+            target(o.destination),
+            status(o.status),
+            o.code
+                .map_or_else(|| "indisponível".into(), |v| v.to_string())
+        ),
+    );
+    if !known && !current {
+        label(c, "Script não identificado · log preservado.");
+        return None;
+    }
+    if active.is_none() {
+        label(c, "Script arquivado · fora da nova seleção.");
+    } else if !current {
+        label(c, "Versão anterior. A nova revisão usará a versão atual.");
+    }
+    let id = o.script;
+    let revision = o.revision;
+    button(
+        c,
+        "Ver versão",
+        cb!(u=>editor::historical_version(&u,id,revision)),
+    );
+    active.map(|s| s.id)
 }
 pub fn result(u: &Ui, r: Run) {
     let b = u.page("Resultado", &summary(&r));
@@ -346,35 +435,13 @@ pub fn result(u: &Ui, r: Run) {
     }
     for (i, o) in r.results.iter().enumerate() {
         let c = card(&b);
-        if let Some(s) = revision(&m, o.revision) {
-            let id = s.id;
-            ids.push(id);
-            heading(&c, &format!("{}. {}", i + 1, s.head.content.name));
-            if let Some((_, number, name)) = m.previous.get(&o.revision) {
-                label(
-                    &c,
-                    &format!(
-                        "Versão anterior {number} · {name}. A nova revisão usará a versão atual."
-                    ),
-                );
-            }
-            button(&c, "Ver versão", cb!(u=>editor::versions(&u,id)));
-        } else {
-            label(&c, "Versão arquivada · omitida da nova seleção.");
-        }
-        label(
-            &c,
-            &format!(
-                "{} · {} · {} · código {}",
-                o.revision,
-                target(o.destination),
-                status(o.status),
-                o.code
-                    .map_or_else(|| "indisponível".into(), |v| v.to_string())
-            ),
-        );
-        area(&c, "Saída", &o.log, false);
-        button(&c, "Copiar saída", cb!(o=>copy(&o.log)));
+        heading(&c, &format!("Passo {}", i + 1));
+        ids.extend(step_info(u, &c, &m, o));
+        let view = area(&c, "Saída", &o.log, false);
+        actions(&c, |buttons| {
+            button(buttons, "Ampliar saída", cb!(u,o=>full_log(&u,&o)));
+            button(buttons, "Copiar saída", cb!(view=>copy(&text(&view))));
+        });
     }
     if !ids.is_empty() {
         Command::Review.bind(button(

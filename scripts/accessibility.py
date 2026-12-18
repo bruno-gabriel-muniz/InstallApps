@@ -225,6 +225,7 @@ def transfer():
     launch()
     seen("Bruno  ▾")
     interruption()
+    archived_history()
     key("ctrl+q")
     assert app.wait(5)==0
 
@@ -465,6 +466,7 @@ def versioning():
     seen("Bruno  ▾")
     key("alt+2")
     press("Versões")
+    seen("Copiar código")
     contains("Versão 1")
     assert not any("Versão 2" in w.name for w in all_nodes())
     key("alt+2")
@@ -642,6 +644,36 @@ def waiting_process():
     marker.unlink()
     assert still_running(pid)
     return pid
+
+def archived_history():
+    print("Histórico arquivado após reinício",flush=True)
+    key("alt+2")
+    key("ctrl+f")
+    type_text("Exemplo")
+    press("Arquivar")
+    press("Arquivar script")
+    refocus()
+    seen("Novo script")
+    wait(lambda:not any(w.name=="Exemplo · Meu chat" for w in all_nodes()))
+    key("ctrl+q")
+    assert app.wait(5)==0
+    launch()
+    seen("Bruno  ▾")
+    key("alt+5")
+    key("ctrl+f")
+    type_text("Exemplo")
+    press("Abrir execução")
+    contains("Script arquivado")
+    contains("Exemplo · versão 1")
+    press("Ver saída completa")
+    assert "Exemplo concluído" in go("Saída ampliada").queryText().getText(0,-1)
+    key("Escape")
+    press("Ver versão")
+    seen("Código")
+    assert not any(w.name=="Restaurar como nova versão" for w in all_nodes())
+    key("alt+2")
+    seen("Novo script")
+    assert not any(w.name=="Exemplo · Meu chat" for w in all_nodes())
 
 def interruption():
     print("Reabertura após interrupção",flush=True)

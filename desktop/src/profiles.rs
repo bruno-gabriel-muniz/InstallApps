@@ -116,15 +116,7 @@ pub fn home(u: &Ui) {
         (
             m.history
                 .iter()
-                .position(|r| {
-                    r.results.iter().any(|o| {
-                        m.scripts.iter().any(|s| {
-                            g.scripts.contains(&s.id)
-                                && (s.head.id == o.revision
-                                    || m.previous.get(&o.revision).is_some_and(|old| old.0 == s.id))
-                        })
-                    })
-                })
+                .position(|r| r.results.iter().any(|o| g.scripts.contains(&o.script)))
                 .unwrap_or(usize::MAX),
             g.name.clone(),
         )
