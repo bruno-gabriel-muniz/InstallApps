@@ -159,6 +159,7 @@ fn search_boxes(u: &Ui, boxes: &Panel, preferred: &Entry, probe: &Probe) {
                     &format!("{} · {state}", item.name),
                     cb!(u,e,probe=>{
                         e.set_text(&item.name);
+                        u.open_details(1);
                         verify_box(&u,&probe,&item);
                     }),
                 );
@@ -176,26 +177,42 @@ fn verify_box(u: &Ui, probe: &Probe, item: &BoxInfo) {
         Some(item.clone()),
         move |_, site| {
             label.set_text(&format!(
-                "Interior verificado de {name} · {}",
-                host(&site.system)
+                "Interior verificado de {name} · {}\nConsulta ao runtime local em {}",
+                host(&site.system),
+                time(glib::real_time() / 1_000_000)
             ));
         },
     );
 }
 pub fn show(u: &Ui) {
+    form(u, None)
+}
+pub fn from_editor(u: &Ui, dest: &gtk::DropDown) {
+    form(u, Some(dest.clone()))
+}
+fn form(u: &Ui, editor: Option<gtk::DropDown>) {
     let m = u.data();
     let id = m.profile.id;
     let g = m.snap.generation;
     let ctx = &m.context;
-    let b = u.page("Minha máquina", NOTICE);
-    label(
-        &b,
-        "Preencher manualmente · Detectar só o que eu escolher · Pular. Deixe em branco se não souber. Respostas e scripts podem repetir dados.",
+    let b = u.page(
+        "Minha máquina",
+        "Os dados deste perfil ficam neste computador. Detectar não envia nada à IA.",
     );
-    button(&b, "Pular", cb!(u=>u.back()));
+    heading(&b, "Ambiente do InstallApps");
+    let current = card(&b);
+    label(&current, &host(&m.host));
+    let commands = row();
     let detect = compact("Detectar neste computador");
-    b.append(&detect);
-    let system = u.details(&b, "Computador e sistema");
+    commands.append(&detect);
+    let system = u.details(&commands, "Computador e sistema");
+    wrap_actions(&b, &commands);
+    label(
+        &system,
+        "Preencha manualmente ou use a detecção seletiva. Deixe em branco se não souber.",
+    );
+    let choices = col();
+    system.append(&choices);
     let mut inputs = vec![];
     for (field, title, _) in FIELDS {
         let fact = ctx.facts.iter().find(|f| f.field == field);
@@ -229,15 +246,15 @@ pub fn show(u: &Ui) {
         let f = cb!(u,inputs=>collect(&u,inputs.clone()));
         move |_| f()
     });
-    heading(&b, "Como prefere instalar?");
-    let level = choice(&b, "Nível técnico", &LEVELS, ctx.experience as usize);
-    let pref = entry(&b, "Preferências e restrições", &ctx.preferences);
+    heading(&choices, "Como prefere instalar?");
+    let level = choice(&choices, "Nível técnico", &LEVELS, ctx.experience as usize);
+    let pref = entry(&choices, "Preferências e restrições", &ctx.preferences);
     label(
-        &b,
+        &choices,
         "Evite segredos. Exemplo: Uso Bazzite, prefiro evitar mudanças no sistema e preciso de atalhos no menu.",
     );
     let strategy = choice(
-        &b,
+        &choices,
         "Destino padrão",
         &[
             "Preferir Distrobox quando viável",
@@ -246,6 +263,7 @@ pub fn show(u: &Ui) {
         ],
         ctx.strategy as usize,
     );
+    heading(&b, "Distroboxes");
     let preferred = entry(
         &b,
         "Caixa preferida",
@@ -255,15 +273,38 @@ pub fn show(u: &Ui) {
         &b,
         "Nome manual não verifica o runtime. Inicie antes uma caixa Podman rootless. Não use dentro de outro contêiner.",
     );
-    label(&b, &format!("Sistema do InstallApps · {}", host(&m.host)));
+    let target = u.details(&b, "Ambiente de execução");
+    heading(&target, "Sistema atual");
+    label(&target, &host(&m.host));
+    heading(&target, "Caixa do perfil");
+    label(
+        &target,
+        "O Distrobox pode compartilhar sua pasta pessoal. A caixa preferida vale para todos os scripts com destino Distrobox.",
+    );
     let state = label(&b, "Interior da caixa ainda não verificado.");
+    let summary = label(&target, "");
+    state
+        .bind_property("label", &summary, "label")
+        .sync_create()
+        .build();
+    let apply = editor.map(|dest| {
+        (
+            dest,
+            check(
+                &target,
+                "Usar Distrobox no rascunho ao salvar a preferência do perfil",
+                false,
+            ),
+        )
+    });
     let probe = Probe::new(&state);
     let reset = probe.clone();
     preferred.connect_changed(move |_| reset.reset("Interior da caixa ainda não verificado."));
     let boxes = col();
+    let refresh_actions = row();
     for name in ["Buscar caixas locais", "Verificar novamente"] {
         let refresh = button(
-            &b,
+            &refresh_actions,
             name,
             cb!(u,boxes,preferred,probe=>search_boxes(&u,&boxes,&preferred,&probe)),
         );
@@ -271,6 +312,7 @@ pub fn show(u: &Ui) {
             Command::Refresh.bind(refresh);
         }
     }
+    wrap_actions(&b, &refresh_actions);
     b.append(&boxes);
     heading(&b, "Dados locais");
     label(
@@ -282,58 +324,145 @@ pub fn show(u: &Ui) {
         "Apagar contexto local",
         cb!(u=>u.confirm("Apagar os dados deste computador? Os scripts permanecem.","Apagar",cb!(u=>u.update(move|a|a.save_context(id,g,None),|u|{u.context_changed();u.say("Contexto apagado.")})))),
     );
-    button(&b, "Cancelar", cb!(u=>u.back()));
+    let buttons = row();
+    button(&buttons, "Pular", cb!(u=>u.back()));
     let save = primary(
-        &b,
+        &buttons,
         "Salvar neste computador",
         cb!(u=>{
         let c=LocalContext{facts:inputs.iter().filter(|v|!v.e.text().is_empty()).map(|v|Fact{field:v.field,value:v.e.text().into(),detected_utc:v.stamp.get()}).collect(),
         experience:[Experience::Beginner,Experience::Intermediate,Experience::Advanced,Experience::Unspecified][level.selected() as usize],
         preferences:pref.text().into(),strategy:[Strategy::PreferDistrobox,Strategy::Direct,Strategy::Ask][strategy.selected() as usize],
         preferred_box:(!preferred.text().is_empty()).then(||preferred.text().into())};
-        u.update(move|a|a.save_context(id,g,Some(c)),|u|{u.context_changed();u.say("Dados locais salvos. Escolha separadamente o que incluir no pedido.")})
-        }),
-    );
-    u.watch(&save);
-}
-fn collect(u: &Ui, inputs: Vec<Input>) {
-    let (d, b) = u.dialog("Detectar dados");
-    label(&b, NOTICE);
-    label(
-        &b,
-        "Selecione o que consultar para adaptar a orientação. Nada será salvo agora.",
-    );
-    let mut marks = vec![];
-    for (field, title, source) in FIELDS {
-        marks.push((field, check(&b, &format!("{title} · {source}"), false)))
-    }
-    button(&b, "Cancelar", cb!(d=>d.close()));
-    primary(
-        &b,
-        "Detectar seleção",
-        cb!(u,d=>{
-        let fields:Vec<_>=marks.iter().filter(|(_,w)|w.is_active()).map(|(f,_)|*f).collect();
-        let inputs=inputs.clone();d.close();
-        u.task(move|a|Ok((a.collect(&fields)?,fields)),move|u,(facts,fields)|{
-        let (d,b)=u.dialog("Prévia da detecção");let mut values=vec![];
-        for f in fields{
-        let input=inputs.iter().find(|i|i.field==f).unwrap().clone();
-        let title=FIELDS.iter().find(|v|v.0==f).unwrap().1;
-        if let Some(v)=facts.iter().find(|v|v.field==f){
-        let w=check(&b,&format!("{title} · anterior: {}",input.e.text()),false);
-        let e=entry(&b,"Valor detectado",&v.value);values.push((input,w,e,v.clone()))
-        }else{label(&b,&format!("{title} · indisponível. Preencha manualmente."));}
+        let dest=apply.as_ref().filter(|(_,toggle)|toggle.is_active()).map(|(dest,_)|dest.clone());
+        if dest.is_some() && c.preferred_box.is_none() {
+            u.say("Escolha uma caixa do perfil para usar Distrobox.");
+            return;
         }
-        button(&b,"Cancelar",cb!(d=>d.close()));
-        primary(&b,"Usar selecionados no formulário",cb!(d,u=>{
-        for (i,w,e,v) in &values{if w.is_active(){i.e.set_text(&e.text());if e.text()==v.value{i.stamp.set(v.detected_utc);if let Some(t)=v.detected_utc{i.origin.set_text(&format!("Detectado em {}",time(t)))}}}}
-        d.close();
-        if !u.context_panel.is_visible(){u.toggle_details();}
-        }));d.present()
+        u.update(move|a|a.save_context(id,g,Some(c)),move |u|{
+            u.context_changed();
+            if let Some(dest)=dest {dest.set_selected(2)}
+            u.say("Dados locais salvos. Escolha separadamente o que incluir no pedido.")
         })
         }),
     );
-    d.present()
+    wrap_actions(&b, &buttons);
+    u.watch(&save);
+}
+fn collect(u: &Ui, inputs: Vec<Input>) {
+    let b=u.page("Detectar neste computador","Escolha as fontes para adaptar as orientações de instalação. A consulta não altera o perfil.");
+    b.set_spacing(8);
+    let controls = row();
+    let list = col();
+    list.set_spacing(4);
+    let marks: Vec<_> = FIELDS
+        .iter()
+        .map(|(_, title, source)| check(&list, &format!("{title} · {source}"), false))
+        .collect();
+    bulk(&controls, &marks);
+    wrap_actions(&b, &controls);
+    b.append(&list);
+    let side = u.split(&b, "Prévia da detecção");
+    label(&side, NOTICE).add_css_class("notice");
+    let results = col();
+    let status = label(&side, "Marque os campos e use Detectar seleção.");
+    side.append(&results);
+    let requests = Requests::default();
+    for mark in &marks {
+        let reset = cb!(requests,results,status=>{
+            let _=requests.next();
+            clear(&results);
+            status.set_text("Seleção alterada. Use Detectar seleção para atualizar a prévia.");
+        });
+        mark.connect_toggled(move |_| reset());
+    }
+    actions(&b, |r| {
+        button(r, "Cancelar", cb!(u=>u.pop()));
+        primary(
+            r,
+            "Detectar seleção",
+            cb!(u=>{
+                let fields:Vec<_>=marks.iter().zip(FIELDS).filter(|(w,_)|w.is_active()).map(|(_,item)|item.0).collect();
+                if fields.is_empty(){
+                    u.say("Marque pelo menos um campo para detectar.");
+                    return;
+                }
+                u.say("");
+                clear(&results);
+                status.set_text("Consultando os campos selecionados…");
+                u.open_details(0);
+                let current=requests.next();
+                let (out,info,inputs)=(results.clone(),status.clone(),inputs.clone());
+                u.task(move|a|Ok((a.collect(&fields),fields)),move|u,(facts,fields)|{
+                    if !current(){return}
+                    match facts {
+                        Ok(facts)=>{
+                            info.set_text("Marque os valores que deseja levar ao formulário. Salve em Minha máquina para persistir.");
+                            preview(u,&out,&inputs,&fields,&facts);
+                        }
+                        Err(e)=>{info.set_text(&e.message);u.error(e);}
+                    }
+                })
+            }),
+        );
+    });
+}
+fn preview(u: &Ui, b: &Panel, inputs: &[Input], fields: &[Field], facts: &[Fact]) {
+    let mut values = vec![];
+    for input in inputs.iter().filter(|i| fields.contains(&i.field)) {
+        let (_, title, source) = FIELDS.iter().find(|v| v.0 == input.field).unwrap();
+        let Some(v) = facts.iter().find(|f| f.field == input.field) else {
+            label(
+                b,
+                &format!("{title} · indisponível em {source}. Preencha manualmente."),
+            );
+            continue;
+        };
+        let c = card(b);
+        let before = input.e.text();
+        let w = check(
+            &c,
+            &format!(
+                "{title} · anterior: {}",
+                if before.is_empty() {
+                    "sem valor"
+                } else {
+                    before.as_str()
+                }
+            ),
+            false,
+        );
+        let e = entry(&c, "Valor detectado", &v.value);
+        let date = v
+            .detected_utc
+            .map_or_else(|| "Data desconhecida".into(), time);
+        label(&c, &format!("{source} · {date}")).add_css_class("muted");
+        values.push((input.clone(), w, e, v.clone()))
+    }
+    if values.is_empty() {
+        return;
+    }
+    primary(
+        b,
+        "Usar selecionados no formulário",
+        cb!(u=>{
+            if !values.iter().any(|(_,w,_,_)|w.is_active()){
+                u.say("Marque os valores que deseja usar.");
+                return;
+            }
+            for (i,w,e,v) in &values{
+                if w.is_active(){
+                    i.e.set_text(&e.text());
+                    if e.text()==v.value && let Some(t)=v.detected_utc {
+                        i.stamp.set(Some(t));
+                        i.origin.set_text(&format!("Detectado em {}",time(t)));
+                    }
+                }
+            }
+            u.pop();
+            u.open_details(0);
+        }),
+    );
 }
 pub(super) fn share(
     u: &Ui,

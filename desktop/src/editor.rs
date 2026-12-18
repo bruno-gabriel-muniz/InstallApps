@@ -414,7 +414,7 @@ pub fn edit(u: &Ui, s: Option<Script>, override_draft: Option<Draft>) {
         button(
             r,
             "Escolher caixa em Minha máquina",
-            cb!(u=>machine::show(&u)),
+            cb!(u,dest=>machine::from_editor(&u,&dest)),
         );
     });
     ask.add_css_class("primary");

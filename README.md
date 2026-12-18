@@ -86,7 +86,7 @@ Para medir cobertura instale `rustup component add llvm-tools-preview` e `cargo 
 Na execução direta, use Linux com /proc e suporte a memfd e selos. Essa proteção mantém os bytes revisados estáveis. O restante do sistema continua acessível ao script.
 
 ## Agentes e privacidade
-O cadastro em Minha máquina é opcional. Deixe em branco, preencha à mão ou escolha as categorias em Detectar neste computador. Confira o que deseja levar ao formulário. Só Salvar neste computador persiste. Apagar contexto local mantém versões e textos que você já compartilhou.
+O cadastro em Minha máquina é opcional. Deixe em branco, preencha à mão ou escolha as categorias em Detectar neste computador. Na prévia de detecção, compare o valor atual com o detectado e marque o que deseja levar ao formulário. Alterar a seleção de fontes descarta a prévia. Em **Computador e sistema** ajuste o nível, as preferências e o destino padrão. Só Salvar neste computador persiste. Apagar contexto local mantém versões e textos que você já compartilhou.
 
 O InstallApps usa estes dados neste computador e não os envia a serviços de armazenamento externo. Detectar não envia nada à IA. Você escolhe o que salvar e o que incluir em cada pedido. Ao copiar e colar em outro serviço, os dados passam a seguir as regras dele.
 

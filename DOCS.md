@@ -66,7 +66,7 @@ A navegação de 208 px inclui a seção ativa e a identificação do sistema e 
 |S06–S07|Ordem, requisitos dos membros e tempo por passo. A fila editável no centro antecipa duplicatas antes do plano.|
 |S08|Criação e edição no contexto da lista ou da tela que solicitou o cadastro. Instruções do perfil. Modelo e teste de conexão aparecem ao escolher Ollama.|
 |S09–S12|Em S09 e S11 o primeiro passo abre no desktop. A lista mantém destino e estado visíveis. Código, hash, diferenças e logs pertencem ao contexto do passo. D04 exige nova marcação para cada plano. S10 usa eventos do núcleo para contar passos, mantém a saída do passo atual e preserva a pausa ao navegar. A barra oferece retorno à execução ou ao resultado. S12 abre a prévia por registro e mantém a busca ao ampliar o resultado.|
-|S13–S14 e S17|Criar, renomear, exportar e importar mantêm a lista visível. Antes da abertura de um perfil, a importação usa o formulário central. Minha máquina permite revisar e editar o contexto opcional no painel Computador e sistema.|
+|S13–S14 e S17|Criar, renomear, exportar e importar mantêm a lista visível. Antes da abertura de um perfil, a importação usa o formulário central. Em Minha máquina, Computador e sistema reúne os campos locais. Ambiente de execução distingue o sistema atual da caixa preferida do perfil. A partir do editor é possível escolher a classe Distrobox ao salvar a preferência. S17-DETECT mostra fontes no centro e a prévia temporária à direita. Alterar as fontes invalida valores e consultas pendentes.|
 |S15–S16|Amostras e prévia por perfil. Categorias de agente e pré-prompt, limite de execução, atalhos e privacidade. Na ajuda local, escolha um artigo à direita ou pesquise também nas dicas dos controles.|
 
 ### Atalhos
