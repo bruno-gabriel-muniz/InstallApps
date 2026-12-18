@@ -53,7 +53,7 @@ def type_text(value):
 
 def launch():
     global app
-    app=subprocess.Popen([os.environ["INSTALLAPPS_BIN"]],start_new_session=True)
+    app=subprocess.Popen([os.environ["INSTALLAPPS_BIN"]],cwd=os.environ["XDG_RUNTIME_DIR"],start_new_session=True)
     wait(lambda: any(w.getRoleName()=="frame" for w in all_nodes()))
 
 def focused():

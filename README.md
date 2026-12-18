@@ -35,8 +35,23 @@ Bash pode acessar a rede e seus arquivos. O InstallApps não desfaz alterações
 
 [Início](docs/inicio.png) · [Revisão](docs/revisao.png) · [Resultado](docs/resultado.png). Capturas do teste GTK em Xvfb.
 
-## Instalação opcional no usuário
-Para instalar o build de desenvolvimento e seu lançador use `./scripts/install.sh`. O prefixo padrão é ~/.local. Mantenha ~/.local/bin no PATH da sessão gráfica. O lançador usa o comando installapps. Remova os três arquivos instalados com `./scripts/install.sh remove`. Os perfis ficam em $XDG_DATA_HOME/installapps (padrão ~/.local/share/installapps) e permanecem intactos. Para outro prefixo passe o mesmo PREFIX absoluto nos dois comandos.
+## Instalação nativa no Bazzite
+
+Na dev-box execute `./scripts/build-release.sh` na raiz do projeto. O script usa Cargo no PATH ou a toolchain local em `.tools` quando disponível. Se Cargo não estiver instalado, instale Rust estável com rustup e adicione Cargo ao PATH.
+
+No terminal do **sistema principal**, a partir da raiz compartilhada, execute
+
+```bash
+pasta=$(mktemp -d)
+tar -xzf "target/installapps-linux-$(uname -m).tar.gz" -C "$pasta"
+cd "$pasta/installapps-linux-$(uname -m)"
+./scripts/install.sh install
+./scripts/install.sh verify
+```
+
+Abra **InstallApps** pelo menu ou por `~/.local/bin/installapps`. O pacote dispensa Rust no host. O executável requer GTK 4.8+, bibliotecas compatíveis, Bash e Git. A compilação x86_64 feita no Ubuntu 24.04 usa símbolos de glibc até 2.39. A verificação no host é necessária.
+
+Para atualizar, extraia o pacote novo e rode `./scripts/install.sh update` dentro dele. Use `./scripts/install.sh remove` para remover os arquivos instalados. O catálogo permanece em `$XDG_DATA_HOME/installapps` ou `~/.local/share/installapps`. Veja o [guia de instalação, atualização e remoção](docs/instalacao.md) para prefixos alternativos, instalação antiga sem registro e incompatibilidades de bibliotecas.
 
 ## Testar
 Use usuário comum e porta 127.0.0.1:11434 livre. O driver exige bind exclusivo para o servidor Ollama descartável e falha se outro serviço estiver ativo. No Ubuntu 24.04 instale para os testes xvfb, xauth, dbus-x11, at-spi2-core, python3-pyatspi, python3-gi, gir1.2-gtk-4.0, x11-xkb-utils e xdotool. ImageMagick é opcional para capturas.
@@ -48,7 +63,9 @@ cargo test --workspace --locked
 ./scripts/test-e2e.sh
 ```
 
-Atalhos incluem Alt+1…7 para seções, Ctrl+N para criar, Ctrl+S para salvar, Alt+↑ ou Alt+↓ para ordenar uma fila, Esc para voltar, F1 para ajuda.
+Use Ctrl+/ ou F1 para consultar os [atalhos](DOCS.md#atalhos). Ctrl+Shift+P alterna o painel, Ctrl+Shift+A abre o pedido à IA e Ctrl+Enter revisa a seleção. Confirme cada execução separadamente.
+
+Depois de gerar o pacote, teste a manutenção com `./scripts/test-install.sh`. Para rodar a jornada gráfica com a instalação temporária e testar a remoção sem apagar o catálogo, use `INSTALLAPPS_PACKAGE="target/installapps-linux-$(uname -m).tar.gz" ./scripts/test-e2e.sh`.
 
 Para medir cobertura instale `rustup component add llvm-tools-preview` e `cargo install cargo-llvm-cov --version 0.9.4 --locked`. Rode `./scripts/coverage.sh`. O relatório fica em coverage/ com resumo, tabela e LCOV. O script inclui o aplicativo instrumentado no teste gráfico.
 

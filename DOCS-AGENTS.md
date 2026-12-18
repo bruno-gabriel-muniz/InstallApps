@@ -30,7 +30,7 @@ Rode ./scripts/test-e2e.sh no Linux como usuário comum. CAPTURE=1 atualiza capt
 
 Runtime falso em infra/tests/runtime.sh, injetado pelo teste system::tests::verified_runtime_and_internal_cancel. O teste real é optativo. Veja [ensaio](DOCS.md#ensaio-de-caixa).
 
-Empacotamento em data e scripts/install.sh. Valide com `export PREFIX=$(mktemp -d); ./scripts/install.sh; ./scripts/install.sh remove` em subshell.
+Empacotamento em data, scripts/build-release.sh e scripts/install.sh. Rode `./scripts/build-release.sh` e `./scripts/test-install.sh`. Para testar o binário instalado veja o [README](README.md#testar).
 
 O teste de contraste fica em widgets::tests. A sequência completa em scripts/accessibility.py cobre modal, cópia, servidor HTTP descartável, temas, privacidade, versões, fila e interrupção. Consulte [validação](DOCS.md#acessibilidade-e-validação).
 

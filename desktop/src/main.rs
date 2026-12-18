@@ -128,6 +128,25 @@ impl std::ops::Deref for Ui {
 }
 
 fn main() {
+    // Permite conferir o binário no host sem abrir perfis ou exigir um display.
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--check-runtime")) {
+        if let Some(reason) = gtk::check_version(4, 8, 0) {
+            eprintln!("GTK 4.8+ · {reason}");
+            std::process::exit(1);
+        }
+        if let Some(path) = std::env::args_os().nth(2)
+            && gio::DesktopAppInfo::from_filename(path).is_none()
+        {
+            eprintln!("O GIO não conseguiu carregar o lançador.");
+            std::process::exit(1);
+        }
+        println!(
+            "InstallApps {} · {}",
+            env!("CARGO_PKG_VERSION"),
+            std::env::consts::ARCH
+        );
+        return;
+    }
     tracing_subscriber::fmt().init();
     let app = gtk::Application::builder()
         .application_id("io.github.installapps.InstallApps")
@@ -142,6 +161,7 @@ fn main() {
         let win = ApplicationWindow::builder()
             .application(app)
             .title("InstallApps")
+            .icon_name("io.github.installapps.InstallApps")
             .default_width(1180)
             .default_height(760)
             .child(&root)
