@@ -469,7 +469,7 @@ pub(super) fn share(
     mut request: Request,
     dest: Destination,
     values: Rc<RefCell<Vec<Fact>>>,
-    done: impl Fn(&Ui, Prompt) + 'static,
+    done: impl Fn(&Ui, Prompt, String) + 'static,
 ) {
     let b = u.page(
         "2 de 4 · Compartilhamento",
@@ -493,6 +493,7 @@ pub(super) fn share(
     let summary = label(&side, "Nenhum campo selecionado");
     let controls = row();
     let fields = col();
+    fields.set_spacing(6);
     let ctx = &u.data().context;
     let mut facts = ctx.facts.clone();
     for (field, value) in [
@@ -554,11 +555,16 @@ pub(super) fn share(
     b.append(&fields);
     request.context.clear();
     let done = Rc::new(done);
-    let advance = cb!(u,values=>{
+    let advance = cb!(u,values,summary=>{
         let mut r=request.clone();
         r.context=values.borrow().clone();
         let next=done.clone();
-        u.task(move|api|api.compose(&r),move|u,p|next(u,p));
+        let selection=values.clone();
+        let caption=summary.text().to_string();
+        u.task(move|api|Ok((api.compose(&r),r.context)),move|u,(result,submitted)|{
+            if *selection.borrow()!=submitted {return}
+            match result {Ok(p)=>next(u,p,caption),Err(e)=>u.error(e)}
+        });
     });
     let actions = row();
     primary(&actions, "Conferir solicitação", advance.clone());
@@ -568,8 +574,7 @@ pub(super) fn share(
         }
         advance();
     });
-    let actions = wrap_actions(&b, &actions);
-    b.reorder_child_after(&actions, fields.prev_sibling().as_ref());
+    wrap_actions(&b, &actions);
 }
 fn summarize(label: &gtk::Label, chosen: &[Fact]) {
     let mut lines = vec![count_label(chosen.len(), "campo")];

@@ -32,7 +32,7 @@ Runtime falso em infra/tests/runtime.sh, injetado pelo teste system::tests::veri
 
 Empacotamento em data, scripts/build-release.sh e scripts/install.sh. Rode `./scripts/build-release.sh` e `./scripts/test-install.sh`. Para testar o binário instalado veja o [README](README.md#testar).
 
-machine::share monta a etapa de campos autorizados. editor::confer recebe o Prompt composto pelo núcleo. O teste de contraste fica em widgets::tests. A sequência completa em scripts/accessibility.py cobre modal, cópia, servidor HTTP descartável, temas, privacidade, versões, fila e interrupção. Consulte [validação](DOCS.md#acessibilidade-e-validação).
+machine::share monta a etapa de campos autorizados. editor::confer recebe o Prompt composto pelo núcleo, o resumo da seleção e a classe de destino escolhida em S04-A. O teste de contraste fica em widgets::tests. A sequência completa em scripts/accessibility.py cobre modal, cópia, servidor HTTP descartável, temas, privacidade, versões, fila e interrupção. Consulte [validação](DOCS.md#acessibilidade-e-validação).
 
 CI em .github/workflows/linux.yml. Para reproduzir a [cobertura](DOCS.md#cobertura), use ./scripts/coverage.sh. Não confunda a contagem de entradas DA com os totais LF/LH do LLVM.
 

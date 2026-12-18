@@ -589,14 +589,22 @@ fn save_draft(u: &Ui, form: &Form, script: Id, review_after: bool) {
 fn assistant(u: &Ui, f: Form) {
     let Some(d) = f.read(u) else { return };
     let m = u.data();
-    let b=u.page("1 de 4 · Pedido",&format!("Destino: {}. Nenhum dado automático incluído. O agente e o modelo recebem apenas a prévia confirmada.",target(d.target.destination)));
+    let b=u.page("1 de 4 · Pedido","Na próxima etapa você escolhe se quer informar o destino ao agente. O nome da caixa fica neste computador.");
+    let goal = area(&b, "O que deseja instalar ou mudar?", "", true);
     let agents = agents_list(&b, &m, selected(&m, &f.agent).map(|a| a.id));
     button(&b, "Cadastrar agente", cb!(u=>profiles::agent(&u,None)));
-    let goal = area(&b, "O que deseja instalar ou mudar?", "", true);
+    let destination = choice(
+        &b,
+        "Destino do pedido",
+        &["Ambiente atual", "Distrobox"],
+        usize::from(d.target.destination == Destination::Distrobox),
+    );
     let on = check(&b, "Usar pré-prompt", m.settings.use_preamble);
     let facts = Rc::new(RefCell::new(Vec::<Fact>::new()));
     u.frames.borrow_mut().last_mut().unwrap().request = Some(facts.clone());
     let clear = cb!(facts=>facts.borrow_mut().clear());
+    let reset = clear.clone();
+    destination.connect_selected_notify(move |_| reset());
     let reset = clear.clone();
     agents.connect_selected_notify(move |_| reset());
     let reset = clear.clone();
@@ -626,25 +634,31 @@ fn assistant(u: &Ui, f: Form) {
         let Some(agent)=selected(&u.data(),&agents)else{u.say("Escolha ou cadastre um agente.");return};
         let req=Request{agent,goal:text(&goal),base:f.base.clone(),context:Vec::new(),preamble:on.is_active().then(||text(&pre))};
         let form=f.clone();
-        machine::share(&u,req,d.target.destination,facts.clone(),move|u,p|confer(u,form.clone(),p))
+        let dest=if destination.selected()==0{Destination::Direct}else{Destination::Distrobox};
+        let preamble=on.is_active();
+        machine::share(&u,req,dest,facts.clone(),move|u,p,summary|confer(u,form.clone(),p,dest,preamble,summary))
         }),
     );
 }
-fn confer(u: &Ui, f: Form, p: Prompt) {
+fn confer(u: &Ui, f: Form, p: Prompt, dest: Destination, preamble: bool, summary: String) {
     let b = u.page(
         "3 de 4 · Conferência",
         &format!(
-            "{} · {} · {}\n{}",
+            "{} · {} · {}",
             p.agent.name,
             profiles::provider(&p.agent),
-            target(f.destination().unwrap()),
-            if p.text.contains("<<<DADOS") {
-                "Campos incluídos no bloco de dados. Para alterar, volte ao pedido."
-            } else {
-                "Nenhum dado automático incluído"
-            }
+            target(dest)
         ),
     );
+    label(
+        &b,
+        if preamble {
+            "Pré-prompt incluído"
+        } else {
+            "Pré-prompt desligado"
+        },
+    );
+    label(&b, &summary);
     let side = u.split(&b, "Texto integral");
     area(&side, "Solicitação completa", &p.text, false);
     button(&b, "Alterar seleção", cb!(u=>u.pop()));
@@ -665,9 +679,10 @@ fn confer(u: &Ui, f: Form, p: Prompt) {
             "Enviar ao modelo",
             cb!(u,p,f=>{
             u.invalidate();
+            u.say("Aguardando o modelo local…");
             let cancel=Arc::new(AtomicBool::new(false));u.cancel.replace(Some(cancel.clone()));
             let p=p.clone();let a=p.agent.clone();let f=f.clone();
-            u.task(move|api|api.generate(&p,&cancel),move|u,v|proposal(u,f,a,v))
+            u.task(move|api|api.generate(&p,&cancel),move|u,v|proposal(u,f,a,v,dest))
             }),
         );
         button(
@@ -683,7 +698,8 @@ fn confer(u: &Ui, f: Form, p: Prompt) {
         "Analisar resposta",
         cb!(u=>{
         let raw=text(&response);let mode=pure.is_active();let f=f.clone();let a=p.agent.clone();let id=u.data().profile.id;
-        let mut draft=f.read(&u).unwrap();
+        let Some(mut draft)=f.read(&u) else{return};
+        draft.target.destination=dest;
         u.task(move|api|{
         let mut v=api.parse(&raw)?;
         if mode&&v.bash.is_empty(){
@@ -693,12 +709,12 @@ fn confer(u: &Ui, f: Form, p: Prompt) {
         v.bash=raw;v.explanation="Bash puro classificado manualmente.".into();
         }
         Ok(v)
-        },move|u,v|proposal(u,f,a,v))
+        },move|u,v|proposal(u,f,a,v,dest))
         }),
     );
     button(&b, "Ajustar pedido", cb!(u=>{u.pop();u.pop()}));
 }
-fn proposal(u: &Ui, f: Form, a: Agent, v: Proposal) {
+fn proposal(u: &Ui, f: Form, a: Agent, v: Proposal, dest: Destination) {
     if v.bash.is_empty() {
         u.pop();
         u.pop();
@@ -726,12 +742,16 @@ fn proposal(u: &Ui, f: Form, a: Agent, v: Proposal) {
     button(&side, "Copiar código", cb!(code=>copy(&text(&code))));
     label(
         &b,
-        "Usar transfere o texto para o rascunho. Só Salvar versão grava uma revisão.",
+        &format!(
+            "Usar transfere o código e o destino {} para o rascunho. Só Salvar versão grava uma revisão.",
+            target(dest)
+        ),
     );
     primary(
         &b,
         "Usar no editor",
         cb!(u=>{
+        f.dest.set_selected(if dest==Destination::Direct{1}else{2});
         f.code.buffer().set_text(&text(&code));f.author.replace((a.name.clone(),v.bash.clone()));f.dirty.set(true);
         if let Some(i)=u.data().agents.iter().position(|x|x.id==a.id){f.agent.set_selected(i as u32+1)}
         u.pop();u.pop();u.pop();u.pop();if !u.context_panel.is_visible(){u.toggle_details()}f.code.grab_focus();u.say("Proposta no editor. Confira antes de salvar.")
