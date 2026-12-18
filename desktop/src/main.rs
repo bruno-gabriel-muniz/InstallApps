@@ -311,7 +311,7 @@ impl Ui {
         u.win.add_tick_callback({
             let u = u.clone();
             move |w, _| {
-                u.layout(w.width());
+                u.layout(w.width(), false);
                 glib::ControlFlow::Continue
             }
         });

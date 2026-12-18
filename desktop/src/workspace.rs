@@ -21,12 +21,20 @@ impl Details {
 }
 
 impl Ui {
-    pub(super) fn layout(&self, width: i32) {
+    pub(super) fn layout(&self, width: i32, open_panel: bool) {
         let active = self.model.borrow().is_some();
-        let compact = self.context_panel.get_visible() && width < 1040;
+        // Ao reduzir a janela, mantenha o lado em edição. A outra coluna
+        // continua montada para voltar com a mesma seleção e rolagem.
+        let mounted = self.context_panel.get_visible();
+        let compact = width < 1040
+            && mounted
+            && (open_panel
+                || self.slot.get_visible()
+                    && !gtk::prelude::GtkWindowExt::focus(&self.win)
+                        .is_some_and(|w| w.is_ancestor(&self.body)));
         self.body.set_visible(!compact);
         self.slot
-            .set_visible(self.context_panel.get_visible() || (active && width >= 1040));
+            .set_visible(compact || (width >= 1040 && (active || mounted)));
         if active {
             self.body.add_css_class("surface");
         }
@@ -101,7 +109,7 @@ impl Ui {
     pub(super) fn detach_details(&self) {
         self.context_panel.set_visible(false);
         clear(&self.context_panel);
-        self.layout(self.win.width());
+        self.layout(self.win.width(), false);
     }
     pub(super) fn close_details(&self) {
         if self.frames.borrow().last().is_some_and(|f| f.details.form) {
@@ -122,7 +130,7 @@ impl Ui {
         }
     }
     pub(super) fn toggle_details(&self) {
-        if self.context_panel.get_visible() {
+        if self.context_panel.is_visible() {
             self.close_details();
         } else {
             let index = self.frames.borrow().last().and_then(|f| {
@@ -191,7 +199,7 @@ impl Ui {
         panel.append(&header);
         panel.append(&page);
         panel.set_visible(true);
-        self.layout(self.win.width());
+        self.layout(self.win.width(), true);
         if focus && !page.child_focus(gtk::DirectionType::TabForward) {
             close.grab_focus();
         }

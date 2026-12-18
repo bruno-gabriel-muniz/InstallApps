@@ -493,6 +493,21 @@ def workspace():
     x("windowsize",window,"1180","760")
     wait(lambda:next(w for w in all_nodes() if w.getRoleName()=="frame").queryComponent().getSize()[0]==1180)
     wait(separated)
+    go("Nome")
+    x("windowsize",window,"640","480")
+    seen("Menu")
+    assert wait(focused).name=="Nome"
+    assert not any(w.name=="Escrever código Bash" for w in all_nodes())
+    assert focused().queryText().getText(0,-1)=="Exemplo"
+    key("F1")
+    seen("Buscar na ajuda")
+    key("Escape")
+    wait(lambda:focused().name=="Nome")
+    key("ctrl+shift+p")
+    seen("Escrever código Bash")
+    assert go("Distribuições").queryText().getText(0,-1)=="manual"
+    x("windowsize",window,"1180","760")
+    wait(separated)
     key("Escape")
     wait(lambda:focused().name=="Editor Bash")
     key("ctrl+shift+p")

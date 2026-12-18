@@ -142,7 +142,7 @@ pub(super) fn install(u: &Ui, help: Button) {
         Box::new(cb!(u=>{
             if let Some(v)=gtk::prelude::GtkWindowExt::focus(&u.win).and_downcast::<gtk::TextView>(){
                 find_text(&v);
-            }else if let Some(w)=find(u.context_panel.upcast_ref(),"search"){
+            }else if u.context_panel.is_visible() && let Some(w)=find(u.context_panel.upcast_ref(),"search"){
                 w.grab_focus();
             }else if let Some(w)=find(u.body.upcast_ref(),"search"){
                 if !u.body.is_visible(){u.close_details()}
