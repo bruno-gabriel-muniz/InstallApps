@@ -35,6 +35,14 @@ const HELP: &[(&str, &str)] = &[
     ),
     ("Privacidade", machine::NOTICE),
     (
+        "Glossário",
+        "Uma revisão é uma versão imutável. O destino indica onde o Bash vai rodar. Um plano fixa a ordem, os destinos e as versões antes da autorização. Um requisito ausente impede a execução.",
+    ),
+    (
+        "Solução de falhas",
+        "Se um comando estiver ausente, confira os requisitos no ambiente escolhido. Corrija a dependência nesse destino e verifique outra vez. Para falhas de salvamento confira espaço, Git e sintaxe. Consulte o histórico antes de repetir uma execução parcial.",
+    ),
+    (
         "Nome do perfil",
         "Escolha um nome único neste computador, de 1 a 80 caracteres.",
     ),
@@ -289,6 +297,12 @@ pub fn hint(s: &str) -> String {
         |e| e.1.into(),
     )
 }
+pub fn shortcuts(u: &Ui) {
+    show(u);
+    if let Some(index) = HELP.iter().position(|item| item.0 == "Atalhos") {
+        u.open_details(index);
+    }
+}
 pub fn show(u: &Ui) {
     let origin = u
         .frames
@@ -300,16 +314,53 @@ pub fn show(u: &Ui) {
     let e = entry(&b, "Buscar na ajuda", "");
     e.set_widget_name("search");
     e.grab_focus();
-    for (name, body) in HELP {
+    for &(name, body) in HELP {
         let c = card(&b);
-        heading(&c, name);
-        label(&c, body);
+        let article = u.details(&c, name);
+        label(&article, body);
+        if name == "Minha máquina" && u.model.borrow().is_some() {
+            button(&article, "Abrir Minha máquina", cb!(u=>machine::show(&u)));
+        }
+        let related = match name {
+            "Ambiente" | "Privacidade" => "Minha máquina",
+            "Minha máquina" | "Perfil e grupo" => "Privacidade",
+            "Solução de falhas" | "Script e Bash" => "Ambiente",
+            "Primeiros passos" => "Atalhos",
+            _ => "Glossário",
+        };
+        if let Some(i) = HELP
+            .iter()
+            .position(|item| item.0 == related && item.0 != name)
+        {
+            button(
+                &article,
+                &format!("Leia também · {related}"),
+                cb!(u=>u.open_details(i)),
+            );
+        }
+        let searchable = format!("{name} {body}").to_lowercase();
+        let featured = matches!(
+            name,
+            "Primeiros passos"
+                | "Atalhos"
+                | "Script e Bash"
+                | "Agentes"
+                | "Git e versões"
+                | "Ambiente"
+                | "Minha máquina"
+                | "Perfil e grupo"
+                | "Privacidade"
+                | "Glossário"
+                | "Solução de falhas"
+        );
+        c.set_visible(featured);
         e.connect_changed(move |e| {
-            c.set_visible(
-                format!("{name} {body}")
-                    .to_lowercase()
-                    .contains(&e.text().to_lowercase()),
-            )
+            let query = e.text().to_lowercase();
+            c.set_visible(if query.is_empty() {
+                featured
+            } else {
+                searchable.contains(&query)
+            })
         });
     }
 }

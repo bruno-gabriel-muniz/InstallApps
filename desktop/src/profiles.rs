@@ -350,16 +350,23 @@ pub fn agents(u: &Ui) {
         ));
     }
     let side = u.details(&b, "Instruções do perfil");
-    label(
-        &side,
-        if m.settings.use_preamble {
+    let state = label(&side, "");
+    let content = area(&side, "Pré-prompt", &m.settings.preamble, false);
+    let ui = u.clone();
+    side.connect_map(move |_| {
+        let m = ui.data();
+        state.set_text(if m.settings.use_preamble {
             "Pré-prompt ativado"
         } else {
             "Pré-prompt desativado"
-        },
+        });
+        content.buffer().set_text(&m.settings.preamble);
+    });
+    button(
+        &side,
+        "Configurar pré-prompt",
+        cb!(u=>{ preferences(&u); u.open_details(0) }),
     );
-    area(&side, "Pré-prompt", &m.settings.preamble, false);
-    button(&side, "Configurar pré-prompt", cb!(u=>u.go(6)));
 }
 pub fn provider(a: &Agent) -> String {
     match &a.provider {
@@ -474,48 +481,75 @@ pub fn preferences(u: &Ui) {
         "Preferências",
         "Estas escolhas valem para novos planos e solicitações.",
     );
-    button(
-        &b,
-        "Minha máquina e destino padrão",
-        cb!(u=>machine::show(&u)),
-    );
-    let themes = [Theme::Graphite, Theme::Paper, Theme::Ocean];
-    let t = choice(
-        &b,
-        "Aparência",
-        &["Grafite", "Papel", "Oceano"],
-        s.theme as usize,
-    );
-    t.connect_selected_notify({
-        let css = u.css.clone();
-        move |w| theme(&css, themes[w.selected() as usize])
-    });
-    let a = agents_list(&b, &m, s.default_agent);
-    let on = check(&b, "Usar pré-prompt por padrão", s.use_preamble);
-    let notice = label(&b, "Não será enviado");
+    let nested = u.frames.borrow().len() > 1;
+    let finish = move |u: &Ui| {
+        if nested { u.pop() } else { u.reset(6) }
+    };
+    heading(&b, "Aparência");
+    let preview = theme_choices(&b, &u.css, s.theme);
+    let categories = row();
+    let side = u.details(&categories, "Personalizar pré-prompt");
+    let a = agents_list(&side, &m, s.default_agent);
+    let on = check(&side, "Usar pré-prompt por padrão", s.use_preamble);
+    let notice = label(&side, "Não será enviado");
     notice.set_visible(!s.use_preamble);
     on.connect_toggled(move |w| notice.set_visible(!w.is_active()));
-    let side = u.details(&b, "Personalizar pré-prompt");
     let p = area(&side, "Texto do pré-prompt", &s.preamble, true);
     button(
         &side,
         "Restaurar texto original",
         cb!(p=>p.buffer().set_text(include_str!("../../core/src/preamble.txt").trim_end())),
     );
-    let execution = u.details(&b, "Limites de execução");
+    let execution = u.details(&categories, "Limites de execução");
+    label(
+        &execution,
+        "Cada script tem seu próprio prazo. Use de 10 a 7200 segundos.",
+    );
+    let shortcuts = u.details(&categories, "Atalhos");
+    label(&shortcuts, shortcuts::GUIDE);
+    let privacy = u.details(&categories, "Privacidade");
+    label(&privacy, machine::NOTICE);
+    label(
+        &privacy,
+        "O arquivo de perfil não inclui os dados da máquina nem os logs. Confira segredos nos textos livres antes de exportar.",
+    );
+    wrap_actions(&b, &categories);
     let secs = entry(
         &execution,
         "Tempo máximo por script em segundos",
         &s.timeout_secs.to_string(),
     );
-    button(&b, "Cancelar alterações", cb!(u=>u.reset(6)));
-    let save = primary(
-        &b,
-        "Salvar preferências",
+    for panel in [&execution, &privacy] {
+        button(
+            panel,
+            "Minha máquina e destino padrão",
+            cb!(u=>machine::show(&u)),
+        );
+    }
+    let commands = row();
+    button(
+        &commands,
+        "Cancelar alterações",
         cb!(u=>{
-        let settings=Settings{theme:themes[t.selected() as usize],default_agent:selected(&u.data(),&a).map(|a|a.id),use_preamble:on.is_active(),preamble:text(&p),timeout_secs:secs.text().parse().unwrap_or(0)};
-        u.change(Change::Preferences(settings),|u|{u.reset(6);u.say("Preferências salvas.")})
+            theme(&u.css,u.data().settings.theme);
+            finish(&u);
         }),
     );
+    let save = primary(
+        &commands,
+        "Salvar preferências",
+        cb!(u=>{
+        let timeout_secs=secs.text().parse().unwrap_or(0);
+        if !(10..=7200).contains(&timeout_secs) {
+            u.open_details(1);
+            secs.grab_focus();
+            u.say("Informe um tempo de 10 a 7200 segundos.");
+            return;
+        }
+        let settings=Settings{theme:preview.get(),default_agent:selected(&u.data(),&a).map(|a|a.id),use_preamble:on.is_active(),preamble:text(&p),timeout_secs};
+        u.change(Change::Preferences(settings),move|u|{finish(u);u.say("Preferências salvas.")})
+        }),
+    );
+    wrap_actions(&b, &commands);
     u.watch(&save);
 }

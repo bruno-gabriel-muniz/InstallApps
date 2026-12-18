@@ -158,7 +158,7 @@ impl Ui {
             self.mount_details(0, false);
         }
     }
-    fn open_details(&self, index: usize) {
+    pub(super) fn open_details(&self, index: usize) {
         self.mount_details(index, true)
     }
     fn mount_details(&self, index: usize, focus: bool) {

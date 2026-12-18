@@ -67,7 +67,7 @@ A navegação de 208 px inclui a seção ativa e a identificação do sistema e 
 |S08|Criação e edição no contexto da lista ou da tela que solicitou o cadastro. Instruções do perfil. Modelo e teste de conexão aparecem ao escolher Ollama.|
 |S09–S12|Em S09 e S11 o primeiro passo abre no desktop. A lista mantém destino e estado visíveis. Código, hash, diferenças e logs pertencem ao contexto do passo. D04 exige nova marcação para cada plano. S10 usa eventos do núcleo para contar passos, mantém a saída do passo atual e preserva a pausa ao navegar. A barra oferece retorno à execução ou ao resultado. S12 abre a prévia por registro e mantém a busca ao ampliar o resultado.|
 |S13–S14 e S17|Criar, renomear, exportar e importar mantêm a lista visível. Antes da abertura de um perfil, a importação usa o formulário central. Minha máquina permite revisar e editar o contexto opcional no painel Computador e sistema.|
-|S15–S16|Personalização do pré-prompt e limite de execução. Ajuda local pesquisável.|
+|S15–S16|Amostras e prévia por perfil. Categorias de agente e pré-prompt, limite de execução, atalhos e privacidade. Na ajuda local, escolha um artigo à direita ou pesquise também nas dicas dos controles.|
 
 ### Atalhos
 
@@ -76,7 +76,7 @@ A navegação de 208 px inclui a seção ativa e a identificação do sistema e 
 |Alt+1…7|Início, Scripts, Grupos, Agentes, Histórico, Perfis e arquivos, Preferências|
 |Alt+←, Esc|Voltar. Esc prioriza seletor, diálogo ou painel e respeita a proteção de edição.|
 |Ctrl+F, Ctrl+,|Buscar na tela atual e abrir Preferências, respectivamente|
-|F1, Ctrl+/, Ctrl+?|Ajuda pesquisável com atalhos. Ctrl+? continua disponível em ABNT2 e US.|
+|F1, Ctrl+/, Ctrl+?|F1 abre a ajuda pesquisável. Ctrl+/ abre o artigo de atalhos. Ctrl+? continua disponível em ABNT2 e US.|
 |F6, Shift+F6|Próxima área visível ou anterior|
 |Tab, Shift+Tab|Próximo controle ou anterior|
 |Ctrl+N|Criar script no Início ou em Scripts, grupo, agente ou perfil na respectiva lista|
@@ -154,7 +154,7 @@ A medição é uma execução local, sujeita a variações em caminhos dependent
 
 ### Limitações de interface
 
-A restauração de seleção e rolagem não se estende a recargas de catálogo. O seletor de tema tem prévia imediata em lista. Alguns controles usam ajuda genérica e erros no rodapé. A inspeção mostra bloqueios e avisos juntos. Conflitos preservam o formulário, sem tela dedicada para comparar e recarregar. A escolha de caixa exige conferência humana de integração e manutenção. Não há atestado de processamento exclusivamente local do Ollama.
+A restauração de seleção e rolagem não se estende a recargas de catálogo. Alguns controles usam ajuda genérica e erros no rodapé. A inspeção mostra bloqueios e avisos juntos. Conflitos preservam o formulário, sem tela dedicada para comparar e recarregar. A escolha de caixa exige conferência humana de integração e manutenção. Não há atestado de processamento exclusivamente local do Ollama.
 
 ### Fronteiras da GUI v0.2
 

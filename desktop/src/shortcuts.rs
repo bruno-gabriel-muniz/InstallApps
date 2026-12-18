@@ -83,10 +83,11 @@ pub(super) fn install(u: &Ui, help: Button) {
             .set_accels_for_action(&format!("win.{name}"), keys);
     };
     action("quit", &["<Control>q"], Box::new(cb!(u=>u.win.close())));
+    action("help", &["F1"], Box::new(cb!(u=>help::show(&u))));
     action(
-        "help",
-        &["F1", "<Control>question", "<Control>slash"],
-        Box::new(cb!(u=>help::show(&u))),
+        "shortcuts",
+        &["<Control>question", "<Control>slash"],
+        Box::new(cb!(u=>help::shortcuts(&u))),
     );
     help.set_action_name(Some("win.help"));
     for (i, name) in NAV.iter().enumerate() {

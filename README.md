@@ -75,6 +75,8 @@ cargo test --workspace --locked
 ./scripts/test-e2e.sh
 ```
 
+Em **Preferências**, percorra Grafite, Papel e Oceano com as setas. A janela muda imediatamente. Use **Cancelar alterações** para restaurar o tema do perfil ou **Salvar preferências** para persistir. As categorias à direita reúnem pré-prompt, limite de execução, atalhos e privacidade.
+
 Em código, solicitações e logs, Ctrl+F busca no texto, Enter avança e Esc retorna à seleção. Use Ctrl+/ ou F1 para consultar os [atalhos](DOCS.md#atalhos). Ctrl+Shift+P alterna o painel, Ctrl+Shift+A abre o pedido à IA e Ctrl+Enter revisa a seleção. Confirme cada execução separadamente.
 
 Depois de gerar o pacote, teste a manutenção com `./scripts/test-install.sh`. Para rodar a jornada gráfica com a instalação temporária e testar a remoção sem apagar o catálogo, use `INSTALLAPPS_PACKAGE="target/installapps-linux-$(uname -m).tar.gz" ./scripts/test-e2e.sh`.

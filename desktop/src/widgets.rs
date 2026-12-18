@@ -251,6 +251,55 @@ fn palette(t: Theme) -> &'static str {
         }
     }
 }
+pub fn theme_choices(b: &Panel, css: &gtk::CssProvider, initial: Theme) -> Rc<Cell<Theme>> {
+    let selected = Rc::new(Cell::new(initial));
+    let mut first = None;
+    for (name, value) in [
+        ("Grafite", Theme::Graphite),
+        ("Papel", Theme::Paper),
+        ("Oceano", Theme::Ocean),
+    ] {
+        let c = card(b);
+        c.set_spacing(4);
+        let radio = check(&c, name, false);
+        if let Some(group) = &first {
+            radio.set_group(Some(group))
+        } else {
+            first = Some(radio.clone())
+        }
+        let samples = row();
+        for color in palette(value).split_whitespace().take(5) {
+            let swatch = gtk::DrawingArea::builder()
+                .content_width(38)
+                .content_height(14)
+                .build();
+            let color = gtk::gdk::RGBA::parse(format!("#{color}")).unwrap();
+            swatch.set_draw_func(move |_, cr, _, _| {
+                cr.set_source_rgb(
+                    color.red().into(),
+                    color.green().into(),
+                    color.blue().into(),
+                );
+                let _ = cr.paint();
+            });
+            samples.append(&swatch);
+        }
+        c.append(&samples);
+        radio.set_active(value == initial);
+        let selection = selected.clone();
+        let style = css.clone();
+        radio.connect_toggled(move |w| {
+            if w.is_active() {
+                selection.set(value);
+                theme(&style, value);
+            }
+        });
+    }
+    let preview = selected.clone();
+    let style = css.clone();
+    b.connect_map(move |_| theme(&style, preview.get()));
+    selected
+}
 pub fn theme(css: &gtk::CssProvider, t: Theme) {
     if gtk::Settings::default()
         .and_then(|s| s.gtk_theme_name())
