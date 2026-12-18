@@ -11,6 +11,10 @@ Prioritize maintainability, testability and usability. Keep changes small.
 - Read README.md for setup and DOCS-AGENTS.md for navigation.
 - Read the relevant sections of DOCS.md, contracts and tests before editing.
 - Use stable Rust and the committed Cargo.lock.
+- For Linux release builds, check the C compiler, pkg-config and GTK 4.8+
+  development files in the build environment. See docs/instalacao.md for setup.
+- Verify release packaging with `./scripts/build-release.sh` followed by
+  `./scripts/test-install.sh` in the same environment.
 - Run cargo run --locked -p installapps to launch the app.
 - Use cargo fmt --all and cargo clippy --workspace --all-targets --locked -- -D warnings.
 - Run cargo test --workspace --locked and ./scripts/test-e2e.sh.

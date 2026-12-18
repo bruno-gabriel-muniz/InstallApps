@@ -4,10 +4,19 @@ O pacote contém o executável, o ícone SVG, o arquivo desktop, o instalador e 
 
 ## 1. Compilar na dev-box
 
-Use Rust estável, Cargo, compilador C, pkg-config e os arquivos de desenvolvimento do GTK 4.8 ou superior. Na raiz do projeto, execute
+Use Rust estável com Cargo. Na dev-box Ubuntu 24.04, instale as dependências nativas da compilação com
 
 ```bash
+sudo apt-get update
+sudo apt-get install --no-install-recommends gcc libc6-dev pkg-config libgtk-4-dev
+```
+
+Se o Cargo informar ``linker `cc` not found``, confira se `command -v cc` encontra o compilador na mesma caixa. A toolchain Rust local em `.tools` também depende dele. Na raiz do projeto, verifique o GTK 4.8 ou superior, gere o pacote e teste a instalação em um diretório temporário.
+
+```bash
+pkg-config --atleast-version=4.8 gtk4
 ./scripts/build-release.sh
+./scripts/test-install.sh
 ```
 
 O script usa Cargo do PATH ou a toolchain local em `.tools`. A compilação isolada equivale a `cargo build --locked --release -p installapps`. O pacote fica em `target/installapps-linux-<arquitetura>.tar.gz`, ou no diretório indicado por CARGO_TARGET_DIR. Guarde-o em uma pasta visível pelo host.
