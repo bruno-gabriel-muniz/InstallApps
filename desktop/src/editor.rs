@@ -60,7 +60,11 @@ pub fn scripts(u: &Ui, focus: Option<Id>) {
     let search = entry(&b, "Buscar por nome ou descrição", "");
     search.set_widget_name("search");
     let m = u.data();
-    let panel = u.details(&b, "Filtros");
+    let filters = row();
+    filters.set_homogeneous(true);
+    b.append(&filters);
+    let panel = col();
+    filters.append(&panel);
     let filter = choice(
         &panel,
         "Filtro de compatibilidade",
@@ -69,29 +73,53 @@ pub fn scripts(u: &Ui, focus: Option<Id>) {
     );
     let mut agents = vec!["Todos os agentes", "Sem agente"];
     agents.extend(m.agents.iter().map(|a| a.name.as_str()));
-    let by = choice(&panel, "Filtrar por agente", &agents, 0);
+    let agent_panel = col();
+    filters.append(&agent_panel);
+    let by = choice(&agent_panel, "Filtrar por agente", &agents, 0);
     let active = label(&b, "Filtros aplicados");
     active.set_visible(false);
-    let show = cb!(filter,by=>active.set_visible(filter.selected()!=0||by.selected()!=0));
+    let reset = button(
+        &b,
+        "Limpar busca e filtros",
+        cb!(search,filter,by=>{
+            search.set_text("");
+            filter.set_selected(0);
+            by.set_selected(0);
+            search.grab_focus();
+        }),
+    );
+    reset.set_visible(false);
+    let show = cb!(filter,by,active,search,reset=>{
+        let filtered=filter.selected()!=0||by.selected()!=0;
+        active.set_visible(filtered);
+        reset.set_visible(filtered||!search.text().is_empty());
+    });
     let refresh = show.clone();
     filter.connect_selected_notify(move |_| refresh());
-    by.connect_selected_notify(move |_| show());
-    button(
-        &panel,
-        "Limpar filtros",
-        cb!(search,filter,by=>{search.set_text("");filter.set_selected(0);by.set_selected(0)}),
-    );
+    let refresh = show.clone();
+    by.connect_selected_notify(move |_| refresh());
+    search.connect_changed(move |_| show());
     let list = col();
     b.append(&list);
     let selection = Rc::new(RefCell::new(Vec::new()));
     let count = label(&b, "0 selecionados");
     let mut marks = vec![];
+    let visible = Rc::new(Cell::new(m.scripts.len()));
+    let empty = label(&b, "Nenhum script corresponde à busca.");
+    empty.set_visible(false);
     if m.scripts.is_empty() {
         label(&list, "Use Novo script para começar.");
     }
     let id = m.profile.id;
     for s in m.scripts.clone() {
         let c = card(&list);
+        let count_visible = visible.clone();
+        let message = empty.clone();
+        c.connect_visible_notify(move |w| {
+            let n = count_visible.get();
+            count_visible.set(if w.get_visible() { n + 1 } else { n - 1 });
+            message.set_visible(count_visible.get() == 0);
+        });
         let d = &s.head.content;
         let agent = m
             .agents
@@ -125,6 +153,14 @@ pub fn scripts(u: &Ui, focus: Option<Id>) {
             ),
         );
         let result = label(&c, "Verificando…");
+        let detail_result = gtk::Label::new(None);
+        detail_result.set_wrap(true);
+        detail_result.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+        detail_result.set_xalign(0.);
+        result
+            .bind_property("label", &detail_result, "label")
+            .sync_create()
+            .build();
         let words = format!("{} {}", d.name, d.description).to_lowercase();
         let compat = Rc::new(Cell::new(0));
         let refresh = cb!(c,compat,search,by,filter=>c.set_visible(words.contains(&search.text().to_lowercase())&&(by.selected()==0||by.selected()==agent as u32)&&(filter.selected()==0||filter.selected()==compat.get())));
@@ -160,6 +196,8 @@ pub fn scripts(u: &Ui, focus: Option<Id>) {
         let side = u.details(&r, "Detalhes do script");
         wrap_actions(&c, &r);
         heading(&side, &d.name);
+        label(&side, &format!("Agente · {}", agents[agent]));
+        side.append(&detail_result);
         label(&side, &details(d));
         label(
             &side,
@@ -170,6 +208,7 @@ pub fn scripts(u: &Ui, focus: Option<Id>) {
             ),
         );
         let r = row();
+        primary(&r, "Editar script", cb!(u,s=>edit(&u,Some(s.clone()),None)));
         button(&r, "Versões", cb!(u=>versions(&u,script,None)));
         button(
             &r,
@@ -268,6 +307,9 @@ fn version(u: &Ui, revs: &[Revision], i: usize) {
         &metadata(r),
     );
     label(&b, &details(&r.content));
+    label(&b, &format!("Git · {}\nSHA-256 · {}", r.commit, r.sha256)).set_selectable(true);
+    let hash = &r.sha256;
+    button(&b, "Copiar hash", cb!(hash=>copy(&hash)));
     let side = u.split(&b, "Código da versão");
     area(&side, "Código", &r.content.bash, false);
     button(&side, "Copiar código", cb!(r=>copy(&r.content.bash)));
