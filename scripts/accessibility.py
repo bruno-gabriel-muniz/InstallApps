@@ -100,6 +100,15 @@ def in_column(name,index,role=None):
         return width>0 and x<=left and left+width<=x+size
     wait(inside)
 
+def same_line(*names):
+    def centers():
+        buttons=[w for w in all_nodes() if w.getRoleName()=="push button"]
+        return [y+h//2 for name in names for _,y,width,h in
+                [next(w for w in buttons if w.name==name).queryComponent().getExtents(at.WINDOW_COORDS)] if width>0]
+    wait(lambda:len(centers())==len(names))
+    points=centers()
+    assert max(points)-min(points)<=1,(names,points)
+
 def dialog_screen(name,title):
     if os.getenv("CAPTURE"):
         time.sleep(.2)
@@ -316,15 +325,22 @@ def transfer():
     path=os.environ["HOME"]+"/bruno.installapps.json"
     key("alt+6")
     seen("Exportar perfil ativo")
+    same_line("Criar perfil","Importar","Exportar perfil ativo")
     screen("S13")
+    press("Renomear")
+    in_column("Nome do perfil",1,"text")
+    press("Cancelar")
+    seen("Bruno  ▾")
     press("Criar perfil")
     go("Nome do perfil")
+    same_line("Cancelar","Criar")
     screen("S13-create")
     press("Cancelar")
     seen("Bruno  ▾")
     press("Exportar perfil ativo")
     go("Destino da cópia")
     type_text(path)
+    same_line("Cancelar","Salvar cópia")
     screen("S13-export")
     press("Salvar cópia")
     seen("Cópia salva em "+path)
@@ -759,6 +775,7 @@ def execute():
 
 def sequence():
     print("Ordenação, falha e cancelamento",flush=True)
+    x("windowsize",window,"1440","960")
     script("Falha","exit 3")
     script("Espera",'echo "Aguardando"; echo $$ > "$HOME/fixture.pid"; exec sleep 6')
     key("alt+3")
@@ -772,6 +789,8 @@ def sequence():
     mark("Incluir · Espera")
     mark("Incluir · Falha")
     columns()
+    same_line("Descer","Retirar")
+    go("Nome do grupo")
     screen("S07")
     go("Subir")
     key("alt+Up")

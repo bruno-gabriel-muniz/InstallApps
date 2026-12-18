@@ -30,6 +30,7 @@ fn draw(u: &Ui, b: &Panel, q: &Queue, groups: bool, dirty: &Rc<Cell<bool>>) {
         drag(&c, b, u, q, groups, dirty, i);
         heading(&c, &format!("{}. {}", i + 1, title(&u.data(), *id, groups)));
         let r = row();
+        // GtkFlowBox não avança por Tab quando a primeira ação está desabilitada.
         c.append(&r);
         for (offset, name) in [
             (-1, "Subir"),
@@ -46,7 +47,7 @@ fn draw(u: &Ui, b: &Panel, q: &Queue, groups: bool, dirty: &Rc<Cell<bool>>) {
             let j = i.saturating_add_signed(offset);
             let weak = b.downgrade();
             let w = button(
-                if offset == 0 { &c } else { &r },
+                if groups && offset == 0 { &c } else { &r },
                 name,
                 cb!(u,q,dirty=>{
                 if groups && offset==0 && let Some(mark)=find(&u.body.clone().upcast(),&format!("group-{current}")).and_downcast::<gtk::CheckButton>() {mark.set_active(false);return}

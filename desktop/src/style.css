@@ -39,3 +39,4 @@ button.primary:disabled { background: @card; color: @fg; opacity: .65; }
 .card.active { box-shadow: inset 0 0 0 2px @accent; }
 .notice { background: @card; padding: 12px; border-left: 4px solid @warn; border-radius: 6px; }
 .nav button.current { box-shadow: inset 4px 0 @on; }
+.welcome { padding: 20px; border-radius: 10px; background: @surface; }

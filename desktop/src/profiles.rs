@@ -8,7 +8,7 @@ pub fn welcome(u: &Ui, available: Vec<Profile>) {
     );
     b.set_halign(gtk::Align::Center);
     b.set_valign(gtk::Align::Center);
-    b.add_css_class("card");
+    b.add_css_class("welcome");
     b.set_size_request(440, -1);
     let n = entry(&b, "Nome do perfil", "");
     n.grab_focus();
@@ -160,9 +160,10 @@ pub fn name(u: &Ui, p: Option<Profile>) {
     );
     let e = entry(&b, "Nome do perfil", p.as_ref().map_or("", |p| &p.name));
     e.grab_focus();
-    button(&b, "Cancelar", cb!(u=>u.back()));
+    let commands = row();
+    button(&commands, "Cancelar", cb!(u=>u.back()));
     let save = primary(
-        &b,
+        &commands,
         if p.is_some() { "Renomear" } else { "Criar" },
         cb!(u=>{
             let n=e.text().to_string();
@@ -170,6 +171,7 @@ pub fn name(u: &Ui, p: Option<Profile>) {
             u.update(move|a|match id{Some(id)=>a.apply(id,a.open(id)?.generation,Change::Rename(n)),None=>a.create(&n)},|u|u.reset(0));
         }),
     );
+    wrap_actions(&b, &commands);
     u.watch(&save);
 }
 pub fn profiles(u: &Ui) {
@@ -177,12 +179,25 @@ pub fn profiles(u: &Ui) {
         "Perfis e arquivos",
         "A cópia é manual. Alterações futuras não são sincronizadas.",
     );
-    Command::New.bind(button(&b, "Criar perfil", cb!(u=>name(&u,None))));
-    button(&b, "Importar", cb!(u=>import(&u)));
-    button(&b, "Exportar perfil ativo", cb!(u=>export(&u)));
-    button(&b, "Minha máquina", cb!(u=>machine::show(&u)));
-    let side = u.details(&b, "Detalhes do perfil");
     let m = u.data();
+    heading(&b, "Perfil ativo");
+    let active = card(&b);
+    heading(&active, &format!("{} · Ativo", m.profile.name));
+    let controls = row();
+    let profile = &m.profile;
+    Command::Rename.bind(button(
+        &controls,
+        "Renomear",
+        cb!(u,profile=>name(&u,Some(profile.clone()))),
+    ));
+    let side = u.details(&controls, "Detalhes do perfil");
+    wrap_actions(&active, &controls);
+    actions(&b, |r| {
+        Command::New.bind(primary(r, "Criar perfil", cb!(u=>name(&u,None))));
+        button(r, "Importar", cb!(u=>import(&u)));
+        button(r, "Exportar perfil ativo", cb!(u=>export(&u)));
+    });
+    button(&b, "Minha máquina", cb!(u=>machine::show(&u)));
     heading(&side, &m.profile.name);
     label(
         &side,
@@ -208,21 +223,20 @@ pub fn profiles(u: &Ui) {
     u.task(
         |a| a.profiles(),
         move |u, profiles| {
-            for p in profiles {
+            if profiles.len() > 1 {
+                heading(&b, "Outros perfis");
+            }
+            for p in profiles.into_iter().filter(|p| p.id != u.data().profile.id) {
                 let c = card(&b);
-                let active = p.id == u.data().profile.id;
-                heading(
-                    &c,
-                    &format!("{}{}", p.name, if active { " · Ativo" } else { "" }),
-                );
-                if !active {
+                heading(&c, &p.name);
+                actions(&c, |r| {
                     button(
-                        &c,
+                        r,
                         "Abrir",
                         cb!(u=>u.update(move|a|a.open(p.id),|u|u.reset(0))),
                     );
-                }
-                Command::Rename.bind(button(&c, "Renomear", cb!(u=>name(&u,Some(p.clone())))));
+                    Command::Rename.bind(button(r, "Renomear", cb!(u=>name(&u,Some(p.clone())))));
+                });
             }
         },
     )
@@ -270,16 +284,18 @@ fn export(u: &Ui) {
     );
     let path = choose(u, &b, true);
     path.grab_focus();
-    button(&b, "Cancelar", cb!(u=>u.back()));
+    let commands = row();
+    button(&commands, "Cancelar", cb!(u=>u.back()));
     let id = u.data().profile.id;
     primary(
-        &b,
+        &commands,
         "Salvar cópia",
         cb!(u=>{
         let p=PathBuf::from(path.text().as_str());
         u.task(move|a|{a.export(id,&p)?;Ok(p)},|u,p|{u.pop();u.say(&format!("Cópia salva em {}",p.display()))})
         }),
     );
+    wrap_actions(&b, &commands);
 }
 fn import(u: &Ui) {
     let b = u.context_form(
