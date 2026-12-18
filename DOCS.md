@@ -155,3 +155,7 @@ A medição é uma execução local, sujeita a variações em caminhos dependent
 ### Limitações de interface
 
 A restauração de seleção e rolagem não se estende a recargas de catálogo. O seletor de tema tem prévia imediata em lista. Alguns controles usam ajuda genérica e erros no rodapé. A inspeção mostra bloqueios e avisos juntos. Conflitos preservam o formulário, sem tela dedicada para comparar e recarregar. A escolha de caixa exige conferência humana de integração e manutenção. Não há atestado de processamento exclusivamente local do Ollama.
+
+### Fronteiras da GUI v0.2
+
+Veja as [reproduções e propostas mínimas para Bruno](docs/contratos-gui.md). A preferência de caixa é local ao perfil. Só existem consultas a caixas já existentes. Dados opcionais de S04-B vêm do contexto autorizado e da classe de destino, sem o nome da caixa.

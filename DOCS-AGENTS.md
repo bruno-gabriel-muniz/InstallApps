@@ -37,3 +37,7 @@ machine::share monta a etapa de campos autorizados. editor::confer recebe o Prom
 CI em .github/workflows/linux.yml. Para reproduzir a [cobertura](DOCS.md#cobertura), use ./scripts/coverage.sh. Não confunda a contagem de entradas DA com os totais LF/LH do LLVM.
 
 Veja [histórico e destino](DOCS.md#histórico-e-destino). A migração 002 está em store::migrate_history. Testes legacy_history e resolve_before_save. S03 e S17 usam machine::Probe. Preserve o isolamento por perfil e não leia SQLite direto do desktop. Após mexer nos fluxos, execute também cargo build --workspace --locked e cargo doc --workspace --no-deps --locked.
+
+### Índice da GUI v0.2
+
+S00 e S01 ficam em profiles. S02, S03 e S05/S05-D ficam em editor. S04-A e S04-C/D usam editor, S04-B usa machine. S06 e S07 ficam em groups. S08, S13, S13-EXPORT, S14 e S15 ficam em profiles. S09–S12 e D04/D05 ficam em review. S16 usa help. S17 e S17-DETECT usam machine. S18 e D11 dependem de [aprovação contratual](docs/contratos-gui.md). D08 fica em Ui::guard.
