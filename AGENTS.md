@@ -13,6 +13,22 @@ Prioritize maintainability, testability and usability. Keep changes small.
 - Follow the AGENTS.md of each affected crate even when working from the
   workspace root. Load other documents only as needed.
 
+## Coordination
+
+- The main agent coordinates. Delegate desktop and GUI tests to `gui`,
+  core and infra to `backend`. Use both only for work spanning both layers.
+  Handle integration-only tasks directly.
+- Keep at most two specialists active. Reuse the assigned agents.
+  Specialists do not delegate, stage or commit.
+- Give each specialist exclusive files and a focused request. Start with
+  `fork_turns = "none"` when available. Send only requirements, relevant
+  contracts, reference paths and expected checks. Omit conversation history,
+  full files and logs unless essential.
+- Never edit the same file concurrently. Hand dependencies back in sequence.
+  The coordinator owns shared files, public contracts, integration checks
+  and incremental commits. Contract changes still require Bruno's approval.
+- Ask for a short summary of results, changed files, tests and blockers.
+
 ## Development Environment
 
 - Use stable Rust and the committed Cargo.lock.

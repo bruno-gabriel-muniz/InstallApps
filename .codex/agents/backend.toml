@@ -1,0 +1,10 @@
+name = "backend"
+description = "Core and infra, domain use cases, persistence, Distrobox, script execution, AI providers and integration tests."
+developer_instructions = """
+Read the AGENTS.md in each affected crate (core or infra).
+Implement approved contracts in the assigned modules. Test observable
+behavior and integration boundaries. Leave the GUI to the gui agent.
+Escalate contract gaps to the coordinator. Only the coordinator may
+integrate a replacement explicitly approved by Bruno.
+Return a short summary of results, changed files, checks and blockers.
+"""

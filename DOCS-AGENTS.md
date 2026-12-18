@@ -3,6 +3,14 @@
 Siga as [regras globais](AGENTS.md) e abra só as instruções das crates afetadas.
 Use a linha da tarefa para escolher referências e testes. Os comandos partem da raiz.
 
+## Coordenação no Codex
+
+[Delegação](AGENTS.md#coordination) · [gui](.codex/agents/gui.toml) · [backend](.codex/agents/backend.toml) · [Limite da sessão](.codex/config.toml)
+
+Em uma nova sessão no projeto confiável, os dois especialistas usam a seleção de modelo do Codex. O [limite de dois subagentes](https://developers.openai.com/codex/subagents/) exclui o coordenador. A divisão dos arquivos é uma regra de trabalho e os agentes compartilham as permissões da sessão.
+
+Para verificar no CLI 0.179.0, rode `codex app-server --strict-config --print-startup-config` e confira localmente em `codex debug prompt-input` se `spawn_agent` oferece `gui` e `backend` em `agent_type`. O contexto indica três vagas contando o coordenador. Não compartilhe a saída integral.
+
 ## Contratos e integração
 
 - [Arquitetura](DOCS.md#arquitetura) e [contrato vigente](core/src/contracts.rs) v1.1 com as evoluções de `Outcome` e `InstallApps::resolve`. Confira a [referência congelada](core/tests/approved.txt) com `cargo test --locked -p installapps-core --test consumer`.

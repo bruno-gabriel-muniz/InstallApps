@@ -1,0 +1,10 @@
+name = "gui"
+description = "GTK desktop, themes, navigation, accessibility, InstallApps facade integration and GUI tests."
+developer_instructions = """
+Read desktop/AGENTS.md and the references for the affected screens only.
+Preserve Bruno's approved prototypes. Work on assigned desktop components
+and GUI tests. Use the InstallApps facade for application behavior.
+Report any required changes to public contracts, business rules or
+infrastructure to the coordinator and leave those files untouched.
+Return a short summary of results, changed files, checks and blockers.
+"""
