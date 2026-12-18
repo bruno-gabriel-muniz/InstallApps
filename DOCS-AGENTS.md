@@ -2,6 +2,8 @@
 
 Siga as [regras globais](AGENTS.md) e abra só as instruções das crates afetadas.
 Use a linha da tarefa para escolher referências e testes. Os comandos partem da raiz.
+Para rastrear decisões antigas, consulte o [histórico dos prompts de desenvolvimento](docs/prompts/README.md).
+Para o texto enviado pelo aplicativo, veja [Domínio e casos de uso](#domínio-e-casos-de-uso).
 
 ## Coordenação no Codex
 

@@ -1,0 +1,20 @@
+# Histórico dos prompts de desenvolvimento
+
+Estes textos preservam os pedidos originais. Consulte-os apenas para esclarecer a origem de uma decisão. As instruções vigentes estão no [AGENTS.md](../../AGENTS.md) e nas [regras por crate](../../DOCS-AGENTS.md). As assinaturas aprovadas estão em [contracts.rs](../../core/src/contracts.rs).
+
+O InstallApps usa o [pré-prompt padrão](../../core/src/preamble.txt) e a [composição da solicitação](../../core/src/prompt.rs) durante a execução. Os agentes de desenvolvimento do Codex ficam em [gui.toml](../../.codex/agents/gui.toml) e [backend.toml](../../.codex/agents/backend.toml).
+
+## 2026-12-17 · [DualShot 01 · InstallApps 0.1.0-alpha.1](2026-12-17-dualshot-01-alpha-1.md)
+
+O pedido definiu a primeira versão Linux com perfis, scripts versionados, grupos, IA opcional e execução após revisão. A data vem do commit original `7a7bedf`, que registrou `specifications/InstallApps-DualShot.md`.
+
+- **Implementado** em `8656e00` e `4477621` (contratos e núcleo), `d770d20` e `f5915f7` (persistência e portabilidade), `788db22` e `bd83124` (Ollama e execução) e `d6025cc` (GTK). A validação da alpha está em `dc16ed9` e `bd760c0`.
+- **Substituído em parte** pelas regras atuais de trabalho (seção 2), pelas mudanças aprovadas de `Outcome.script` (`2e330f4`) e `InstallApps::resolve` (`3ab6ed0`) na seção 4 e pela revisão visual v0.2 onde houver conflito com a seção 6.
+- **Seguem pendentes** as [verificações manuais](../../DOCS.md#verificações-manuais-pendentes) em Bazzite, com recursos de acessibilidade e com Ollama de teste.
+
+## 2026-12-18 · [Reforma da GUI v0.2](2026-12-18-gui-v0.2.md)
+
+O objetivo era reorganizar as telas conforme os protótipos aprovados por Bruno, com navegação fixa, duas colunas de conteúdo, três temas e revisão do fluxo de IA. A data vem da aprovação registrada no pacote local `installapps-gui-v0.2/`. O texto foi copiado de `specifications/gui/IMPLEMENTATION-PROMPT.md` desse pacote. As referências internas a telas, imagens e critérios de aceite são relativas ao pacote original.
+
+- **Implementado** em `d9e1df6` (colunas e temas), `807cd80` (editor e versões), `0edddfd` (IA), `d5ea192` (perfis e agentes), `622e076` (grupos), `4bcd695` (revisão e logs) e `9b61b56` (detecção). Os testes de layout estão em `6a6779f` e a [galeria](../gui-v0.2.md) em `404cf5d`.
+- **Aguardam aprovação contratual** a criação de Distrobox (S18/D11), a vinculação de caixa por script e a coleta de dados adicionais do destino e das ferramentas. O commit `e23a518` registra as [propostas para Bruno](../contratos-gui.md).

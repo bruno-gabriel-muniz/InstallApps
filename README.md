@@ -13,8 +13,9 @@ cargo run --locked -p installapps
 cargo test --workspace --locked
 ```
 
-Veja a [referência técnica](DOCS.md), [navegação do projeto](DOCS-AGENTS.md)
-e a [especificação original](specifications/InstallApps-DualShot.md).
+Veja a [referência técnica](DOCS.md), o [índice de desenvolvimento](DOCS-AGENTS.md)
+e o [histórico dos prompts](docs/prompts/README.md), que inclui a
+[especificação original](docs/prompts/2026-12-17-dualshot-01-alpha-1.md).
 
 ## Primeiro uso seguro em até dez minutos
 1. Crie o perfil Bruno. Em Agentes crie Meu chat, Manual, marque como padrão e salve.
