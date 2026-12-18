@@ -5,7 +5,7 @@
       <style><class name="header"/></style>
       <property name="spacing">12</property>
       <child><object class="GtkButton" id="menu"><property name="label">Menu</property></object></child>
-      <child><object class="GtkImage"><property name="icon-name">application-x-executable-symbolic</property></object></child>
+      <child><object class="GtkImage" id="logo"><property name="pixel-size">36</property></object></child>
       <child><object class="GtkLabel"><property name="label">InstallApps</property><style><class name="brand"/></style></object></child>
       <child><object class="GtkButton" id="profile"/></child>
       <child><object class="GtkBox"><property name="hexpand">true</property></object></child>
@@ -16,12 +16,35 @@
     <child><object class="GtkBox">
       <property name="vexpand">true</property>
       <child><object class="GtkScrolledWindow" id="nav_scroll">
-        <property name="hscrollbar-policy">never</property>
+        <property name="hscrollbar-policy">external</property>
         <property name="min-content-width">208</property>
         <child><object class="GtkBox" id="nav"><property name="orientation">vertical</property><property name="spacing">8</property><style><class name="nav"/></style></object></child>
       </object></child>
-      <child><object class="GtkBox" id="body"><property name="orientation">vertical</property><property name="hexpand">true</property></object></child>
-      <child><object class="GtkBox" id="context_panel"><property name="orientation">vertical</property><property name="visible">false</property><style><class name="context-panel"/></style></object></child>
+      <child><object class="GtkBox">
+        <property name="hexpand">true</property>
+        <property name="homogeneous">true</property>
+        <property name="spacing">12</property>
+        <property name="margin-start">12</property>
+        <property name="margin-end">20</property>
+        <property name="margin-top">12</property>
+        <property name="margin-bottom">12</property>
+        <child><object class="GtkBox" id="body">
+          <property name="orientation">vertical</property>
+          <property name="accessible-role">group</property>
+          <accessibility><property name="label">Área principal</property></accessibility>
+        </object></child>
+        <child><object class="GtkBox" id="slot">
+          <property name="orientation">vertical</property>
+          <property name="accessible-role">group</property>
+          <accessibility><property name="label">Área contextual</property></accessibility>
+          <child><object class="GtkBox" id="context_panel">
+            <property name="orientation">vertical</property>
+            <property name="vexpand">true</property>
+            <property name="visible">false</property>
+            <style><class name="context-panel"/></style>
+          </object></child>
+        </object></child>
+      </object></child>
     </object></child>
     <child><object class="GtkLabel" id="message"><property name="wrap">true</property><property name="xalign">0</property><property name="max-width-chars">64</property><style><class name="message"/></style></object></child>
     <child><object class="GtkLabel" id="foot"><property name="xalign">0</property><property name="ellipsize">end</property><style><class name="foot"/></style></object></child>

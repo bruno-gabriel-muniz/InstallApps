@@ -70,6 +70,7 @@ pub fn button(b: &Panel, s: &str, f: impl Fn() + 'static) -> Button {
 pub fn compact(s: &str) -> Button {
     let w = Button::with_label(s);
     w.set_hexpand(false);
+    w.set_valign(gtk::Align::Center);
     w.set_halign(gtk::Align::Start);
     if ["Excluir", "Arquivar", "Apagar", "Descartar", "Interromper"]
         .iter()
@@ -77,7 +78,7 @@ pub fn compact(s: &str) -> Button {
     {
         w.add_css_class("destructive");
     }
-    if s.chars().count() > 36
+    if s.chars().count() > 30
         && let Some(l) = w.child().and_downcast::<gtk::Label>()
     {
         l.set_wrap(true);
@@ -118,6 +119,10 @@ pub fn entry(b: &Panel, s: &str, value: &str) -> Entry {
 pub fn check(b: &Panel, s: &str, active: bool) -> gtk::CheckButton {
     let w = gtk::CheckButton::with_label(s);
     w.set_active(active);
+    if let Some(l) = w.last_child().and_downcast::<gtk::Label>() {
+        l.set_wrap(true);
+        l.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+    }
     describe(&w, s);
     b.append(&w);
     w
@@ -178,9 +183,15 @@ pub fn time(t: i64) -> String {
 }
 fn palette(t: Theme) -> &'static str {
     match t {
-        Theme::Graphite => "111418 1C2128 F3F6FA B8C2D0 81D6BA 0A211B FF9B97",
-        Theme::Paper => "F5F6F8 FFFFFF 17212D 475569 174EAB FFFFFF A71F32",
-        Theme::Ocean => "071B2A 102C40 EEF8FF B5D1E4 80CDFD 062035 FFAAA3",
+        Theme::Graphite => {
+            "101216 1C2128 F3F6FA ADB5BF 81D6BA 10251E FF9B97 14171B 292F37 39414B E9B872"
+        }
+        Theme::Paper => {
+            "EAE6DD FCFBF8 292824 68655F 174EAB FFFFFF A71F32 F4F1EA E5E0D6 CCC6BB 77511C"
+        }
+        Theme::Ocean => {
+            "071B2A 15384C EEF8FF B0C8D5 E9B872 302313 FFAAA3 102A3B 101418 35586B E9B872"
+        }
     }
 }
 pub fn theme(css: &gtk::CssProvider, t: Theme) {
@@ -192,11 +203,13 @@ pub fn theme(css: &gtk::CssProvider, t: Theme) {
         return;
     }
     let colors = palette(t);
-    let vars: String = ["bg", "surface", "fg", "muted", "accent", "on", "err"]
-        .iter()
-        .zip(colors.split_whitespace())
-        .map(|(name, c)| format!("@define-color {name} #{c};\n"))
-        .collect();
+    let vars: String = [
+        "bg", "surface", "fg", "muted", "accent", "on", "err", "context", "card", "line", "warn",
+    ]
+    .iter()
+    .zip(colors.split_whitespace())
+    .map(|(name, c)| format!("@define-color {name} #{c};\n"))
+    .collect();
     css.load_from_data(&(vars + include_str!("style.css")));
 }
 pub fn host(h: &Host) -> String {
@@ -274,6 +287,12 @@ mod tests {
                 (5, 4),
                 (6, 0),
                 (6, 1),
+                (2, 7),
+                (2, 8),
+                (4, 7),
+                (4, 8),
+                (10, 1),
+                (10, 7),
             ] {
                 let ratio = (l[fg].max(l[bg]) + 0.05) / (l[fg].min(l[bg]) + 0.05);
                 assert!(ratio >= 4.5, "{theme:?} {fg}/{bg}: {ratio}");

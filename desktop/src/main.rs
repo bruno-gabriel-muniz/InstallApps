@@ -104,6 +104,7 @@ struct Shell {
     nav: Panel,
     nav_scroll: gtk::ScrolledWindow,
     body: Panel,
+    slot: Panel,
     context_panel: Panel,
     foot: gtk::Label,
     message: gtk::Label,
@@ -163,6 +164,18 @@ fn main() {
             return;
         }
         let b = gtk::Builder::from_string(include_str!("shell.ui"));
+        let logo: gtk::Image = b.object("logo").unwrap();
+        let loader = gtk::gdk_pixbuf::PixbufLoader::new();
+        loader.set_size(72, 72);
+        if loader
+            .write(include_bytes!(
+                "../../data/io.github.installapps.InstallApps.svg"
+            ))
+            .is_ok()
+            && loader.close().is_ok()
+        {
+            logo.set_from_pixbuf(loader.pixbuf().as_ref());
+        }
         let root: Panel = b.object("root").unwrap();
         let win = ApplicationWindow::builder()
             .application(app)
@@ -186,6 +199,7 @@ fn main() {
             nav: b.object("nav").unwrap(),
             nav_scroll: b.object("nav_scroll").unwrap(),
             menu: b.object("menu").unwrap(),
+            slot: b.object("slot").unwrap(),
             body: b.object("body").unwrap(),
             context_panel: b.object("context_panel").unwrap(),
             foot: b.object("foot").unwrap(),
@@ -508,7 +522,10 @@ impl Ui {
         let focus = gtk::prelude::GtkWindowExt::focus(&self.win);
         clear(&self.body);
         self.detach_details();
-        let root = gtk::ScrolledWindow::builder().vexpand(true).build();
+        let root = gtk::ScrolledWindow::builder()
+            .hscrollbar_policy(gtk::PolicyType::External)
+            .vexpand(true)
+            .build();
         let b = col();
         b.set_margin_top(24);
         b.set_margin_bottom(24);

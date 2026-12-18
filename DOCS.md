@@ -57,7 +57,7 @@ Cada quadro retém seus widgets durante a navegação interna. Saídas de worker
 
 ### Organização da interface
 
-A navegação de 208 px inclui a seção ativa e a identificação do sistema e da versão. O perfil fica no cabeçalho. O centro recebe o espaço livre. Um botão de detalhes monta uma única área lateral de cerca de 340 px, com cabeçalho, fechamento e rolagem própria. Cada quadro mantém os campos, o disparador e a rolagem de cada painel. Fechar devolve o foco ao botão. Abaixo de 1040 px o painel aberto ocupa a área de trabalho. Abaixo de 860 px o Menu substitui a navegação. As medidas são lógicas. Botões de ação têm largura natural e grupos usam GtkFlowBox. Navegação mantém o realce em toda a linha.
+A navegação de 208 px inclui a seção ativa e a identificação do sistema e da versão. O perfil fica no cabeçalho. O GtkBox homogêneo de shell.ui divide o restante igualmente após descontar margens de 12 e 20 px e intervalo de 12 px. A célula contextual fica reservada mesmo vazia no desktop. Em 1440 px, ambas medem 594 px. Cada coluna tem rolagem própria. Cada quadro mantém os campos, o disparador e a rolagem de cada painel. Fechar devolve o foco ao botão. Abaixo de 1040 px o painel aberto ocupa a área de trabalho. Abaixo de 860 px o Menu substitui a navegação. As medidas são lógicas. Botões de ação têm largura natural e grupos usam GtkFlowBox. Navegação mantém o realce em toda a linha.
 
 |Área|Detalhes sob demanda|
 |---|---|

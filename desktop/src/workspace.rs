@@ -18,9 +18,13 @@ impl Details {
 impl Ui {
     pub(super) fn layout(&self, width: i32) {
         let active = self.model.borrow().is_some();
-        let compact = self.context_panel.is_visible() && width < 1040;
+        let compact = self.context_panel.get_visible() && width < 1040;
         self.body.set_visible(!compact);
-        self.context_panel.set_hexpand(compact);
+        self.slot
+            .set_visible(self.context_panel.get_visible() || (active && width >= 1040));
+        if active {
+            self.body.add_css_class("surface");
+        }
         self.nav_scroll
             .set_visible(active && width >= 860 && !compact);
         self.menu
@@ -35,9 +39,10 @@ impl Ui {
         opener.set_tooltip_text(Some(&format!("{title} · Ctrl+Shift+P alterna o painel")));
         let content = col();
         for edge in ["margin-start", "margin-end", "margin-top", "margin-bottom"] {
-            content.set_property(edge, 6i32);
+            content.set_property(edge, 18i32);
         }
         let page = gtk::ScrolledWindow::builder()
+            .hscrollbar_policy(gtk::PolicyType::External)
             .vexpand(true)
             .child(&content)
             .build();
@@ -60,6 +65,9 @@ impl Ui {
         let trigger = self.frames.borrow_mut().last_mut().and_then(|frame| {
             let d = &mut frame.details;
             d.open = false;
+            if let Some((w, _)) = d.pages.get(d.selected) {
+                w.remove_css_class("selected");
+            }
             d.pages.get(d.selected).map(|(w, _)| w.clone())
         });
         self.detach_details();
@@ -68,7 +76,7 @@ impl Ui {
         }
     }
     pub(super) fn toggle_details(&self) {
-        if self.context_panel.is_visible() {
+        if self.context_panel.get_visible() {
             self.close_details();
         } else {
             let index = self.frames.borrow().last().and_then(|f| {
@@ -109,6 +117,9 @@ impl Ui {
             let Some(pair) = d.pages.get(index).cloned() else {
                 return;
             };
+            if let Some((w, _)) = d.pages.get(d.selected) {
+                w.remove_css_class("selected");
+            }
             d.open = true;
             d.selected = index;
             pair
@@ -116,7 +127,9 @@ impl Ui {
         let u = self;
         let panel = &self.context_panel;
         clear(panel);
+        trigger.add_css_class("selected");
         let header = row();
+        header.add_css_class("panel-header");
         let title = label(&header, &trigger.label().unwrap_or_default());
         title.add_css_class("brand");
         title.set_hexpand(true);

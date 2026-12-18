@@ -79,6 +79,15 @@ def mark(name):
     key("space")
     wait(lambda:w.getState().contains(at.STATE_CHECKED)!=before)
 
+def columns():
+    def bounds(name):
+        return seen(name).queryComponent().getExtents(at.WINDOW_COORDS)
+    main=bounds("Área principal")
+    context=bounds("Área contextual")
+    assert abs(main[2]-context[2])<=1 and main[2]>360, (main,context)
+    assert main[0]==220 and context[0]-main[0]-main[2]==12, (main,context)
+    return main,context
+
 def screen(name):
     if os.getenv("CAPTURE"):
         window=subprocess.check_output(["xdotool","search","--onlyvisible","--name","InstallApps$"],text=True).strip().splitlines()[0]
@@ -94,6 +103,7 @@ def main():
     press("Criar perfil")
     seen("Criar script")
     wait(lambda:100 < seen("Criar script").queryComponent().getSize()[0] < 300)
+    columns()
     screen("inicio")
     key("alt+4")
     press("Novo agente")
@@ -290,10 +300,11 @@ def workspace():
         return box[1]+box[3]<=caption[1]
     screen("editor")
     wait(separated)
-    for width,height in [(1366,768),(1600,900),(1920,1080),(1180,760)]:
+    for width,height in [(1440,960),(1366,768),(1600,900),(1920,1080),(1180,760)]:
         x("search","--onlyvisible","--name","InstallApps$","windowsize",str(width),str(height))
         wait(lambda:next(w for w in all_nodes() if w.getRoleName()=="frame").queryComponent().getSize()[0]==width)
         wait(separated)
+        columns()
         assert seen("Fechar").queryComponent().getExtents(at.WINDOW_COORDS)[0] > width-420
     key("Escape")
     wait(lambda:focused().name=="Compatibilidade")

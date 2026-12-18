@@ -8,6 +8,7 @@ pub fn welcome(u: &Ui, available: Vec<Profile>) {
     );
     b.set_halign(gtk::Align::Center);
     b.set_valign(gtk::Align::Center);
+    b.add_css_class("card");
     b.set_size_request(440, -1);
     let n = entry(&b, "Nome do perfil", "");
     n.grab_focus();
@@ -61,9 +62,10 @@ pub fn home(u: &Ui) {
         ),
     );
     let actions = row();
-    c.append(&actions);
+
     button(&actions, "Minha máquina", cb!(u=>machine::show(&u)));
     let environment = u.details(&actions, "Detalhes do ambiente");
+    wrap_actions(&c, &actions);
     label(&environment, &host(&m.host));
     label(
         &environment,
@@ -77,7 +79,7 @@ pub fn home(u: &Ui) {
             "Quer adaptar as sugestões de instalação a este computador?",
         );
         let r = row();
-        i.append(&r);
+
         button(&r, "Configurar", cb!(u=>machine::show(&u)));
         let weak = i.downgrade();
         button(&r, "Agora não", move || {
@@ -85,6 +87,7 @@ pub fn home(u: &Ui) {
                 i.set_visible(false)
             }
         });
+        wrap_actions(&i, &r);
     }
     if m.scripts.is_empty() {
         let c = card(&b);
@@ -124,7 +127,7 @@ pub fn home(u: &Ui) {
     if !groups.is_empty() {
         heading(&b, "Grupos recentes");
     }
-    for g in groups {
+    for g in groups.into_iter().take(3) {
         let c = card(&b);
         label(
             &c,
@@ -144,6 +147,7 @@ pub fn home(u: &Ui) {
     } else {
         label(&b, "Nenhuma instalação iniciada.");
     }
+    button(&b, "Consultar histórico", cb!(u=>u.go(4)));
 }
 pub fn name(u: &Ui, p: Option<Profile>) {
     let (d, b) = u.dialog(if p.is_some() {

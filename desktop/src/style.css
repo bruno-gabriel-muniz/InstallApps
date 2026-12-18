@@ -1,10 +1,13 @@
 * { font-family: sans-serif; font-size: 11pt; }
-window, scrolledwindow, viewport { background: @bg; color: @fg; }
-.header, .nav, .card, .foot { background: @surface; color: @fg; padding: 12px; }
-.header { padding: 8px 16px; }
-.nav { min-width: 184px; }
-.context-panel { min-width: 316px; background: @surface; padding: 12px; }
-.card { border-radius: 10px; padding: 16px; }
+window { background: @bg; color: @fg; }
+scrolledwindow, viewport { background: transparent; }
+.header { padding: 8px 16px; border-bottom: 1px solid @line; }
+.nav { padding: 12px; }
+.surface, .context-panel { border-radius: 10px; background: @surface; }
+.context-panel { background: @context; }
+.panel-header { padding: 16px 18px 0; }
+.card { border-radius: 10px; padding: 16px; background: @card; }
+.foot { padding: 8px 20px; border-top: 1px solid @line; }
 .foot, .muted { color: @muted; }
 .message { padding: 8px 24px; color: @accent; }
 .error { color: @err; }
@@ -12,9 +15,9 @@ window, scrolledwindow, viewport { background: @bg; color: @fg; }
 .brand { font-size: 13pt; font-weight: bold; }
 button, entry, dropdown, checkbutton { min-height: 36px; border-radius: 10px; }
 button, entry, textview, textview text, popover contents, listview, dropdown, spinbutton {
- background: @surface; color: @fg; text-shadow: none; box-shadow: none;
+ background: @bg; color: @fg; text-shadow: none; box-shadow: none;
 }
-button { border: 1px solid alpha(@muted,.48); padding: 2px 12px; }
+button { background: @card; border: 1px solid @muted; padding: 0 12px; }
 button:hover, row:hover { background: mix(@surface,@accent,0.16); }
 button:disabled { color: @muted; }
 button.primary, button.current, row:selected, selection { background: @accent; color: @on; }
@@ -23,8 +26,12 @@ button.destructive { color: @err; }
 button.destructive.primary { background: @err; color: @bg; }
 button.current { font-weight: bold; }
 flowboxchild { padding: 3px; }
+.nav button:not(.current):not(:hover) { background: transparent; }
 .nav button { border: 0; padding: 4px 8px; }
-entry, textview { border: 1px solid alpha(@muted,.6); padding: 6px; }
+entry, textview { border: 1px solid @muted; padding: 6px; }
 textview text, .code { font-family: monospace; }
 button:focus-visible, checkbutton:focus-visible, dropdown:focus-visible, entry:focus-within, textview:focus-within { outline: 3px solid @accent; outline-offset: 1px; }
 check:checked { color: @on; background: @accent; }
+button.selected { border-color: @accent; color: @accent; }
+button.primary:disabled { background: @card; color: @fg; opacity: .65; }
+.warning { color: @warn; }
