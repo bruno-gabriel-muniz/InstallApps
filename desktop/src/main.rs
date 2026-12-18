@@ -537,7 +537,9 @@ impl Ui {
             button(&b, "Voltar", cb!(u=>u.back())).grab_focus();
         }
         label(&b, title).add_css_class("title");
-        label(&b, subtitle).add_css_class("muted");
+        if !subtitle.is_empty() {
+            label(&b, subtitle).add_css_class("muted");
+        }
         self.frames.borrow_mut().push(Frame {
             details: Default::default(),
             request: None,
@@ -641,7 +643,10 @@ impl Ui {
         for side in ["margin-start", "margin-end", "margin-top", "margin-bottom"] {
             b.set_property(side, 20i32)
         }
-        let scroll = gtk::ScrolledWindow::builder().child(&b).build();
+        let scroll = gtk::ScrolledWindow::builder()
+            .hscrollbar_policy(gtk::PolicyType::External)
+            .child(&b)
+            .build();
         d.set_child(Some(&scroll));
         heading(&b, title);
         let keys = gtk::EventControllerKey::new();

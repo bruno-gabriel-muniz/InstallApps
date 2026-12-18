@@ -114,6 +114,14 @@ pub(super) fn install(u: &Ui, help: Button) {
         "escape",
         &["Escape"],
         Box::new(cb!(u=>{
+            let mut node=gtk::prelude::GtkWindowExt::focus(&u.win);
+            while let Some(w)=node {
+                if w.widget_name()=="text-search" && let Some(btn)=find(&w,"close-search").and_downcast::<Button>(){
+                    btn.emit_clicked();
+                    return;
+                }
+                node=w.parent();
+            }
             if u.context_panel.is_visible(){u.close_details()}else{u.back()}
         })),
     );
@@ -131,7 +139,9 @@ pub(super) fn install(u: &Ui, help: Button) {
         "find",
         &["<Control>f"],
         Box::new(cb!(u=>{
-            if let Some(w)=find(u.context_panel.upcast_ref(),"search"){
+            if let Some(v)=gtk::prelude::GtkWindowExt::focus(&u.win).and_downcast::<gtk::TextView>(){
+                find_text(&v);
+            }else if let Some(w)=find(u.context_panel.upcast_ref(),"search"){
                 w.grab_focus();
             }else if let Some(w)=find(u.body.upcast_ref(),"search"){
                 if !u.body.is_visible(){u.close_details()}

@@ -167,6 +167,18 @@ def main():
     screen("S04-D")
     press("Usar no editor")
     seen("Salvar versão")
+    go("Escrever código Bash")
+    key("ctrl+f")
+    wait(lambda:focused().name=="Buscar no texto")
+    type_text("Exemplo")
+    key("Return")
+    key("Escape")
+    wait(lambda:focused().name=="Escrever código Bash")
+    editor=wait(focused)
+    assert editor.name=="Escrever código Bash"
+    content=editor.queryText()
+    assert content.getText(*content.getSelection(0))=="Exemplo"
+    assert content.getText(0,-1)==sample
     key("ctrl+s")
     seen("Adicionar a grupo")
     screen("S02-empty")

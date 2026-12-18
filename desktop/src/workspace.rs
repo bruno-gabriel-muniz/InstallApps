@@ -44,7 +44,7 @@ impl Ui {
         opener.set_tooltip_text(Some(&format!("{title} · Ctrl+Shift+P alterna o painel")));
         let content = col();
         for edge in ["margin-start", "margin-end", "margin-top", "margin-bottom"] {
-            content.set_property(edge, 18i32);
+            content.set_property(edge, 20i32);
         }
         let page = gtk::ScrolledWindow::builder()
             .hscrollbar_policy(gtk::PolicyType::External)
@@ -112,7 +112,7 @@ impl Ui {
             let d = &mut frame.details;
             d.open = false;
             if let Some((w, _)) = d.pages.get(d.selected) {
-                w.remove_css_class("selected");
+                highlight(w, false);
             }
             d.pages.get(d.selected).map(|(w, _)| w.clone())
         });
@@ -167,7 +167,7 @@ impl Ui {
                 return;
             };
             if let Some((w, _)) = d.pages.get(d.selected) {
-                w.remove_css_class("selected");
+                highlight(w, false);
             }
             d.open = true;
             d.selected = index;
@@ -176,11 +176,11 @@ impl Ui {
         let u = self;
         let panel = &self.context_panel;
         clear(panel);
-        trigger.add_css_class("selected");
+        highlight(&trigger, true);
         let header = row();
         header.add_css_class("panel-header");
         let title = label(&header, &trigger.label().unwrap_or_default());
-        title.add_css_class("brand");
+        title.add_css_class("title");
         title.set_hexpand(true);
         let close = button(&header, "Fechar", cb!(u=>u.close_details()));
         panel.append(&header);
@@ -190,5 +190,26 @@ impl Ui {
         if focus && !page.child_focus(gtk::DirectionType::TabForward) {
             close.grab_focus();
         }
+    }
+}
+
+fn highlight(button: &Button, selected: bool) {
+    button.update_state(&[gtk::accessible::State::Selected(Some(selected))]);
+    let mut node = button.parent();
+    while let Some(w) = node {
+        if w.has_css_class("card") {
+            if selected {
+                w.add_css_class("active")
+            } else {
+                w.remove_css_class("active")
+            }
+            break;
+        }
+        node = w.parent();
+    }
+    if selected {
+        button.add_css_class("selected")
+    } else {
+        button.remove_css_class("selected")
     }
 }

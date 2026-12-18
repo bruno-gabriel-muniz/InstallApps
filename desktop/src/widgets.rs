@@ -97,19 +97,9 @@ pub fn entry(b: &Panel, s: &str, value: &str) -> Entry {
     let l = label(b, s);
     let w = Entry::new();
     w.set_text(value);
-    if !matches!(
-        s,
-        "Descrição" | "Destino da cópia" | "Arquivo do perfil" | "Preferências e restrições"
-    ) {
+    if s.starts_with("Tempo máximo") {
         w.set_halign(gtk::Align::Start);
-        let width = if s.starts_with("Tempo máximo") {
-            8
-        } else if s.starts_with("Buscar") || s == "Pesquisar" {
-            38
-        } else {
-            26
-        };
-        w.set_max_width_chars(width);
+        w.set_max_width_chars(8);
     }
     describe(&w, s);
     l.set_mnemonic_widget(Some(&w));
@@ -131,7 +121,6 @@ pub fn choice(b: &Panel, s: &str, items: &[&str], i: usize) -> gtk::DropDown {
     let l = label(b, s);
     let w = gtk::DropDown::from_strings(items);
     w.set_selected(i as u32);
-    w.set_halign(gtk::Align::Start);
     describe(&w, s);
     l.set_mnemonic_widget(Some(&w));
     b.append(&w);
@@ -152,7 +141,13 @@ pub fn area(b: &Panel, s: &str, value: &str, editable: bool) -> gtk::TextView {
     let scroll = gtk::ScrolledWindow::builder()
         .child(&w)
         .min_content_height(match s {
-            "Escrever código Bash" | "Código" | "Solicitação completa" => 280,
+            "Escrever código Bash"
+            | "Código"
+            | "Solicitação completa"
+            | "Código completo"
+            | "Código integral"
+            | "Saída" => 280,
+            "Mostrar saída" => 340,
             "Saída ampliada" => 420,
             _ if editable => 154,
             _ => 110,
@@ -161,6 +156,68 @@ pub fn area(b: &Panel, s: &str, value: &str, editable: bool) -> gtk::TextView {
         .build();
     b.append(&scroll);
     w
+}
+/// A busca é montada sob demanda, fora dos controles observados pelo formulário.
+pub fn find_text(view: &gtk::TextView) {
+    let Some(scroll) = view.parent() else { return };
+    let Some(parent) = scroll.parent().and_downcast::<Panel>() else {
+        return;
+    };
+    if let Some(bar) = scroll
+        .prev_sibling()
+        .filter(|w| w.widget_name() == "text-search")
+    {
+        bar.child_focus(gtk::DirectionType::TabForward);
+        return;
+    }
+    let bar = row();
+    bar.set_widget_name("text-search");
+    let query = Entry::builder()
+        .placeholder_text("Buscar no texto")
+        .hexpand(true)
+        .width_chars(6)
+        .build();
+    describe(&query, "Buscar no texto");
+    bar.append(&query);
+    let field = view.clone();
+    query.connect_activate(move |q| {
+        let term = q.text();
+        if term.is_empty() {
+            return;
+        }
+        let buf = field.buffer();
+        let start = buf.iter_at_offset(buf.cursor_position());
+        let search = |from: gtk::TextIter| {
+            from.forward_search(&term, gtk::TextSearchFlags::CASE_INSENSITIVE, None)
+        };
+        if let Some((mut begin, end)) = search(start).or_else(|| search(buf.start_iter())) {
+            buf.select_range(&end, &begin);
+            field.scroll_to_iter(&mut begin, 0.1, false, 0., 0.);
+            q.remove_css_class("error");
+            q.set_icon_from_icon_name(gtk::EntryIconPosition::Secondary, None);
+        } else {
+            q.add_css_class("error");
+            q.set_icon_from_icon_name(
+                gtk::EntryIconPosition::Secondary,
+                Some("dialog-warning-symbolic"),
+            );
+            q.set_icon_tooltip_text(
+                gtk::EntryIconPosition::Secondary,
+                Some("Nenhuma ocorrência"),
+            );
+        }
+    });
+    button(&bar, "Próximo", cb!(query=>query.emit_activate()));
+    let weak = bar.downgrade();
+    let close = cb!(view=>{
+        if let Some(bar)=weak.upgrade() && let Some(p)=bar.parent().and_downcast::<Panel>() {
+            p.remove(&bar);
+            view.grab_focus();
+        }
+    });
+    button(&bar, "Fechar busca", close).set_widget_name("close-search");
+    parent.insert_child_after(&bar, scroll.prev_sibling().as_ref());
+    query.grab_focus();
 }
 pub fn text(w: &gtk::TextView) -> String {
     let b = w.buffer();

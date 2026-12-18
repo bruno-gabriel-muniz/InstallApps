@@ -90,7 +90,7 @@ A navegação de 208 px inclui a seção ativa e a identificação do sistema e 
 |Ctrl+A/C/V/X|Selecionar tudo, copiar, colar e recortar pelo GTK|
 |Ctrl+Q|Sair com proteção de edição e de instalação ativa|
 
-As GActions de operação ativam os botões sensíveis do quadro atual. A autorização de execução é local ao diálogo D04. Os atalhos de edição permanecem com o GTK. Os editores GtkTextView desta versão não têm busca interna. Ctrl+F usa o campo de busca da página quando disponível.
+As GActions de operação ativam os botões sensíveis do quadro atual. A autorização de execução é local ao diálogo D04. Os atalhos de edição permanecem com o GTK. Com foco em um texto multilinha, Ctrl+F abre a busca local. Enter seleciona a próxima ocorrência e reinicia no topo ao chegar ao fim. Esc fecha a busca e retorna ao texto. Nos demais controles Ctrl+F usa o campo de busca da página quando disponível.
 
 ### Ensaio de caixa
 O teste automático substitui o executável do runtime por fixture que exige ID completo e usuário, responde às sondagens e executa o supervisor localmente com saída e espera inofensivas. Não simula isolamento real. Para ensaio opcional em máquina fora de contêiner, somente com caixa rootless de teste autorizada e já ativa, rode `INSTALLAPPS_TEST_BOX=nome cargo test --locked -p installapps-infra existing_box -- --ignored`. O corpo só imprime ok.

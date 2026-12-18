@@ -16,7 +16,7 @@ AgentClient → infra/src/ollama.rs. Teste de loopback com cargo test --locked -
 
 Environment → system::Linux. Runner → process::Bash e supervisor.sh/interrupt.sh. connect compõe o serviço. Teste cargo test --locked -p installapps-infra --test journeys.
 
-Desktop em desktop/src. main.rs mantém Ui, quadros e tasks. shell.ui e style.css definem estrutura e temas. groups::draw liga a fila às marcas do grupo ou dos scripts no quadro atual. Ui::context_form conserva a lista de origem inativa até voltar, cancelar ou salvar. Ui::split abre o complemento no desktop e Ui::details aguarda ação explícita. workspace.rs controla a célula contextual e conserva painéis por Frame. scripts/accessibility.py mede as duas colunas por AT-SPI. widgets.rs define os tokens de Grafite, Papel e Oceano. shortcuts.rs registra GActions e vincula comandos aos botões. widgets.rs e help.rs concentram controles e dicas.
+Desktop em desktop/src. main.rs mantém Ui, quadros e tasks. shell.ui e style.css definem estrutura e temas. groups::draw liga a fila às marcas do grupo ou dos scripts no quadro atual. Ui::context_form conserva a lista de origem inativa até voltar, cancelar ou salvar. Ui::split abre o complemento no desktop e Ui::details aguarda ação explícita. workspace.rs controla a célula contextual e conserva painéis por Frame. scripts/accessibility.py mede as duas colunas por AT-SPI. widgets.rs define os tokens de Grafite, Papel e Oceano. shortcuts.rs registra GActions e vincula comandos aos botões. widgets::find_text monta a busca na área de texto em foco, sem marcar o rascunho como alterado. widgets.rs e help.rs concentram controles e dicas.
 
 |Telas|Módulo → ação → fachada|Teste|
 |---|---|---|

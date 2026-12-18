@@ -5,7 +5,7 @@ scrolledwindow, viewport { background: transparent; }
 .nav { padding: 12px; }
 .surface, .context-panel { border-radius: 10px; background: @surface; }
 .context-panel { background: @context; }
-.panel-header { padding: 16px 18px 0; }
+.panel-header { padding: 18px 20px 0; }
 .card { border-radius: 10px; padding: 16px; background: @card; }
 .foot { padding: 8px 20px; border-top: 1px solid @line; }
 .foot, .muted { color: @muted; }
@@ -21,17 +21,21 @@ button { background: @card; border: 1px solid @muted; padding: 0 12px; }
 button:hover, row:hover { background: mix(@surface,@accent,0.16); }
 button:disabled { color: @muted; }
 button.primary, button.current, row:selected, selection { background: @accent; color: @on; }
-button.primary { min-height: 40px; font-weight: bold; }
+button.primary { min-height: 42px; font-weight: bold; }
 button.destructive { color: @err; }
 button.destructive.primary { background: @err; color: @bg; }
 button.current { font-weight: bold; }
 flowboxchild { padding: 3px; }
 .nav button:not(.current):not(:hover) { background: transparent; }
 .nav button { border: 0; padding: 4px 8px; }
-entry, textview { border: 1px solid @muted; padding: 6px; }
+entry, textview { border: 1px solid @muted; padding: 4px 8px; }
+entry.error { color: @err; border-color: @err; }
 textview text, .code { font-family: monospace; }
 button:focus-visible, checkbutton:focus-visible, dropdown:focus-visible, entry:focus-within, textview:focus-within { outline: 3px solid @accent; outline-offset: 1px; }
 check:checked { color: @on; background: @accent; }
 button.selected { border-color: @accent; color: @accent; }
 button.primary:disabled { background: @card; color: @fg; opacity: .65; }
 .warning { color: @warn; }
+.card.active { box-shadow: inset 0 0 0 2px @accent; }
+.notice { background: @card; padding: 12px; border-left: 4px solid @warn; border-radius: 6px; }
+.nav button.current { box-shadow: inset 4px 0 @on; }

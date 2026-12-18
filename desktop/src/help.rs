@@ -6,6 +6,10 @@ const HELP: &[(&str, &str)] = &[
     ),
     ("Atalhos", shortcuts::GUIDE),
     (
+        "Buscar no texto",
+        "Ctrl+F · Enter procura a próxima ocorrência. Esc volta ao texto.",
+    ),
+    (
         "Script e Bash",
         "Um script é texto com comandos. Bash é o programa que os interpreta. Verificar sintaxe não prova segurança. Confira rede, remoção e arquivos pessoais.",
     ),
