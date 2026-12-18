@@ -61,6 +61,8 @@ Em Scripts, abra **Detalhes do script → Versões** e escolha a revisão. Resta
 
 A navegação reúne sete seções. Em Perfis e arquivos, crie, renomeie, exporte ou confira uma cópia à direita. Agentes usa a mesma área para cadastro e edição. No desktop a área de trabalho tem duas colunas iguais, cada uma com rolagem própria. Os botões no centro abrem detalhes à direita sem deslocar o conteúdo. Em janelas estreitas o painel ocupa a área de trabalho até você fechar. Os campos preservam as alterações durante a troca de painel. No editor use **Usar ambiente escolhido** para consultar distribuição e arquitetura antes de salvar. Para Distrobox, selecione e salve uma caixa ativa em Minha máquina. Ambiente atual é onde o InstallApps está rodando, mesmo se a versão foi criada em outro ambiente.
 
+Na revisão, use **Ver passo** para conferir o destino efetivo, o código, as diferenças e o hash. **Confirmar instalação…** abre uma autorização para aquele plano. Durante a execução, acompanhe os passos à esquerda e a saída à direita. Pause a rolagem para ler sem parar o processo. Se sair da tela, use a barra superior para voltar.
+
 No Histórico use **Abrir execução** para consultar a revisão executada, destino e log, inclusive após arquivar o script. O resultado anterior não comprova que um aplicativo continua instalado. Uma nova revisão considera apenas scripts ativos.
 
 ## Testar

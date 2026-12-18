@@ -23,7 +23,7 @@ Desktop em desktop/src. main.rs mantém Ui, quadros e tasks. shell.ui e style.cs
 |S00–01, S08, S13–15|profiles → criar, editar e copiar → create/apply/export/preview/import|scripts/accessibility.py, journeys::offline|
 |S02–05|editor → pedir, conferir e salvar → compose/parse/resolve/inspect/apply/versions|accessibility, prompt|
 |S06–07|groups → ordenar e salvar → apply|accessibility, keeps_first|
-|S09–12|review → confirmar e acompanhar → plan/execute/history|accessibility, failure_cancel_and_limit|
+|S09–12|review::show, active, result e history → conferir o passo, autorizar e acompanhar → plan/execute/history|accessibility, failure_cancel_and_limit|
 |S16–17|help e machine → detectar e selecionar → collect/resolve/save_context|only_authorized_fields_and_no_traffic|
 
 Rode ./scripts/test-e2e.sh no Linux como usuário comum. CAPTURE=1 atualiza capturas. Veja [jornadas](DOCS.md#jornadas-gtk).

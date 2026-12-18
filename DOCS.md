@@ -65,7 +65,7 @@ A navegação de 208 px inclui a seção ativa e a identificação do sistema e 
 |S02–S05|Filtros e ficha do script em S02. S03 monta Bash e requisitos à direita. S05 lista o histórico sem ocupar a direita. S05-D mostra uma revisão imutável com código e diferenças na direita.|
 |S06–S07|Ordem, requisitos dos membros e tempo por passo. A fila editável no centro antecipa duplicatas antes do plano.|
 |S08|Criação e edição no contexto da lista ou da tela que solicitou o cadastro. Instruções do perfil. Modelo e teste de conexão aparecem ao escolher Ollama.|
-|S09–S12|Revisão e confirmação continuam explícitas. Abrir execução mostra os passos, revisão e destino. Ampliar resultado e Ver saída completa abrem a área principal.|
+|S09–S12|Em S09 e S11 o primeiro passo abre no desktop. A lista mantém destino e estado visíveis. Código, hash, diferenças e logs pertencem ao contexto do passo. D04 exige nova marcação para cada plano. S10 usa eventos do núcleo para contar passos, mantém a saída do passo atual e preserva a pausa ao navegar. A barra oferece retorno à execução ou ao resultado. S12 abre a prévia por registro e mantém a busca ao ampliar o resultado.|
 |S13–S14 e S17|Criar, renomear, exportar e importar mantêm a lista visível. Antes da abertura de um perfil, a importação usa o formulário central. Minha máquina permite revisar e editar o contexto opcional no painel Computador e sistema.|
 |S15–S16|Personalização do pré-prompt e limite de execução. Ajuda local pesquisável.|
 

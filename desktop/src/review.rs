@@ -4,14 +4,22 @@ const RISK: &str = "Estes scripts poderão alterar seus arquivos e acessar a red
 pub struct Progress {
     cancel: Arc<AtomicBool>,
     panel: Panel,
+    output: Panel,
     title: gtk::Label,
+    elapsed: gtk::Label,
+    states: Vec<gtk::Label>,
     log: gtk::TextView,
     bar: gtk::ProgressBar,
     paused: gtk::CheckButton,
     start: Instant,
 }
 pub fn plan(u: &Ui, ids: Vec<Id>) {
+    if u.running.borrow().is_some() {
+        u.say("Aguarde o fim da instalação para revisar outro plano.");
+        return;
+    }
     let id = u.data().profile.id;
+    u.say("Verificando versões e destinos…");
     u.task(
         move |a| {
             let p = a.plan(id, &ids)?;
@@ -73,43 +81,75 @@ fn show(u: &Ui, p: Plan, versions: Vec<Vec<Revision>>, total: usize) {
             ),
         );
         label(&c, &editor::checks(&step.check));
-        label(&c, &editor::details(&r.content));
+        let script = r.script;
+        let buttons = row();
+        let title = format!("Ver passo {}", i + 1);
+        let side = u.details(&buttons, &title);
+        button(
+            &buttons,
+            "Remover deste plano",
+            cb!(u,ids=>{
+                let mut list=ids.clone();
+                list.remove(i);
+                u.pop();
+                if !list.is_empty(){plan(&u,list)}
+            }),
+        );
+        wrap_actions(&c, &buttons);
+        heading(
+            &side,
+            &format!("{} · versão {}", r.content.name, versions[i].len()),
+        );
+        label(
+            &side,
+            &format!(
+                "Destino efetivo · {destination}\n{}",
+                host(&step.site.system)
+            ),
+        );
+        label(&side, &editor::details(&r.content));
+        label(&side, &editor::checks(&step.check));
+        area(&side, "Código integral", &r.content.bash, false);
         if let Some(old) = versions[i].get(1) {
             area(
-                &c,
+                &side,
                 "Diferenças desde a anterior",
                 &diff(&old.content.bash, &r.content.bash),
                 false,
             );
         }
-        area(&c, "Código integral", &r.content.bash, false);
-        label(&c, &r.sha256).set_selectable(true);
-        let script = r.script;
-        actions(&c, |buttons| {
+        label(&side, &format!("SHA-256 · {}", r.sha256)).set_selectable(true);
+        let hash = &r.sha256;
+        actions(&side, |buttons| {
+            button(buttons, "Copiar hash", cb!(hash=>copy(&hash)));
             button(
                 buttons,
                 "Editar script",
-                cb!(u=>{let s=u.data().scripts.iter().find(|s|s.id==script).cloned();u.pop();editor::edit(&u,s,None)}),
-            );
-            button(
-                buttons,
-                "Remover deste plano",
-                cb!(u,ids=>{let mut list=ids.clone();list.remove(i);u.pop();if !list.is_empty(){plan(&u,list)}}),
+                cb!(u=>{
+                    let s=u.data().scripts.iter().find(|s|s.id==script).cloned();
+                    u.pop();
+                    editor::edit(&u,s,None)
+                }),
             );
         });
     }
+    u.show_first_detail();
     Command::Refresh.bind(button(
         &b,
         "Verificar novamente",
         cb!(u,ids=>{u.pop();plan(&u,ids.clone())}),
     ));
-    label(&b, RISK);
+    label(&b, RISK).add_css_class("notice");
     let numbers: Vec<_> = versions.iter().map(Vec::len).collect();
     let blocked = p.steps.iter().any(|s| !s.check.blockers.is_empty());
     let w = primary(
         &b,
         "Confirmar instalação…",
         cb!(u=>{
+        if u.data().snap.generation != p.generation || u.running.borrow().is_some(){
+            u.say("O plano mudou. Use Verificar novamente antes de autorizar.");
+            return;
+        }
         let (d,b)=u.dialog("Confirmar instalação");
         label(&b,&format!("{steps} · {}\n{RISK}\nO aplicativo não é uma sandbox.",destinations.join(", ")));
         let mark=check(&b,"Revisei os scripts e autorizo esta execução",false);
@@ -139,13 +179,34 @@ fn start(u: &Ui, p: Plan, numbers: Vec<usize>) {
     let title = label(&panel, "Preparando…");
     let bar = gtk::ProgressBar::new();
     panel.append(&bar);
-    let paused = check(&panel, "Pausar rolagem", false);
-    let log = area(&panel, "Mostrar saída", "", false);
-    button(&panel, "Copiar saída", cb!(log=>copy(&text(&log))));
+    let elapsed = label(&panel, "Tempo decorrido · 0 s");
+    let mut states = vec![];
+    for (i, (step, number)) in p.steps.iter().zip(&numbers).enumerate() {
+        let c = card(&panel);
+        heading(
+            &c,
+            &format!(
+                "{}. {} · versão {number}",
+                i + 1,
+                step.revision.content.name
+            ),
+        );
+        states.push(label(&c, status(Status::Pending)));
+    }
+    let output = col();
+    let controls = row();
+    let paused = check(&controls, "Pausar rolagem", false);
+    let log = area(&output, "Mostrar saída", "", false);
+    button(&controls, "Copiar saída", cb!(log=>copy(&text(&log))));
+    wrap_actions(&output, &controls);
+    label(&output,"A saída do passo atual pode conter dados pessoais. O histórico guarda até 256 KiB por passo.").add_css_class("muted");
     button(&panel, "Cancelar instalação", cb!(u=>cancel(&u,false)));
     let cancel = Arc::new(AtomicBool::new(false));
     u.running.replace(Some(Progress {
         panel,
+        output,
+        elapsed,
+        states,
         title,
         log,
         bar,
@@ -156,6 +217,19 @@ fn start(u: &Ui, p: Plan, numbers: Vec<usize>) {
     u.activity.set_visible(true);
     u.activity.set_label("Instalação em andamento");
     active(u);
+    let ui = u.clone();
+    let clock = cancel.clone();
+    let timer = glib::timeout_add_seconds_local(1, move || {
+        let state = ui.running.borrow();
+        let Some(pr) = state.as_ref().filter(|pr| Arc::ptr_eq(&clock, &pr.cancel)) else {
+            return glib::ControlFlow::Break;
+        };
+        pr.elapsed.set_text(&format!(
+            "Tempo decorrido · {} s",
+            pr.start.elapsed().as_secs()
+        ));
+        glib::ControlFlow::Continue
+    });
     let (tx, rx) = async_channel::bounded(32);
     let api = u.api();
     let consent = Consent {
@@ -179,12 +253,15 @@ fn start(u: &Ui, p: Plan, numbers: Vec<usize>) {
                     let pr = r.as_ref().unwrap();
                     let log = pr.log.buffer();
                     match e {
-                        Event::Started(_) => pr.title.set_text(&format!(
-                            "Etapa {} de {n} · {} · {} s",
-                            done + 1,
-                            p.steps[done].revision.content.name,
-                            pr.start.elapsed().as_secs()
-                        )),
+                        Event::Started(_) => {
+                            log.set_text("");
+                            pr.states[done].set_text(status(Status::Running));
+                            pr.title.set_text(&format!(
+                                "Etapa {} de {n} · {}",
+                                done + 1,
+                                p.steps[done].revision.content.name
+                            ));
+                        }
                         Event::Output { text, .. } => {
                             log.insert(&mut log.end_iter(), &text);
                             if !pr.paused.is_active() {
@@ -193,20 +270,28 @@ fn start(u: &Ui, p: Plan, numbers: Vec<usize>) {
                             }
                         }
                         Event::Finished(o) => {
+                            pr.states[done].set_text(status(o.status));
                             done += 1;
                             pr.bar.set_fraction(done as f64 / n as f64);
-                            log.insert(&mut log.end_iter(), &format!("\n{}\n", status(o.status)));
+                            if text(&pr.log) != o.log {
+                                log.set_text(&o.log);
+                            }
                         }
                     }
                 }
                 Update::End(r) => {
+                    timer.remove();
                     u.activity.set_visible(false);
-                    u.running.take();
+                    let progress = u.running.take().unwrap();
+                    clear(&progress.panel);
+                    label(&progress.panel, "Execução encerrada. Consulte o histórico.");
+                    button(&progress.panel, "Consultar histórico", cb!(u=>u.go(4)));
                     if u.closing.get() {
                         u.win.close();
                         return;
                     }
-                    if on_progress(&u) {
+                    let visible = on_progress(&u);
+                    if visible {
                         u.pop()
                     }
                     match r {
@@ -218,15 +303,15 @@ fn start(u: &Ui, p: Plan, numbers: Vec<usize>) {
                                     .insert(r.id, (r.script, *n, r.content.name.clone()));
                             }
                             m.history.insert(0, run.clone());
-                            u.install(m);
-                            if u.frames.borrow().last().is_some_and(|f| {
-                                f.title == "Grupos"
-                                    || f.title == "Scripts"
-                                    || f.title == "O que você quer instalar?"
-                                    || f.title == "Resultado"
-                            }) {
+                            u.model.replace(Some(Rc::new(m)));
+                            if visible {
                                 result(&u, run)
                             } else {
+                                if u.section.get() == 4 && u.frames.borrow().len() == 1 {
+                                    u.reset(4);
+                                }
+                                u.activity.set_label("Ver resultado");
+                                u.activity.set_visible(true);
                                 u.say(&format!(
                                     "Instalação {} · consulte Histórico.",
                                     status(run.status)
@@ -251,17 +336,29 @@ pub fn active(u: &Ui) {
     if on_progress(u) {
         return;
     }
-    let Some(panel) = u.running.borrow().as_ref().map(|p| p.panel.clone()) else {
+    let current = u
+        .running
+        .borrow()
+        .as_ref()
+        .map(|p| (p.panel.clone(), p.output.clone()));
+    let Some((panel, output)) = current else {
+        u.activity.set_visible(false);
+        if let Some(run) = u.data().history.first() {
+            result(u, run.clone())
+        }
         return;
     };
-    if let Some(parent) = panel.parent().and_downcast::<Panel>() {
-        parent.remove(&panel)
+    for part in [&panel, &output] {
+        if let Some(parent) = part.parent().and_downcast::<Panel>() {
+            parent.remove(part)
+        }
     }
     let b = u.page(
         "Instalação em andamento",
         "Você pode navegar. Os logs locais podem conter dados pessoais.",
     );
     b.append(&panel);
+    u.split(&b, "Saída da execução").append(&output);
 }
 pub fn cancel(u: &Ui, exit: bool) {
     let (d, b) = u.dialog("Cancelar instalação");
@@ -326,7 +423,10 @@ pub fn history(u: &Ui) {
     );
     let m = u.data();
     if u.running.borrow().is_some() {
-        button(&b, "Instalação em andamento", cb!(u=>active(&u)));
+        label(
+            &b,
+            "Use Instalação em andamento na barra superior para voltar à execução.",
+        );
     }
     if m.history.is_empty() {
         label(&b, "Comece revisando scripts ou grupos.");
@@ -369,6 +469,8 @@ fn run_details(u: &Ui, side: &Panel, id: Id) {
     );
     for (i, step) in run.results.iter().enumerate() {
         step_info(u, side, &m, step);
+        let view = area(side, "Saída", &step.log, false);
+        button(side, "Copiar saída", cb!(view=>copy(&text(&view))));
         button(
             side,
             "Ver saída completa",
@@ -435,14 +537,25 @@ pub fn result(u: &Ui, r: Run) {
     }
     for (i, o) in r.results.iter().enumerate() {
         let c = card(&b);
-        heading(&c, &format!("Passo {}", i + 1));
-        ids.extend(step_info(u, &c, &m, o));
-        let view = area(&c, "Saída", &o.log, false);
-        actions(&c, |buttons| {
+        heading(&c, &format!("{}. {}", i + 1, historical_name(&m, o)));
+        label(
+            &c,
+            &format!("{} · {}", status(o.status), target(o.destination)),
+        );
+        let side = u.details(&c, &format!("Detalhes do passo {}", i + 1));
+        ids.extend(step_info(u, &side, &m, o));
+        let view = area(&side, "Saída", &o.log, false);
+        actions(&side, |buttons| {
             button(buttons, "Ampliar saída", cb!(u,o=>full_log(&u,&o)));
             button(buttons, "Copiar saída", cb!(view=>copy(&text(&view))));
         });
     }
+    u.show_first_detail();
+    label(
+        &b,
+        "Uma execução anterior não comprova que o aplicativo continua instalado.",
+    )
+    .add_css_class("notice");
     if !ids.is_empty() {
         Command::Review.bind(button(
             &b,
@@ -450,7 +563,13 @@ pub fn result(u: &Ui, r: Run) {
             cb!(u=>plan(&u,ids.clone())),
         ));
     }
-    button(&b, "Voltar ao histórico", cb!(u=>u.go(4)));
+    button(
+        &b,
+        "Voltar ao histórico",
+        cb!(u=>{
+            if u.section.get()==4 {u.back()}else{u.go(4)}
+        }),
+    );
 }
 
 #[test]

@@ -153,6 +153,11 @@ impl Ui {
             self.open_details(i);
         }
     }
+    pub(super) fn show_first_detail(&self) {
+        if self.win.width() >= 1040 {
+            self.mount_details(0, false);
+        }
+    }
     fn open_details(&self, index: usize) {
         self.mount_details(index, true)
     }

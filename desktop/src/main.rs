@@ -382,6 +382,15 @@ impl Ui {
                 }
             }
         }
+        if self.running.borrow().is_none()
+            && self
+                .model
+                .borrow()
+                .as_ref()
+                .is_some_and(|old| old.profile.id != m.profile.id)
+        {
+            self.activity.set_visible(false);
+        }
         self.profile.set_visible(true);
         self.profile.set_label(&format!(
             "{}  ▾",

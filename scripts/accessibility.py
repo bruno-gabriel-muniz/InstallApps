@@ -88,6 +88,22 @@ def columns():
     assert main[0]==220 and context[0]-main[0]-main[2]==12, (main,context)
     return main,context
 
+def in_column(name,index,role=None):
+    def inside():
+        widget=next((w for w in all_nodes() if w.name==name and (not role or w.getRoleName()==role)),None)
+        if not widget:
+            return False
+        left,_,width,_=widget.queryComponent().getExtents(at.WINDOW_COORDS)
+        x,_,size,_=columns()[index]
+        return width>0 and x<=left and left+width<=x+size
+    wait(inside)
+
+def dialog_screen(name,title):
+    if os.getenv("CAPTURE"):
+        time.sleep(.2)
+        window=subprocess.check_output(["xdotool","search","--onlyvisible","--name","^"+title+"$"],text=True).splitlines()[0]
+        subprocess.run(["import","-window",window,"docs/"+name+".png"],check=True)
+
 def screen(name):
     if os.getenv("CAPTURE"):
         time.sleep(.24)
@@ -207,13 +223,20 @@ def main():
     key("Escape")
     press("Revisar instalação")
     seen("Confirmar instalação…")
+    in_column("Código integral",1,"text")
+    in_column("Confirmar instalação…",0,"push button")
     screen("revisao")
     press("Confirmar instalação…")
     auth="Revisei os scripts e autorizo esta execução"
     seen(auth)
+    assert not seen(auth).getState().contains(at.STATE_CHECKED)
+    assert not seen("Executar agora").getState().contains(at.STATE_SENSITIVE)
+    wait(lambda:focused().name=="Voltar")
+    dialog_screen("D04","Confirmar instalação")
     mark(auth)
     press("Executar agora")
     seen("Resultado")
+    in_column("Saída",1,"text")
     wait(lambda:any("Exemplo concluído" in w.queryText().getText(0,-1) for w in all_nodes() if w.getRoleName()=="text"))
     screen("resultado")
     x("search","--onlyvisible","--name","InstallApps$","windowfocus")
@@ -319,6 +342,9 @@ def workspace():
     key("ctrl+Return")
     assert not any(w.name=="Executar agora" for w in all_nodes())
     key("Escape")
+    wait(lambda:not any(w.name=="Código integral" for w in all_nodes()))
+    seen("Confirmar instalação…")
+    key("Escape")
     seen("Adicionar a grupo")
     go("Exemplo · Meu chat")
     key("F2")
@@ -373,6 +399,8 @@ def workspace():
     key("alt+Left")
     seen("Salvar versão")
     key("alt+2")
+    seen("Continuar editando")
+    dialog_screen("D08","Alterações pendentes")
     press("Descartar")
     refocus()
     seen("Adicionar a grupo")
@@ -594,7 +622,7 @@ def execute():
 def sequence():
     print("Ordenação, falha e cancelamento",flush=True)
     script("Falha","exit 3")
-    script("Espera",'echo $$ > "$HOME/fixture.pid"; exec sleep 6')
+    script("Espera",'echo "Aguardando"; echo $$ > "$HOME/fixture.pid"; exec sleep 6')
     key("alt+3")
     press("Novo grupo")
     go("Nome do grupo")
@@ -624,6 +652,8 @@ def sequence():
     contains("3 scripts · 1 duplicata")
     press("Revisar instalação")
     contains("3 passos · 1 duplicata removida")
+    press("Ver passo 2")
+    assert "exit 3" in go("Código integral").queryText().getText(0,-1)
     execute()
     seen("Resultado")
     contains("Falhou")
@@ -637,7 +667,16 @@ def sequence():
     execute()
     seen("Cancelar instalação")
     pid=waiting_process()
+    in_column("Mostrar saída",1,"text")
+    mark("Pausar rolagem")
+    screen("S10")
+    key("alt+5")
+    seen("Buscar script")
+    press("Instalação em andamento")
+    wait(lambda:any(w.name=="Pausar rolagem" and w.getRoleName()=="check box" and w.getState().contains(at.STATE_CHECKED) for w in all_nodes()))
     press("Cancelar instalação")
+    seen("Continuar instalação")
+    dialog_screen("D05","Cancelar instalação")
     press("Interromper")
     wait(lambda:not still_running(pid))
     refocus()
@@ -646,6 +685,9 @@ def sequence():
     key("alt+5")
     press("Abrir execução")
     contains("Cancelada")
+    in_column("Saída",1,"text")
+    in_column("Abrir execução",0,"push button")
+    screen("S12")
 
 
 def model():
