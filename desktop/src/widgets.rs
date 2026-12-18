@@ -13,6 +13,29 @@ pub fn actions(parent: &Panel, build: impl FnOnce(&Panel)) {
     build(&items);
     wrap_actions(parent, &items);
 }
+/// GtkBox mantém a ordem de Tab mesmo quando só a ação de retorno está habilitada.
+pub fn dialog_actions(
+    dialog: &gtk::Window,
+    parent: &Panel,
+    cancel: &str,
+    build: impl FnOnce(&Panel),
+) {
+    let items = row();
+    let back = button(&items, cancel, cb!(dialog=>dialog.close()));
+    build(&items);
+    let mut child = items.first_child();
+    while let Some(w) = child {
+        if let Some(l) = w.first_child().and_downcast::<gtk::Label>() {
+            w.set_halign(gtk::Align::Fill);
+            l.set_natural_wrap_mode(gtk::NaturalWrapMode::None);
+            l.set_wrap(true);
+            l.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+        }
+        child = w.next_sibling();
+    }
+    parent.append(&items);
+    back.grab_focus();
+}
 pub fn wrap_actions(parent: &Panel, items: &Panel) -> gtk::FlowBox {
     let flow = gtk::FlowBox::builder()
         .selection_mode(gtk::SelectionMode::None)

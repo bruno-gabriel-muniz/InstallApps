@@ -598,15 +598,16 @@ impl Ui {
             &b,
             "Deseja sair da edição? Revise a proposta antes de salvar.",
         );
-        button(&b, "Continuar editando", cb!(d=>d.close())).grab_focus();
-        button(
-            &b,
-            "Descartar",
-            cb!(u,d=>{d.close();for frame in u.frames.borrow().iter(){frame.dirty.set(false)} f()}),
-        );
-        if let Some(w) = self.frames.borrow().last().and_then(|f| f.save.clone()) {
-            button(&b, "Salvar", cb!(d,w=>{d.close();w.emit_clicked()}));
-        }
+        dialog_actions(&d, &b, "Continuar editando", |r| {
+            button(
+                r,
+                "Descartar",
+                cb!(u,d=>{d.close();for frame in u.frames.borrow().iter(){frame.dirty.set(false)} f()}),
+            );
+            if let Some(w) = self.frames.borrow().last().and_then(|f| f.save.clone()) {
+                button(r, "Salvar", cb!(d,w=>{d.close();w.emit_clicked()}));
+            }
+        });
         d.present()
     }
     fn back(&self) {
@@ -691,8 +692,9 @@ impl Ui {
     fn confirm(&self, s: &str, verb: &str, f: impl Fn() + 'static) {
         let (d, b) = self.dialog("Confirme a alteração");
         label(&b, s);
-        button(&b, "Cancelar", cb!(d=>d.close())).grab_focus();
-        primary(&b, verb, cb!(d=>{d.close();f()}));
+        dialog_actions(&d, &b, "Cancelar", |r| {
+            primary(r, verb, cb!(d=>{d.close();f()}));
+        });
         d.present()
     }
 }

@@ -153,11 +153,12 @@ fn show(u: &Ui, p: Plan, versions: Vec<Vec<Revision>>, total: usize) {
         let (d,b)=u.dialog("Confirmar instalação");
         label(&b,&format!("{steps} · {}\n{RISK}\nO aplicativo não é uma sandbox.",destinations.join(", ")));
         let mark=check(&b,"Revisei os scripts e autorizo esta execução",false);
-        button(&b,"Voltar",cb!(d=>d.close())).grab_focus();
-        let run=primary(&b,"Executar agora",cb!(u,d,p,mark,numbers=>if mark.is_active(){d.close();start(&u,p.clone(),numbers.clone())}));
-        run.set_sensitive(false);
+        dialog_actions(&d,&b,"Voltar",|r|{
+            let run=primary(r,"Executar agora",cb!(u,d,p,mark,numbers=>if mark.is_active(){d.close();start(&u,p.clone(),numbers.clone())}));
+            run.set_sensitive(false);
+            mark.connect_toggled(move|w|run.set_sensitive(w.is_active()));
+        });
         label(&b,"Marque a autorização para habilitar a execução.");
-        mark.connect_toggled(move|w|run.set_sensitive(w.is_active()));
         d.present()
         }),
     );
@@ -366,16 +367,17 @@ pub fn cancel(u: &Ui, exit: bool) {
         &b,
         "Alterações já feitas permanecem. Processos fora do grupo podem continuar.",
     );
-    button(&b, "Continuar instalação", cb!(d=>d.close())).grab_focus();
-    button(
-        &b,
-        if exit {
-            "Interromper e sair"
-        } else {
-            "Interromper"
-        },
-        cb!(u,d=>{d.close();if let Some(p)=u.running.borrow().as_ref(){u.closing.set(exit);p.cancel.store(true,Ordering::Release);u.say("Interrompendo…")}}),
-    );
+    dialog_actions(&d, &b, "Continuar instalação", |r| {
+        button(
+            r,
+            if exit {
+                "Interromper e sair"
+            } else {
+                "Interromper"
+            },
+            cb!(u,d=>{d.close();if let Some(p)=u.running.borrow().as_ref(){u.closing.set(exit);p.cancel.store(true,Ordering::Release);u.say("Interrompendo…")}}),
+        );
+    });
     d.present()
 }
 fn historical_name(m: &Model, o: &Outcome) -> String {

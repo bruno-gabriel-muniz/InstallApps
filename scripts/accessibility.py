@@ -100,16 +100,19 @@ def in_column(name,index,role=None):
         return width>0 and x<=left and left+width<=x+size
     wait(inside)
 
-def same_line(*names):
+def same_line(*names,root=desktop):
     def centers():
-        buttons=[w for w in all_nodes() if w.getRoleName()=="push button"]
+        buttons=[w for w in nodes(root) if w.getRoleName()=="push button"]
         return [y+h//2 for name in names for _,y,width,h in
                 [next(w for w in buttons if w.name==name).queryComponent().getExtents(at.WINDOW_COORDS)] if width>0]
     wait(lambda:len(centers())==len(names))
     points=centers()
     assert max(points)-min(points)<=1,(names,points)
 
-def dialog_screen(name,title):
+def dialog_screen(name,title,*actions):
+    dialog=wait(lambda:next((w for w in all_nodes() if w.name==title and w.getRoleName()=="frame"),None))
+    wait(lambda:any(focus(w) and w.name==actions[0] for w in nodes(dialog)))
+    same_line(*actions,root=dialog)
     if os.getenv("CAPTURE"):
         time.sleep(.2)
         window=subprocess.check_output(["xdotool","search","--onlyvisible","--name","^"+title+"$"],text=True).splitlines()[0]
@@ -311,7 +314,7 @@ def main():
     assert not seen(auth).getState().contains(at.STATE_CHECKED)
     assert not seen("Executar agora").getState().contains(at.STATE_SENSITIVE)
     wait(lambda:focused().name=="Voltar")
-    dialog_screen("D04","Confirmar instalação")
+    dialog_screen("D04","Confirmar instalação","Voltar","Executar agora")
     mark(auth)
     press("Executar agora")
     seen("Resultado")
@@ -503,7 +506,7 @@ def workspace():
     seen("Salvar versão")
     key("alt+2")
     seen("Continuar editando")
-    dialog_screen("D08","Alterações pendentes")
+    dialog_screen("D08","Alterações pendentes","Continuar editando","Descartar","Salvar")
     press("Descartar")
     refocus()
     seen("Adicionar a grupo")
@@ -833,7 +836,7 @@ def sequence():
     wait(lambda:any(w.name=="Pausar rolagem" and w.getRoleName()=="check box" and w.getState().contains(at.STATE_CHECKED) for w in all_nodes()))
     press("Cancelar instalação")
     seen("Continuar instalação")
-    dialog_screen("D05","Cancelar instalação")
+    dialog_screen("D05","Cancelar instalação","Continuar instalação","Interromper")
     press("Interromper")
     wait(lambda:not still_running(pid))
     refocus()
