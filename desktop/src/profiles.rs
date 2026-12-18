@@ -150,24 +150,27 @@ pub fn home(u: &Ui) {
     button(&b, "Consultar histórico", cb!(u=>u.go(4)));
 }
 pub fn name(u: &Ui, p: Option<Profile>) {
-    let (d, b) = u.dialog(if p.is_some() {
-        "Renomear perfil"
-    } else {
-        "Criar perfil"
-    });
+    let b = u.context_form(
+        if p.is_some() {
+            "Renomear perfil"
+        } else {
+            "Criar perfil"
+        },
+        "Use um nome único neste computador.",
+    );
     let e = entry(&b, "Nome do perfil", p.as_ref().map_or("", |p| &p.name));
     e.grab_focus();
-    button(&b, "Cancelar", cb!(d=>d.close()));
-    primary(
+    button(&b, "Cancelar", cb!(u=>u.back()));
+    let save = primary(
         &b,
         if p.is_some() { "Renomear" } else { "Criar" },
-        cb!(u,d=>{
-        let n=e.text().to_string();let id=p.as_ref().map(|p|p.id);
-        let done=d.clone();
-        u.update(move|a|match id{Some(id)=>a.apply(id,a.open(id)?.generation,Change::Rename(n)),None=>a.create(&n)},move|u|{done.close();u.reset(0)})
+        cb!(u=>{
+            let n=e.text().to_string();
+            let id=p.as_ref().map(|p|p.id);
+            u.update(move|a|match id{Some(id)=>a.apply(id,a.open(id)?.generation,Change::Rename(n)),None=>a.create(&n)},|u|u.reset(0));
         }),
     );
-    d.present()
+    u.watch(&save);
 }
 pub fn profiles(u: &Ui) {
     let b = u.page(
@@ -253,8 +256,21 @@ fn choose(u: &Ui, b: &Panel, save: bool) -> Entry {
     path
 }
 fn export(u: &Ui) {
-    let b=u.page("Exportar perfil ativo","A cópia não é criptografada. Revise segredos em texto livre e Bash. Use um novo nome .installapps.json.");
+    let b=u.context_form("Exportar perfil ativo","A cópia não é criptografada. Revise segredos em texto livre e Bash. Use um novo nome .installapps.json.");
+    let m = u.data();
+    heading(&b, &m.profile.name);
+    label(
+        &b,
+        &format!(
+            "{} · {} · {}. Versões ativas e preferências incluídas. Contexto local, caixas, histórico e logs ficam aqui.",
+            count_label(m.scripts.len(), "script"),
+            count_label(m.groups.len(), "grupo"),
+            count_label(m.agents.len(), "agente")
+        ),
+    );
     let path = choose(u, &b, true);
+    path.grab_focus();
+    button(&b, "Cancelar", cb!(u=>u.back()));
     let id = u.data().profile.id;
     primary(
         &b,
@@ -266,11 +282,12 @@ fn export(u: &Ui) {
     );
 }
 fn import(u: &Ui) {
-    let b = u.page(
+    let b = u.context_form(
         "Importar perfil",
         "Escolha um arquivo .installapps.json. A cópia terá novas identidades e exigirá revisão.",
     );
     let path = choose(u, &b, false);
+    path.grab_focus();
     let details = col();
     let preview = button(
         &b,
@@ -352,7 +369,7 @@ pub fn provider(a: &Agent) -> String {
 }
 pub fn agent(u: &Ui, a: Option<Agent>) {
     let m = u.data();
-    let b = u.page(
+    let b = u.context_form(
         if a.is_some() {
             "Editar agente"
         } else {
@@ -378,6 +395,7 @@ pub fn agent(u: &Ui, a: Option<Agent>) {
     area.set_visible(kind.selected() == 1);
     let fields = area.clone();
     kind.connect_selected_notify(move |w| fields.set_visible(w.selected() == 1));
+    label(&area, "Endereço local · http://127.0.0.1:11434");
     let model = entry(&area, "Modelo", model);
     let get = Rc::new(move || Agent {
         id,

@@ -64,9 +64,9 @@ A navegação de 208 px inclui a seção ativa e a identificação do sistema e 
 |S01|Gerenciadores e informações do ambiente, com acesso à ajuda|
 |S02–S05|Filtros e ficha do script em S02. S03 monta Bash e requisitos à direita. S05 lista o histórico sem ocupar a direita. S05-D mostra uma revisão imutável com código e diferenças na direita.|
 |S06–S07|Ordem, requisitos dos membros e tempo por passo. A fila continua editável no centro.|
-|S08|Instruções do perfil. Modelo e teste de conexão aparecem ao escolher Ollama.|
+|S08|Criação e edição no contexto da lista ou da tela que solicitou o cadastro. Instruções do perfil. Modelo e teste de conexão aparecem ao escolher Ollama.|
 |S09–S12|Revisão e confirmação continuam explícitas. Abrir execução mostra os passos, revisão e destino. Ampliar resultado e Ver saída completa abrem a área principal.|
-|S13–S14 e S17|Dados do perfil e da cópia. Minha máquina permite revisar e editar o contexto opcional no painel Computador e sistema.|
+|S13–S14 e S17|Criar, renomear, exportar e importar mantêm a lista visível. Antes da abertura de um perfil, a importação usa o formulário central. Minha máquina permite revisar e editar o contexto opcional no painel Computador e sistema.|
 |S15–S16|Personalização do pré-prompt e limite de execução. Ajuda local pesquisável.|
 
 ### Atalhos

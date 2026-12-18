@@ -564,7 +564,9 @@ impl Ui {
         let mut frames = self.frames.borrow_mut();
         let f = frames.last_mut().unwrap();
         f.save = Some(save.clone());
-        watch(&f.root.clone().upcast(), &f.dirty);
+        if !f.details.form {
+            watch(f.root.upcast_ref(), &f.dirty);
+        }
         f.details.watch(&f.dirty);
         f.dirty.clone()
     }
@@ -613,6 +615,9 @@ impl Ui {
         self.detach_details();
         clear(&self.body);
         if let Some(parent) = frames.last() {
+            if f.details.form {
+                parent.root.set_sensitive(true);
+            }
             self.body.append(&parent.root);
             self.win
                 .set_title(Some(&format!("{} · InstallApps", parent.title)))

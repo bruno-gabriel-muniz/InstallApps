@@ -6,6 +6,7 @@ pub(super) struct Details {
     pages: Vec<(Button, gtk::ScrolledWindow)>,
     selected: usize,
     open: bool,
+    pub(super) form: bool,
 }
 impl Details {
     pub(super) fn action(&self, name: &str) -> Option<Button> {
@@ -70,12 +71,43 @@ impl Ui {
         }
         panel
     }
+    /// O quadro temporário compartilha a lista de origem, sem editar seus dados.
+    pub(super) fn context_form(&self, title: &str, subtitle: &str) -> Panel {
+        if self.model.borrow().is_none() {
+            let page = self.page(title, subtitle);
+            page.set_halign(gtk::Align::Center);
+            page.set_valign(gtk::Align::Center);
+            page.add_css_class("card");
+            return page;
+        }
+        let previous = self.frames.borrow().last().unwrap().root.clone();
+        self.page(title, "");
+        clear(&self.body);
+        previous.set_sensitive(false);
+        self.body.append(&previous);
+        {
+            let mut frames = self.frames.borrow_mut();
+            let frame = frames.last_mut().unwrap();
+            frame.root = previous;
+            frame.details.form = true;
+        }
+        let panel = self.details(&col(), title);
+        if !subtitle.is_empty() {
+            label(&panel, subtitle).add_css_class("muted");
+        }
+        self.open_details(0);
+        panel
+    }
     pub(super) fn detach_details(&self) {
         self.context_panel.set_visible(false);
         clear(&self.context_panel);
         self.layout(self.win.width());
     }
     pub(super) fn close_details(&self) {
+        if self.frames.borrow().last().is_some_and(|f| f.details.form) {
+            self.back();
+            return;
+        }
         let trigger = self.frames.borrow_mut().last_mut().and_then(|frame| {
             let d = &mut frame.details;
             d.open = false;
