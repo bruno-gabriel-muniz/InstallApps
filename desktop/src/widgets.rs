@@ -7,6 +7,19 @@ pub fn col() -> Panel {
 pub fn row() -> Panel {
     Panel::new(gtk::Orientation::Horizontal, 8)
 }
+/// Alinha os dois campos mesmo quando um rótulo ocupa mais linhas.
+pub fn paired_fields(parent: &Panel) -> [Panel; 2] {
+    let pair = row();
+    pair.set_homogeneous(true);
+    parent.append(&pair);
+    std::array::from_fn(|_| {
+        let field = col();
+        field.set_valign(gtk::Align::End);
+        field.set_spacing(8);
+        pair.append(&field);
+        field
+    })
+}
 /// Ações conservam largura natural e passam para a linha seguinte quando necessário.
 pub fn actions(parent: &Panel, build: impl FnOnce(&Panel)) {
     let items = row();

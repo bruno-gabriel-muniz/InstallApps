@@ -60,11 +60,7 @@ pub fn scripts(u: &Ui, focus: Option<Id>) {
     let search = entry(&b, "Buscar por nome ou descrição", "");
     search.set_widget_name("search");
     let m = u.data();
-    let filters = row();
-    filters.set_homogeneous(true);
-    b.append(&filters);
-    let panel = col();
-    filters.append(&panel);
+    let [panel, agent_panel] = paired_fields(&b);
     let filter = choice(
         &panel,
         "Filtro de compatibilidade",
@@ -73,8 +69,6 @@ pub fn scripts(u: &Ui, focus: Option<Id>) {
     );
     let mut agents = vec!["Todos os agentes", "Sem agente"];
     agents.extend(m.agents.iter().map(|a| a.name.as_str()));
-    let agent_panel = col();
-    filters.append(&agent_panel);
     let by = choice(&agent_panel, "Filtrar por agente", &agents, 0);
     let active = label(&b, "Filtros aplicados");
     active.set_visible(false);
@@ -520,8 +514,11 @@ pub fn edit(u: &Ui, s: Option<Script>, override_draft: Option<Draft>) {
         "Separe valores por vírgula. Vazio aceita qualquer sistema ou dispensa comandos extras.",
     )
     .add_css_class("muted");
-    let distros = entry(&side, "Distribuições", "");
-    let arches = entry(&side, "Arquiteturas", "");
+    let [systems, platforms] = paired_fields(&side);
+    let distros = entry(&systems, "Distribuições", "");
+    let arches = entry(&platforms, "Arquiteturas", "");
+    distros.set_width_chars(8);
+    arches.set_width_chars(8);
     let requires = entry(&side, "Comandos necessários", "");
     for field in [&distros, &arches, &requires] {
         field.set_halign(gtk::Align::Fill);
@@ -581,14 +578,14 @@ pub fn edit(u: &Ui, s: Option<Script>, override_draft: Option<Draft>) {
         let origin = origin.clone();
         field.connect_changed(move |_| origin.set_text("Compatibilidade preenchida manualmente."));
     }
+    let checks_row = row();
     button(
-        &b,
+        &checks_row,
         "Usar ambiente escolhido",
         cb!(u,form,probe,origin=>fill_target(&u,&form,&probe,&origin)),
     );
-    let commands = row();
     Command::Refresh.bind(button(
-        &commands,
+        &checks_row,
         "Verificar",
         cb!(u,form=>{
             if let Some(d)=form.read(&u){
@@ -602,6 +599,7 @@ pub fn edit(u: &Ui, s: Option<Script>, override_draft: Option<Draft>) {
             }
         }),
     ));
+    wrap_actions(&side, &checks_row);
     let source = form.author.clone();
     let base = form.base.as_ref().map_or("nova", |r| &r.commit).to_owned();
     let caption = move |name: &str| format!("Autoria: {name} · Base: {base}");
@@ -610,6 +608,7 @@ pub fn edit(u: &Ui, s: Option<Script>, override_draft: Option<Draft>) {
         let bash = buf.text(&buf.start_iter(), &buf.end_iter(), true);
         authorship.set_text(&caption(&draft_author(&source.borrow(), &bash)));
     });
+    let commands = row();
     commands.append(&save);
     Command::Review.bind(button(&commands,"Revisar instalação",cb!(u,form=>{
         if form.base.is_some() && !form.dirty.get(){

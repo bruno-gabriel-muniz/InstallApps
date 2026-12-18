@@ -100,11 +100,11 @@ def in_column(name,index,role=None):
         return width>0 and x<=left and left+width<=x+size
     wait(inside)
 
-def same_line(*names,root=desktop):
+def same_line(*names,root=desktop,role="push button"):
     def centers():
-        buttons=[w for w in nodes(root) if w.getRoleName()=="push button"]
+        controls=[w for w in nodes(root) if w.getRoleName()==role]
         return [y+h//2 for name in names for _,y,width,h in
-                [next(w for w in buttons if w.name==name).queryComponent().getExtents(at.WINDOW_COORDS)] if width>0]
+                [next(w for w in controls if w.name==name).queryComponent().getExtents(at.WINDOW_COORDS)] if width>0]
     wait(lambda:len(centers())==len(names))
     points=centers()
     assert max(points)-min(points)<=1,(names,points)
@@ -298,6 +298,11 @@ def main():
     in_column("Filtro de compatibilidade",0,"combo box")
     in_column("Filtrar por agente",0,"combo box")
     screen("S02-empty")
+    x("windowsize",window,"1040","760")
+    wait(lambda:columns()[0][2]==394)
+    same_line("Filtro de compatibilidade","Filtrar por agente",role="combo box")
+    x("windowsize",window,"1440","960")
+    wait(lambda:columns()[0][2]==594)
     mark("Exemplo · Meu chat")
     press("Detalhes do script")
     seen("Arquivar")
@@ -497,7 +502,10 @@ def workspace():
         assert context[0]+context[2]==width-20,(width,context)
         assert main[2]+context[2]==width-252
         print(f"{width}×{height} · {main[2]} + {context[2]} px",flush=True)
-        for name in ["Salvar versão","Verificar","Revisar instalação"]:
+        same_line("Distribuições","Arquiteturas",role="text")
+        same_line("Usar ambiente escolhido","Verificar")
+        same_line("Salvar versão","Revisar instalação")
+        for name in ["Usar ambiente escolhido","Salvar versão","Verificar","Revisar instalação"]:
             in_column(name,1,"push button")
         if width==1440:
             screen("editor")
