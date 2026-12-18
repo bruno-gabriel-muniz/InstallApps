@@ -269,9 +269,16 @@ def main():
     assert content.getText(0,-1)==sample
     key("ctrl+s")
     seen("Adicionar a grupo")
+    press("Detalhes do script")
+    seen("Arquivar")
     key("ctrl+f")
     type_text("inexistente")
     seen("Nenhum script corresponde à busca.")
+    assert seen("Área contextual").childCount==0
+    assert wait(focused).name=="Buscar por nome ou descrição"
+    seen("1 selecionado")
+    key("ctrl+shift+p")
+    assert not any(w.name=="Arquivar" for w in all_nodes())
     press("Limpar busca e filtros")
     seen("Exemplo · Meu chat")
     press("Limpar")
@@ -285,6 +292,7 @@ def main():
     columns()
     screen("S02")
     key("Escape")
+    wait(lambda:focused().name=="Detalhes do script")
     press("Adicionar a grupo")
     seen("Nome do novo grupo")
     go("Nome do novo grupo")
@@ -498,15 +506,18 @@ def workspace():
     seen("Menu")
     assert wait(focused).name=="Nome"
     assert not any(w.name=="Escrever código Bash" for w in all_nodes())
-    assert focused().queryText().getText(0,-1)=="Exemplo"
+    field=focused().queryText()
+    assert field.getText(0,field.characterCount)=="Exemplo"
     key("F1")
     seen("Buscar na ajuda")
     key("Escape")
     wait(lambda:focused().name=="Nome")
     key("ctrl+shift+p")
     seen("Escrever código Bash")
-    assert go("Distribuições").queryText().getText(0,-1)=="manual"
+    field=go("Distribuições").queryText()
+    assert field.getText(0,field.characterCount)=="manual"
     x("windowsize",window,"1180","760")
+    wait(lambda:next(w for w in all_nodes() if w.getRoleName()=="frame").queryComponent().getSize()[0]==1180)
     wait(separated)
     key("Escape")
     wait(lambda:focused().name=="Editor Bash")
@@ -863,6 +874,10 @@ def sequence():
     in_column("Saída",1,"text")
     in_column("Abrir execução",0,"push button")
     screen("S12")
+    key("ctrl+f")
+    type_text("inexistente")
+    wait(lambda:seen("Área contextual").childCount==0)
+    assert wait(focused).name=="Buscar script"
 
 
 def model():

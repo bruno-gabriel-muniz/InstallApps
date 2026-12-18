@@ -434,7 +434,7 @@ pub fn history(u: &Ui) {
         label(&b, "Comece revisando scripts ou grupos.");
     }
     for r in &m.history {
-        let c = card(&b);
+        let c = u.filterable_card(&b);
         heading(&c, &summary(r));
         let names = r
             .results

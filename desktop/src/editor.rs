@@ -112,7 +112,7 @@ pub fn scripts(u: &Ui, focus: Option<Id>) {
     }
     let id = m.profile.id;
     for s in m.scripts.clone() {
-        let c = card(&list);
+        let c = u.filterable_card(&list);
         let count_visible = visible.clone();
         let message = empty.clone();
         c.connect_visible_notify(move |w| {

@@ -100,6 +100,8 @@ Em S07 e na fila de S06, Alt+↑ e Alt+↓ funcionam com foco em um controle da 
 
 O driver compara a largura de quatro letras estreitas e quatro largas em GtkTextView com o CSS do aplicativo. A regressão reproduziu 16 e 60 px, respectivamente, quando a regra global de fonte prevalecia sobre a classe monospace.
 
+Em Scripts, Grupos, Histórico e Ajuda, ao ocultar o cartão da seleção o filtro fecha o detalhe correspondente. A busca mantém o foco e os itens marcados para operações em lote continuam selecionados. Esc em um detalhe visível devolve o foco à ação de origem.
+
 As confirmações D02, D04, D05 e D08 usam uma linha de botões com quebra de texto quando falta espaço. O foco inicial fica na ação que permite voltar. Em D04, os centros de Voltar e Executar agora antes diferiam em 53 px na vertical. O teste mede o alinhamento e o foco dentro de D04, D05 e D08. O GtkBox permite chegar à autorização por Tab mesmo com Executar agora desabilitado.
 
 O driver usa eventos X11 e observa a árvore AT-SPI. O driver mantém o ID X11 da janela principal por processo para evitar a corrida contra o fechamento de modais. Mede as duas áreas, confirma a ausência de filhos nos contextos vazios e verifica a retenção do rascunho em 640×480. O cenário de prazo usa uma espera descartável interrompida após dez segundos. A área de transferência da sessão isolada recebe o exemplo em UTF-8 para impedir perdas de acento na emulação de teclas. Os testes não acessam o perfil pessoal. Em Xvfb sem gerenciador de janelas o driver devolve a ativação X11 à janela depois dos modais.

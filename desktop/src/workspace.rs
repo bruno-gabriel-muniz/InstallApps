@@ -111,6 +111,27 @@ impl Ui {
         clear(&self.context_panel);
         self.layout(self.win.width(), false);
     }
+    /// Um filtro pode ocultar o item em detalhe sem alterar as marcas do lote.
+    pub(super) fn filterable_card(&self, parent: &Panel) -> Panel {
+        let item = card(parent);
+        let u = self.clone();
+        item.connect_visible_notify(move |card| {
+            if card.get_visible() {
+                return;
+            }
+            let selected = u.frames.borrow().last().is_some_and(|frame| {
+                let d = &frame.details;
+                d.open
+                    && d.pages
+                        .get(d.selected)
+                        .is_some_and(|(w, _)| w.is_ancestor(card))
+            });
+            if selected {
+                u.close_details();
+            }
+        });
+        item
+    }
     pub(super) fn close_details(&self) {
         if self.frames.borrow().last().is_some_and(|f| f.details.form) {
             self.back();
@@ -125,7 +146,7 @@ impl Ui {
             d.pages.get(d.selected).map(|(w, _)| w.clone())
         });
         self.detach_details();
-        if let Some(w) = trigger {
+        if let Some(w) = trigger.filter(|w| w.is_visible()) {
             w.grab_focus();
         }
     }

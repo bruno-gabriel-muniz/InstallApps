@@ -315,7 +315,7 @@ pub fn show(u: &Ui) {
     e.set_widget_name("search");
     e.grab_focus();
     for &(name, body) in HELP {
-        let c = card(&b);
+        let c = u.filterable_card(&b);
         let article = u.details(&c, name);
         label(&article, body);
         if name == "Minha máquina" && u.model.borrow().is_some() {

@@ -128,7 +128,7 @@ pub fn groups(u: &Ui) {
         label(&b, "Use Novo grupo para organizar seus scripts.");
     }
     for g in m.groups.clone() {
-        let c = card(&b);
+        let c = u.filterable_card(&b);
         let w = check(
             &c,
             &format!("{} · {}", g.name, count_label(g.scripts.len(), "script")),
