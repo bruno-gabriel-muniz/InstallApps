@@ -40,4 +40,6 @@ Veja [histórico e destino](DOCS.md#histórico-e-destino). A migração 002 est�
 
 ### Índice da GUI v0.2
 
+Veja a [galeria das telas e dimensões medidas](docs/gui-v0.2.md). Para atualizar os PNG com o binário do pacote, siga a seção de reprodução da galeria. Em scripts/accessibility.py, columns mede as áreas, in_column verifica os limites de controles e same_line compara o alinhamento dos centros por papel acessível.
+
 S00 e S01 ficam em profiles. S02, S03 e S05/S05-D ficam em editor. S04-A e S04-C/D usam editor, S04-B usa machine. S06 e S07 ficam em groups. S08, S13, S13-EXPORT, S14 e S15 ficam em profiles. S09–S12 e D04/D05 ficam em review. S16 usa help. S17 usa machine::form e S17-DETECT separa machine::collect de preview. S18 e D11 dependem de [aprovação contratual](docs/contratos-gui.md). D08 usa Ui::guard para saídas e Ui::back_steps para voltar sem perder alterações nos quadros anteriores.

@@ -143,16 +143,16 @@ A ajuda central fornece nomes, dicas de foco e descrições. Quando GTK identifi
 
 ## Evidência local da alpha.1
 
-Ubuntu 24.04 x86_64 em contêiner, GTK 4.14.5, Git CLI, Rust 1.100.1 e cargo-llvm-cov 0.9.4. A execução local teve 29 testes Rust aprovados e um ensaio optativo com Distrobox real ignorado. Passaram compilação de release, Clippy, rustfmt, Rustdoc, instalação em prefixo temporário e validação do lançador com desktop-file-validate. O ensaio AT-SPI com Xvfb também passou com o pacote extraído, incluindo reabertura do histórico arquivado e remoção com preservação dos dados. A sessão virtual avisou que DRI3 não estava disponível e registrou avisos transitórios do cache AT-SPI. O driver concluiu com renderização Cairo. A CI remota ainda não foi executada.
+Ubuntu 24.04 x86_64 em contêiner, GTK 4.14.5, Git CLI, Rust 1.100.1 e cargo-llvm-cov 0.9.4. A execução local da GUI v0.2 teve 30 testes Rust aprovados e um ensaio optativo com Distrobox real ignorado. Passaram compilação de release, Clippy, rustfmt, Rustdoc, instalação em prefixo temporário e validação do lançador com desktop-file-validate. O ensaio AT-SPI com Xvfb também passou com o pacote extraído, incluindo reabertura do histórico arquivado e remoção com preservação dos dados. A sessão virtual avisou que DRI3 não estava disponível e registrou avisos transitórios do cache AT-SPI. O driver concluiu com renderização Cairo. A CI remota ainda não foi executada.
 
 |Área|Linhas cobertas / medidas|Cobertura|
 |---|---:|---:|
 |Core|839 / 872|96,22%|
 |Infra|1282 / 1403|91,38%|
-|Desktop|3043 / 3368|90,35%|
-|Workspace|5164 / 5643|91,51%|
+|Desktop|3930 / 4278|91,87%|
+|Workspace|6051 / 6553|92,34%|
 
-A medição é uma execução local, sujeita a variações em caminhos dependentes do ambiente. As capturas no README são do perfil temporário da automação. Nenhum aplicativo de exemplo foi instalado. O servidor de teste respondeu apenas no loopback e a caixa foi simulada.
+A medição é uma execução local, sujeita a variações em caminhos dependentes do ambiente. A [galeria da GUI v0.2](docs/gui-v0.2.md) reúne capturas dos perfis temporários e as medidas de cada coluna. Nenhum aplicativo de exemplo foi instalado. O servidor de teste respondeu apenas no loopback e a caixa foi simulada.
 
 ### Verificações manuais pendentes
 
