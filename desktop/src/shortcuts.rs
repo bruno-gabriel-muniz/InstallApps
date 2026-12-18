@@ -46,7 +46,14 @@ impl Command {
         };
         if let Some(button) = find(&scope, self.binding().0)
             .and_downcast::<Button>()
-            .or_else(|| u.frames.borrow().last()?.details.action(self.binding().0))
+            .or_else(|| {
+                u.frames
+                    .borrow()
+                    .last()?
+                    .details
+                    .control(self.binding().0)
+                    .and_downcast()
+            })
             && button.is_sensitive()
             && button.get_visible()
         {

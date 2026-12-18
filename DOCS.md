@@ -63,7 +63,7 @@ A navegação de 208 px inclui a seção ativa e a identificação do sistema e 
 |---|---|
 |S01|Gerenciadores e informações do ambiente, com acesso à ajuda|
 |S02–S05|Filtros e ficha do script em S02. S03 monta Bash e requisitos à direita. S05 lista o histórico sem ocupar a direita. S05-D mostra uma revisão imutável com código e diferenças na direita.|
-|S06–S07|Ordem, requisitos dos membros e tempo por passo. A fila continua editável no centro.|
+|S06–S07|Ordem, requisitos dos membros e tempo por passo. A fila editável no centro antecipa duplicatas antes do plano.|
 |S08|Criação e edição no contexto da lista ou da tela que solicitou o cadastro. Instruções do perfil. Modelo e teste de conexão aparecem ao escolher Ollama.|
 |S09–S12|Revisão e confirmação continuam explícitas. Abrir execução mostra os passos, revisão e destino. Ampliar resultado e Ver saída completa abrem a área principal.|
 |S13–S14 e S17|Criar, renomear, exportar e importar mantêm a lista visível. Antes da abertura de um perfil, a importação usa o formulário central. Minha máquina permite revisar e editar o contexto opcional no painel Computador e sistema.|
@@ -129,7 +129,7 @@ O teste de arquivos tenta exportar duas vezes para o mesmo caminho e confere a i
 
 O despacho GTK usa um pool GLib limitado a quatro workers para leituras e alterações. Os trabalhos enfileirados verificam a geração da página antes de iniciar. Isto limita a criação concorrente de processos ao listar perfis grandes. O indicador de espera acompanha o número de tarefas pendentes na página. Execução e inicialização permanecem independentes.
 
-No organizador, a largura ao abrir define abas com contagens ou duas colunas. Além dos botões, arrastar um membro para outro ponto reposiciona somente IDs que já estão na fila. A regressão da fila de grupos verifica se Remover da seleção desmarca o grupo na lista original. Antes, a fila mudava sem refletir no controle.
+No organizador, a ordem ocupa a área principal. Selecionar scripts abre a lista de caixas de seleção na direita ou alterna entre áreas em janela compacta. Retirar atualiza a marca mesmo com o painel fechado. Além dos botões, arrastar um membro para outro ponto reposiciona somente IDs que já estão na fila. A regressão da fila de grupos verifica se Remover da seleção desmarca o grupo na lista original. Antes, a fila mudava sem refletir no controle.
 
 A ajuda central fornece nomes, dicas de foco e descrições. Quando GTK identifica o tema HighContrast, a aplicação deixa as cores para o sistema. O driver usa setxkbmap no display isolado para testar Ctrl+? em ABNT2 e US e abre a instância de recuperação com ampliação de 125%.
 

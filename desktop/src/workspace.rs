@@ -9,9 +9,9 @@ pub(super) struct Details {
     pub(super) form: bool,
 }
 impl Details {
-    pub(super) fn action(&self, name: &str) -> Option<Button> {
+    pub(super) fn control(&self, name: &str) -> Option<gtk::Widget> {
         let (_, page) = self.pages.get(self.selected)?;
-        find(page.upcast_ref(), name).and_downcast()
+        find(page.upcast_ref(), name)
     }
     pub(super) fn watch(&self, dirty: &Rc<Cell<bool>>) {
         for (_, page) in &self.pages {
