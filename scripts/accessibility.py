@@ -52,9 +52,10 @@ def type_text(value):
     x("type","--delay","2","--",value)
 
 def launch():
-    global app
+    global app,window
     app=subprocess.Popen([os.environ["INSTALLAPPS_BIN"]],cwd=os.environ["XDG_RUNTIME_DIR"],start_new_session=True)
     wait(lambda: any(w.getRoleName()=="frame" for w in all_nodes()))
+    window=wait(lambda:subprocess.check_output(["xdotool","search","--onlyvisible","--all","--pid",str(app.pid),"--name","InstallApps$"],text=True).splitlines()[0])
 
 def focused():
     return next((w for w in nodes(desktop) if focus(w)),None)
@@ -86,6 +87,7 @@ def columns():
     context=bounds("Área contextual")
     assert abs(main[2]-context[2])<=1 and main[2]>360, (main,context)
     assert main[0]==220 and context[0]-main[0]-main[2]==12, (main,context)
+    assert main[1]==context[1] and main[3]==context[3],(main,context)
     return main,context
 
 def in_column(name,index,role=None):
@@ -105,9 +107,12 @@ def dialog_screen(name,title):
         subprocess.run(["import","-window",window,"docs/"+name+".png"],check=True)
 
 def screen(name):
+    if name != "S00" and "compact" not in name:
+        columns()
+    if name in {"inicio","S02-empty","S05","S13"}:
+        assert seen("Área contextual").childCount==0,name
     if os.getenv("CAPTURE"):
         time.sleep(.24)
-        window=subprocess.check_output(["xdotool","search","--onlyvisible","--name","InstallApps$"],text=True).strip().splitlines()[0]
         subprocess.run(["import","-window",window,"docs/"+name+".png"],check=True)
 
 def main():
@@ -122,7 +127,7 @@ def main():
     seen("Criar script")
     wait(lambda:100 < seen("Criar script").queryComponent().getSize()[0] < 300)
     columns()
-    x("search","--onlyvisible","--name","InstallApps$","windowsize","1440","960")
+    x("windowsize",window,"1440","960")
     wait(lambda:columns()[0][2]==594)
     screen("inicio")
     preferences_preview()
@@ -248,7 +253,7 @@ def main():
     screen("D03")
     press("Adicionar ao fim")
     seen("Essenciais · 1 script")
-    x("search","--onlyvisible","--name","InstallApps$","windowfocus")
+    x("windowfocus",window)
     key("Tab")
     mark("Essenciais · 1 script")
     press("Remover da seleção")
@@ -277,7 +282,7 @@ def main():
     in_column("Saída",1,"text")
     wait(lambda:any("Exemplo concluído" in w.queryText().getText(0,-1) for w in all_nodes() if w.getRoleName()=="text"))
     screen("resultado")
-    x("search","--onlyvisible","--name","InstallApps$","windowfocus")
+    x("windowfocus",window)
     transfer()
 
 def transfer():
@@ -350,11 +355,12 @@ def transfer():
     seen("Bruno  ▾")
     interruption()
     archived_history()
+    blocked_and_timed_out()
     key("ctrl+q")
     assert app.wait(5)==0
 
 def refocus():
-    x("search","--onlyvisible","--name","InstallApps$","windowfocus")
+    x("windowfocus",window)
     if not focused():
         key("Tab")
 
@@ -415,16 +421,32 @@ def workspace():
         caption=seen("Escrever código Bash").queryComponent().getExtents(at.WINDOW_COORDS)
         main,right=columns()
         return main[0]<=box[0] and box[0]+box[2]<=main[0]+main[2] and right[0]<=caption[0] and caption[0]+caption[2]<=right[0]+right[2]
+    wait(lambda:next(w for w in all_nodes() if w.getRoleName()=="frame").queryComponent().getSize()[0]==1180)
     wait(separated)
     for width,height in [(1440,960),(1366,768),(1600,900),(1920,1080),(1180,760)]:
-        x("search","--onlyvisible","--name","InstallApps$","windowsize",str(width),str(height))
+        x("windowsize",window,str(width),str(height))
         wait(lambda:next(w for w in all_nodes() if w.getRoleName()=="frame").queryComponent().getSize()[0]==width)
         wait(separated)
+        main,context=columns()
+        assert context[0]+context[2]==width-20,(width,context)
+        assert main[2]+context[2]==width-252
+        print(f"{width}×{height} · {main[2]} + {context[2]} px",flush=True)
+        for name in ["Salvar versão","Verificar","Revisar instalação"]:
+            in_column(name,1,"push button")
         if width==1440:
             screen("editor")
         else:
             screen("S03-"+str(width))
         assert seen("Fechar").queryComponent().getExtents(at.WINDOW_COORDS)[0] > width-420
+    x("windowsize",window,"640","480")
+    seen("Menu")
+    field=go("Distribuições").queryText()
+    assert field.getText(0,field.characterCount)=="manual",repr(field.getText(0,field.characterCount))
+    wait(lambda:next(w for w in all_nodes() if w.getRoleName()=="frame").queryComponent().getSize()[0]==640)
+    screen("S03-compact")
+    x("windowsize",window,"1180","760")
+    wait(lambda:next(w for w in all_nodes() if w.getRoleName()=="frame").queryComponent().getSize()[0]==1180)
+    wait(separated)
     key("Escape")
     wait(lambda:focused().name=="Editor Bash")
     key("ctrl+shift+p")
@@ -478,7 +500,7 @@ def preferences_preview():
     seen("Salvar preferências")
 
 def theme_editor(name):
-    x("search","--onlyvisible","--name","InstallApps$","windowsize","1440","960")
+    x("windowsize",window,"1440","960")
     key("alt+2")
     press("Editar")
     in_column("Escrever código Bash",1,"text")
@@ -539,7 +561,7 @@ def settings():
     key("ctrl+s")
     seen("Preferências salvas.")
     theme_editor("oceano")
-    x("search","--onlyvisible","--name","InstallApps$","windowsize","700","520")
+    x("windowsize",window,"700","520")
     seen("Menu")
     key("alt+2")
     seen("Novo script")
@@ -576,7 +598,7 @@ def settings():
     press("Descartar")
     refocus()
     seen("Novo grupo")
-    x("search","--onlyvisible","--name","InstallApps$","windowsize","1180","760")
+    x("windowsize",window,"1180","760")
 
 def privacy():
     print("Contexto local",flush=True)
@@ -914,6 +936,42 @@ def archived_history():
     key("alt+2")
     seen("Novo script")
     assert not any(w.name=="Exemplo · Meu chat" for w in all_nodes())
+
+def blocked_and_timed_out():
+    print("Requisito ausente e prazo por passo",flush=True)
+    key("alt+2")
+    press("Novo script")
+    go("Nome")
+    type_text("Requisito")
+    select("Destino de execução",1)
+    go("Escrever código Bash")
+    type_text("true")
+    go("Comandos necessários")
+    type_text("installapps-requisito-inexistente")
+    key("ctrl+s")
+    contains("Versão salva.")
+    press("Revisar instalação")
+    contains("Comando ausente")
+    confirm=next(w for w in all_nodes() if w.name=="Confirmar instalação…" and w.getRoleName()=="push button")
+    assert not confirm.getState().contains(at.STATE_SENSITIVE)
+    key("ctrl+Return")
+    assert not any(w.name=="Executar agora" for w in all_nodes())
+    key("alt+7")
+    press("Limites de execução")
+    go("Tempo máximo por script em segundos")
+    key("ctrl+a")
+    type_text("10")
+    key("ctrl+s")
+    seen("Preferências salvas.")
+    script("Prazo","echo inicio; exec sleep 25")
+    press("Revisar instalação")
+    execute()
+    wait(lambda:any(w.name=="Resultado" for w in all_nodes()),seconds=20)
+    contains("Tempo esgotado")
+    key("alt+5")
+    press("Abrir execução")
+    contains("Tempo esgotado")
+    assert "inicio" in go("Saída").queryText().getText(0,-1)
 
 def interruption():
     print("Reabertura após interrupção",flush=True)
