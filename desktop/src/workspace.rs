@@ -1,0 +1,132 @@
+//! Painéis pertencem ao quadro. Apenas o painel aberto é montado na janela.
+use super::*;
+
+#[derive(Default)]
+pub(super) struct Details {
+    pages: Vec<(Button, gtk::ScrolledWindow)>,
+    selected: usize,
+    open: bool,
+}
+impl Details {
+    pub(super) fn watch(&self, dirty: &Rc<Cell<bool>>) {
+        for (_, page) in &self.pages {
+            watch(page.upcast_ref(), dirty);
+        }
+    }
+}
+
+impl Ui {
+    pub(super) fn layout(&self, width: i32) {
+        let active = self.model.borrow().is_some();
+        let compact = self.context_panel.is_visible() && width < 1040;
+        self.body.set_visible(!compact);
+        self.context_panel.set_hexpand(compact);
+        self.nav_scroll
+            .set_visible(active && width >= 860 && !compact);
+        self.menu
+            .set_visible(active && !self.nav_scroll.is_visible());
+    }
+
+    /// Mantém os campos editáveis e a rolagem inclusive na volta de outra página.
+    pub(super) fn details(&self, parent: &Panel, title: &str) -> Panel {
+        let u = self;
+        let index = self.frames.borrow().last().unwrap().details.pages.len();
+        let opener = button(parent, title, cb!(u=>u.open_details(index)));
+        opener.set_tooltip_text(Some(&format!("{title} · Ctrl+Shift+P alterna o painel")));
+        let content = col();
+        for edge in ["margin-start", "margin-end", "margin-top", "margin-bottom"] {
+            content.set_property(edge, 6i32);
+        }
+        let page = gtk::ScrolledWindow::builder()
+            .vexpand(true)
+            .child(&content)
+            .build();
+        self.frames
+            .borrow_mut()
+            .last_mut()
+            .unwrap()
+            .details
+            .pages
+            .push((opener, page));
+        content
+    }
+
+    pub(super) fn detach_details(&self) {
+        self.context_panel.set_visible(false);
+        clear(&self.context_panel);
+        self.layout(self.win.width());
+    }
+    pub(super) fn close_details(&self) {
+        let trigger = self.frames.borrow_mut().last_mut().and_then(|frame| {
+            let d = &mut frame.details;
+            d.open = false;
+            d.pages.get(d.selected).map(|(w, _)| w.clone())
+        });
+        self.detach_details();
+        if let Some(w) = trigger {
+            w.grab_focus();
+        }
+    }
+    pub(super) fn toggle_details(&self) {
+        if self.context_panel.is_visible() {
+            self.close_details();
+        } else {
+            let index = self.frames.borrow().last().and_then(|f| {
+                let d = &f.details;
+                d.pages
+                    .iter()
+                    .position(|(w, _)| w.has_focus())
+                    .or_else(|| {
+                        d.pages
+                            .get(d.selected)
+                            .filter(|(w, _)| w.is_visible())
+                            .map(|_| d.selected)
+                    })
+                    .or_else(|| d.pages.iter().position(|(w, _)| w.is_visible()))
+            });
+            if let Some(i) = index {
+                self.open_details(i);
+            }
+        }
+    }
+    pub(super) fn restore_details(&self) {
+        let index = self
+            .frames
+            .borrow()
+            .last()
+            .and_then(|f| f.details.open.then_some(f.details.selected));
+        if let Some(i) = index {
+            self.open_details(i);
+        }
+    }
+    fn open_details(&self, index: usize) {
+        let (trigger, page) = {
+            let mut frames = self.frames.borrow_mut();
+            let Some(frame) = frames.last_mut() else {
+                return;
+            };
+            let d = &mut frame.details;
+            let Some(pair) = d.pages.get(index).cloned() else {
+                return;
+            };
+            d.open = true;
+            d.selected = index;
+            pair
+        };
+        let u = self;
+        let panel = &self.context_panel;
+        clear(panel);
+        let header = row();
+        let title = label(&header, &trigger.label().unwrap_or_default());
+        title.add_css_class("brand");
+        title.set_hexpand(true);
+        let close = button(&header, "Fechar", cb!(u=>u.close_details()));
+        panel.append(&header);
+        panel.append(&page);
+        panel.set_visible(true);
+        self.layout(self.win.width());
+        if !page.child_focus(gtk::DirectionType::TabForward) {
+            close.grab_focus();
+        }
+    }
+}

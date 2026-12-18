@@ -53,6 +53,10 @@ Abra **InstallApps** pelo menu ou por `~/.local/bin/installapps`. O pacote dispe
 
 Para atualizar, extraia o pacote novo e rode `./scripts/install.sh update` dentro dele. Use `./scripts/install.sh remove` para remover os arquivos instalados. O catálogo permanece em `$XDG_DATA_HOME/installapps` ou `~/.local/share/installapps`. Veja o [guia de instalação, atualização e remoção](docs/instalacao.md) para prefixos alternativos, instalação antiga sem registro e incompatibilidades de bibliotecas.
 
+## Usar o painel lateral
+
+A navegação reúne sete seções. Os botões no centro abrem detalhes à direita. Em janelas estreitas o painel ocupa a área de trabalho até você fechar. Os campos preservam as alterações durante a troca de painel.
+
 ## Testar
 Use usuário comum e porta 127.0.0.1:11434 livre. O driver exige bind exclusivo para o servidor Ollama descartável e falha se outro serviço estiver ativo. No Ubuntu 24.04 instale para os testes xvfb, xauth, dbus-x11, at-spi2-core, python3-pyatspi, python3-gi, gir1.2-gtk-4.0, x11-xkb-utils e xdotool. ImageMagick é opcional para capturas.
 

@@ -41,10 +41,12 @@ fn show(u: &Ui, p: Plan, versions: Vec<Vec<Revision>>, total: usize) {
             host(&p.host)
         ),
     );
-    label(
-        &b,
-        "O Distrobox ajuda a organizar dependências. Ele pode acessar sua pasta pessoal e outros recursos do sistema. Revise o script antes de executar.",
-    );
+    if p.steps.iter().any(|s| s.site.selected_box.is_some()) {
+        label(
+            &b,
+            "O Distrobox ajuda a organizar dependências. Ele pode acessar sua pasta pessoal e outros recursos do sistema. Revise o script antes de executar.",
+        );
+    }
     label(
         &b,
         "Confira o impacto, operações de rede e como atualizar ou remover. Os avisos são heurísticos e não garantem segurança.",
@@ -83,16 +85,18 @@ fn show(u: &Ui, p: Plan, versions: Vec<Vec<Revision>>, total: usize) {
         area(&c, "Código integral", &r.content.bash, false);
         label(&c, &r.sha256).set_selectable(true);
         let script = r.script;
-        button(
-            &c,
-            "Editar script",
-            cb!(u=>{let s=u.data().scripts.iter().find(|s|s.id==script).cloned();u.pop();editor::edit(&u,s,None)}),
-        );
-        button(
-            &c,
-            "Remover deste plano",
-            cb!(u,ids=>{let mut list=ids.clone();list.remove(i);u.pop();if !list.is_empty(){plan(&u,list)}}),
-        );
+        actions(&c, |buttons| {
+            button(
+                buttons,
+                "Editar script",
+                cb!(u=>{let s=u.data().scripts.iter().find(|s|s.id==script).cloned();u.pop();editor::edit(&u,s,None)}),
+            );
+            button(
+                buttons,
+                "Remover deste plano",
+                cb!(u,ids=>{let mut list=ids.clone();list.remove(i);u.pop();if !list.is_empty(){plan(&u,list)}}),
+            );
+        });
     }
     button(
         &b,

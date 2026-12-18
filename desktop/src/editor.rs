@@ -60,17 +60,24 @@ pub fn scripts(u: &Ui, focus: Option<Id>) {
     let search = entry(&b, "Buscar por nome ou descrição", "");
     search.set_widget_name("search");
     let m = u.data();
+    let panel = u.details(&b, "Filtros");
     let filter = choice(
-        &b,
+        &panel,
         "Filtro de compatibilidade",
         &["Todos", "Sem bloqueios", "Com bloqueios"],
         0,
     );
     let mut agents = vec!["Todos os agentes", "Sem agente"];
     agents.extend(m.agents.iter().map(|a| a.name.as_str()));
-    let by = choice(&b, "Filtrar por agente", &agents, 0);
+    let by = choice(&panel, "Filtrar por agente", &agents, 0);
+    let active = label(&b, "Filtros aplicados");
+    active.set_visible(false);
+    let show = cb!(filter,by=>active.set_visible(filter.selected()!=0||by.selected()!=0));
+    let refresh = show.clone();
+    filter.connect_selected_notify(move |_| refresh());
+    by.connect_selected_notify(move |_| show());
     button(
-        &b,
+        &panel,
         "Limpar filtros",
         cb!(search,filter,by=>{search.set_text("");filter.set_selected(0);by.set_selected(0)}),
     );
@@ -135,7 +142,7 @@ pub fn scripts(u: &Ui, focus: Option<Id>) {
             },
         );
         let r = row();
-        c.append(&r);
+
         button(&r, "Editar", cb!(u,s=>edit(&u,Some(s.clone()),None)));
         button(&r, "Versões", cb!(u=>versions(&u,script)));
         button(
@@ -154,9 +161,10 @@ pub fn scripts(u: &Ui, focus: Option<Id>) {
             "Arquivar",
             cb!(u=>u.confirm(&format!("Arquivar {} e remover dos grupos? O histórico permanece.",s.head.content.name),"Arquivar script",cb!(u=>u.change(Change::RemoveScript(script),|u|u.reset(1))))),
         );
+        wrap_actions(&c, &r);
     }
     let r = row();
-    b.append(&r);
+
     button(
         &r,
         "Adicionar a grupo",
@@ -172,6 +180,7 @@ pub fn scripts(u: &Ui, focus: Option<Id>) {
             w.set_active(false)
         }
     });
+    wrap_actions(&b, &r);
 }
 pub fn versions(u: &Ui, script: Id) {
     let id = u.data().profile.id;
@@ -272,12 +281,18 @@ pub fn edit(u: &Ui, s: Option<Script>, override_draft: Option<Draft>) {
         &b,
         "Prefira uma caixa ativa para dependências de usuário. Para Flatpak local escolha Ambiente atual. Sem caixa verificada o destino Distrobox fica pendente.",
     );
-    let ask = Button::with_label("Pedir à IA");
-    describe(&ask, "Pedir à IA");
-    b.append(&ask);
+    let ask = compact("Pedir à IA");
+    actions(&b, |r| {
+        r.append(&ask);
+        button(
+            r,
+            "Escolher caixa em Minha máquina",
+            cb!(u=>machine::show(&u)),
+        );
+    });
     let code = area(&b, "Escrever código Bash", "", true);
     let r = row();
-    b.append(&r);
+
     button(&r, "Desfazer", cb!(code=>code.buffer().undo()));
     button(&r, "Refazer", cb!(code=>code.buffer().redo()));
     button(
@@ -295,19 +310,22 @@ pub fn edit(u: &Ui, s: Option<Script>, override_draft: Option<Draft>) {
             })
         }
     });
-    heading(&b, "Onde pode rodar");
-    button(
-        &b,
-        "Escolher caixa em Minha máquina",
-        cb!(u=>machine::show(&u)),
-    );
+    wrap_actions(&b, &r);
+    let options = row();
+    let side = u.details(&options, "Compatibilidade");
     label(
-        &b,
+        &side,
         "Separe nomes por vírgula. Vazio significa Qualquer. Exemplos: ubuntu, x86_64, flatpak.",
     );
-    let distros = entry(&b, "Distribuições", "");
-    let arches = entry(&b, "Arquiteturas", "");
-    let requires = entry(&b, "Comandos necessários", "");
+    let distros = entry(&side, "Distribuições", "");
+    let arches = entry(&side, "Arquiteturas", "");
+    let requirements = u.details(&options, "Requisitos do sistema");
+    wrap_actions(&b, &options);
+    label(
+        &requirements,
+        "Liste executáveis separados por vírgula. Deixe vazio para não exigir comandos.",
+    );
+    let requires = entry(&requirements, "Comandos necessários", "");
     let base = s.as_ref().map(|s| s.head.clone());
     let mut a = ("Manual".into(), String::new());
     if let Some(d) = override_draft
@@ -327,8 +345,7 @@ pub fn edit(u: &Ui, s: Option<Script>, override_draft: Option<Draft>) {
         requires.set_text(&d.target.requires.join(", "));
         a = (d.author.clone(), d.bash.clone());
     }
-    let save = Button::with_label("Salvar versão");
-    describe(&save, "Salvar versão");
+    let save = compact("Salvar versão");
     save.add_css_class("primary");
     let dirty = u.watch(&save);
     dirty.set(override_draft.is_some());
@@ -352,7 +369,7 @@ pub fn edit(u: &Ui, s: Option<Script>, override_draft: Option<Draft>) {
         move |_| f()
     });
     button(
-        &b,
+        &side,
         "Usar ambiente escolhido",
         cb!(u,form=>{
         let Some(mut d)=form.read(&u)else{return};
@@ -424,14 +441,15 @@ fn assistant(u: &Ui, f: Form) {
         machine::share(&u,a,d.target.destination,facts.clone())
         }),
     );
+    let extra = u.details(&b, "Personalizar instruções");
     let pre = area(
-        &b,
+        &extra,
         "Exibir e editar nesta solicitação",
         &m.settings.preamble,
         true,
     );
     button(
-        &b,
+        &extra,
         "Restaurar",
         cb!(pre,u=>pre.buffer().set_text(&u.data().settings.preamble)),
     );

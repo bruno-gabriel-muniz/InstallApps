@@ -41,14 +41,14 @@ pub fn show(u: &Ui) {
         "Preencher manualmente · Detectar só o que eu escolher · Pular. Deixe em branco se não souber. Respostas e scripts podem repetir dados.",
     );
     button(&b, "Pular", cb!(u=>u.back()));
-    let detect = Button::with_label("Detectar neste computador");
-    describe(&detect, "Detectar neste computador");
+    let detect = compact("Detectar neste computador");
     b.append(&detect);
-    heading(&b, "Computador e sistema");
+    let system = u.details(&b, "Computador e sistema");
     let mut inputs = vec![];
     for (field, title, _) in FIELDS {
         let fact = ctx.facts.iter().find(|f| f.field == field);
-        let c = card(&b);
+        let c = col();
+        system.append(&c);
         let e = entry(&c, title, fact.map_or("", |f| &f.value));
         e.set_placeholder_text(Some("Não sei"));
         let stamp = Rc::new(Cell::new(fact.and_then(|f| f.detected_utc)));
@@ -65,7 +65,7 @@ pub fn show(u: &Ui) {
             ts.set(None);
             manual.set_text("Manual")
         });
-        button(&c, "Limpar", cb!(e=>e.set_text(""))).set_halign(gtk::Align::End);
+        button(&c, "Limpar", cb!(e=>e.set_text("")));
         inputs.push(Input {
             field,
             e,
@@ -175,9 +175,10 @@ fn collect(u: &Ui, inputs: Vec<Input>) {
         }else{label(&b,&format!("{title} · indisponível. Preencha manualmente."));}
         }
         button(&b,"Cancelar",cb!(d=>d.close()));
-        primary(&b,"Usar selecionados no formulário",cb!(d=>{
+        primary(&b,"Usar selecionados no formulário",cb!(d,u=>{
         for (i,w,e,v) in &values{if w.is_active(){i.e.set_text(&e.text());if e.text()==v.value{i.stamp.set(v.detected_utc);if let Some(t)=v.detected_utc{i.origin.set_text(&format!("Detectado em {}",time(t)))}}}}
-        d.close()
+        d.close();
+        if !u.context_panel.is_visible(){u.toggle_details();}
         }));d.present()
         })
         }),

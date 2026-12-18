@@ -17,7 +17,9 @@ mod help;
 mod machine;
 mod profiles;
 mod review;
+mod shortcuts;
 mod widgets;
+mod workspace;
 use widgets::*;
 
 const NAV: [&str; 7] = [
@@ -88,6 +90,7 @@ fn load(api: &Api, snap: Snapshot) -> Result<Model> {
     Ok(model)
 }
 struct Frame {
+    details: workspace::Details,
     request: Option<Rc<RefCell<Vec<Fact>>>>,
     root: gtk::ScrolledWindow,
     focus: Option<gtk::Widget>,
@@ -98,7 +101,9 @@ struct Frame {
 struct Shell {
     win: ApplicationWindow,
     nav: Panel,
+    nav_scroll: gtk::ScrolledWindow,
     body: Panel,
+    context_panel: Panel,
     foot: gtk::Label,
     message: gtk::Label,
     profile: Button,
@@ -178,8 +183,10 @@ fn main() {
             win,
             css,
             nav: b.object("nav").unwrap(),
+            nav_scroll: b.object("nav_scroll").unwrap(),
             menu: b.object("menu").unwrap(),
             body: b.object("body").unwrap(),
+            context_panel: b.object("context_panel").unwrap(),
             foot: b.object("foot").unwrap(),
             message: b.object("message").unwrap(),
             profile: b.object("profile").unwrap(),
@@ -227,58 +234,8 @@ impl Ui {
         u.activity.set_visible(false);
         u.profile.set_visible(false);
         u.menu.set_visible(false);
-        u.nav.set_visible(false);
-        let action = |name: &str, keys: &[&str], f: Box<dyn Fn()>| {
-            let a = gio::SimpleAction::new(name, None);
-            a.connect_activate(move |_, _| f());
-            u.win.add_action(&a);
-            u.win
-                .application()
-                .unwrap()
-                .set_accels_for_action(&format!("win.{name}"), keys);
-        };
-        action("quit", &["<Control>q"], Box::new(cb!(u=>u.win.close())));
-        action(
-            "help",
-            &["F1", "<Control>question", "<Control>slash"],
-            Box::new(cb!(u=>help::show(&u))),
-        );
-        help.set_action_name(Some("win.help"));
-        action("back", &["Escape", "<Alt>Left"], Box::new(cb!(u=>u.back())));
-        action(
-            "save",
-            &["<Control>s"],
-            Box::new(cb!(u=>{
-            let w=u.frames.borrow().last().and_then(|f|f.save.clone());
-            if let Some(w)=w.filter(|w|w.is_sensitive()){w.emit_clicked()}
-            })),
-        );
-        action(
-            "new",
-            &["<Control>n"],
-            Box::new(cb!(u=>{
-            if u.model.borrow().is_some(){u.guard(cb!(u=>match u.section.get(){2=>groups::edit(&u,None),3=>profiles::agent(&u,None),5=>profiles::name(&u,None),_=>editor::edit(&u,None,None)}))}
-            })),
-        );
-        action(
-            "find",
-            &["<Control>f"],
-            Box::new(
-                cb!(u=>if let Some(w)=find(&u.body.clone().upcast(),"search"){w.grab_focus();}),
-            ),
-        );
-        for (i, name) in NAV.iter().enumerate() {
-            let id = format!("page{i}");
-            action(
-                &id,
-                &[&format!("<Alt>{}", i + 1)],
-                Box::new(cb!(u=>if u.model.borrow().is_some(){u.go(i)})),
-            );
-            let w = Button::with_label(name);
-            describe(&w, name);
-            w.set_action_name(Some(&format!("win.{id}")));
-            u.nav.append(&w);
-        }
+        u.nav_scroll.set_visible(false);
+        shortcuts::install(u, help);
         let bottom = label(&u.nav, env!("CARGO_PKG_VERSION"));
         bottom.set_vexpand(true);
         bottom.set_valign(gtk::Align::End);
@@ -332,24 +289,10 @@ impl Ui {
         u.win.add_tick_callback({
             let u = u.clone();
             move |w, _| {
-                let active = u.model.borrow().is_some();
-                u.nav.set_visible(active && w.width() >= 860);
-                u.menu.set_visible(active && w.width() < 860);
+                u.layout(w.width());
                 glib::ControlFlow::Continue
             }
         });
-        for (key, rev) in [("F6", false), ("<Shift>F6", true)] {
-            action(
-                if rev { "previous" } else { "next" },
-                &[key],
-                Box::new(cb!(u=>{
-                let current=gtk::prelude::GtkWindowExt::focus(&u.win);
-                let regions=[u.profile.clone().upcast::<gtk::Widget>(),u.nav.clone().upcast(),u.body.clone().upcast()];
-                let i=regions.iter().position(|r|current.as_ref().is_some_and(|f|f==r||f.is_ancestor(r))).unwrap_or(0);
-                for j in 1..=3{let r=&regions[(i+if rev{3-j}else{j})%3];if r.is_visible()&&(r.grab_focus()||r.child_focus(gtk::DirectionType::TabForward)){break}}
-                })),
-            );
-        }
     }
     fn boot(&self) {
         self.busy.start();
@@ -423,6 +366,10 @@ impl Ui {
             m.profile.name.chars().take(20).collect::<String>()
         ));
         describe(&self.profile, "Perfil atual");
+        if let Some(text) = self.profile.child().and_downcast::<gtk::Label>() {
+            text.set_ellipsize(gtk::pango::EllipsizeMode::End);
+            text.set_max_width_chars(20);
+        }
         self.nav
             .last_child()
             .unwrap()
@@ -511,6 +458,11 @@ impl Ui {
         u.guard(cb!(u=>u.reset(i)))
     }
     fn reset(&self, i: usize) {
+        self.reset_to(i, None)
+    }
+    fn reset_to(&self, i: usize, script: Option<Id>) {
+        // Ao desmontar uma página, o GTK pode deixar o foco no viewport removido.
+        self.profile.grab_focus();
         self.frames.borrow_mut().clear();
         clear(&self.body);
         self.section.set(i);
@@ -520,6 +472,7 @@ impl Ui {
         let mut w = self.nav.first_child();
         for n in 0..7 {
             let x = w.unwrap();
+            x.update_state(&[gtk::accessible::State::Selected(Some(n == i))]);
             if n == i {
                 x.add_css_class("current")
             } else {
@@ -529,12 +482,15 @@ impl Ui {
         }
         match i {
             0 => profiles::home(self),
-            1 => editor::scripts(self, None),
+            1 => editor::scripts(self, script),
             2 => groups::groups(self),
             3 => profiles::agents(self),
             4 => review::history(self),
             5 => profiles::profiles(self),
             _ => profiles::preferences(self),
+        }
+        if script.is_none() {
+            self.body.child_focus(gtk::DirectionType::TabForward);
         }
     }
     fn page(&self, title: &str, subtitle: &str) -> Panel {
@@ -543,6 +499,7 @@ impl Ui {
         let u = self;
         let focus = gtk::prelude::GtkWindowExt::focus(&self.win);
         clear(&self.body);
+        self.detach_details();
         let root = gtk::ScrolledWindow::builder().vexpand(true).build();
         let b = col();
         b.set_margin_top(24);
@@ -557,6 +514,7 @@ impl Ui {
         label(&b, title).add_css_class("title");
         label(&b, subtitle).add_css_class("muted");
         self.frames.borrow_mut().push(Frame {
+            details: Default::default(),
             request: None,
             root,
             focus,
@@ -565,6 +523,13 @@ impl Ui {
             title: title.into(),
         });
         self.win.set_title(Some(&format!("{title} · InstallApps")));
+        let window = self.win.clone();
+        let page = b.clone();
+        glib::idle_add_local_once(move || {
+            if page.is_mapped() && gtk::prelude::GtkWindowExt::focus(&window).is_none() {
+                page.child_focus(gtk::DirectionType::TabForward);
+            }
+        });
         b
     }
     fn dirty(&self) -> bool {
@@ -575,6 +540,7 @@ impl Ui {
         let f = frames.last_mut().unwrap();
         f.save = Some(save.clone());
         watch(&f.root.clone().upcast(), &f.dirty);
+        f.details.watch(&f.dirty);
         f.dirty.clone()
     }
     fn guard(&self, f: impl Fn() + 'static) {
@@ -619,12 +585,15 @@ impl Ui {
         self.say("");
         let mut frames = self.frames.borrow_mut();
         let Some(f) = frames.pop() else { return };
+        self.detach_details();
         clear(&self.body);
         if let Some(parent) = frames.last() {
             self.body.append(&parent.root);
             self.win
                 .set_title(Some(&format!("{} · InstallApps", parent.title)))
         }
+        drop(frames);
+        self.restore_details();
         if let Some(w) = f.focus {
             w.grab_focus();
         }

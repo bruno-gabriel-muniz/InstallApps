@@ -42,11 +42,30 @@ pub fn home(u: &Ui) {
     );
     primary(&b, "Criar script", cb!(u=>editor::edit(&u,None,None))).set_halign(gtk::Align::Start);
     let c = card(&b);
-    heading(&c, &host(&m.host));
+    heading(
+        &c,
+        &format!(
+            "{} {} · {}{}",
+            m.host.distro,
+            m.host.version,
+            m.host.arch,
+            if m.host.container {
+                " · Em contêiner"
+            } else {
+                ""
+            }
+        ),
+    );
     let actions = row();
     c.append(&actions);
     button(&actions, "Minha máquina", cb!(u=>machine::show(&u)));
-    button(&actions, "Entender ambiente", cb!(u=>help::show(&u)));
+    let environment = u.details(&actions, "Detalhes do ambiente");
+    label(&environment, &host(&m.host));
+    label(
+        &environment,
+        "Ambiente atual executa no sistema em que você abriu o InstallApps. A caixa é verificada separadamente.",
+    );
+    button(&environment, "Entender ambiente", cb!(u=>help::show(&u)));
     if u.invite.replace(false) && m.context.facts.is_empty() {
         let i = card(&b);
         label(
@@ -75,6 +94,19 @@ pub fn home(u: &Ui) {
             cb!(u=>editor::edit(&u,None,Some(editor::example()))),
         );
     }
+    if !m.scripts.is_empty() {
+        heading(&b, "Scripts recentes");
+        let mut recent: Vec<_> = m.scripts.iter().collect();
+        recent.sort_by_key(|s| std::cmp::Reverse(s.head.created_utc));
+        for script in recent.into_iter().take(3) {
+            let s = script.clone();
+            button(
+                &b,
+                &format!("Editar · {}", s.head.content.name),
+                cb!(u=>editor::edit(&u,Some(s.clone()),None)),
+            );
+        }
+    }
     let mut groups = m.groups.clone();
     groups.sort_by_key(|g| {
         (
@@ -93,7 +125,9 @@ pub fn home(u: &Ui) {
             g.name.clone(),
         )
     });
-    heading(&b, "Grupos recentes");
+    if !groups.is_empty() {
+        heading(&b, "Grupos recentes");
+    }
     for g in groups {
         let c = card(&b);
         label(
@@ -143,8 +177,29 @@ pub fn profiles(u: &Ui) {
     button(&b, "Criar perfil", cb!(u=>name(&u,None)));
     button(&b, "Importar", cb!(u=>import(&u)));
     button(&b, "Exportar perfil ativo", cb!(u=>export(&u)));
+    button(&b, "Minha máquina", cb!(u=>machine::show(&u)));
+    let side = u.details(&b, "Detalhes do perfil");
+    let m = u.data();
+    heading(&side, &m.profile.name);
     label(
-        &b,
+        &side,
+        &format!(
+            "{} · {} · {}",
+            count_label(m.scripts.len(), "script"),
+            count_label(m.groups.len(), "grupo"),
+            count_label(m.agents.len(), "agente")
+        ),
+    );
+    label(&side, &host(&m.host));
+    label(
+        &side,
+        &format!(
+            "Caixa preferida · {}",
+            m.context.preferred_box.as_deref().unwrap_or("Nenhuma")
+        ),
+    );
+    label(
+        &side,
         "Viajam preferências, agentes, grupos e scripts ativos com versões. Contexto, caixa, arquivados, resultados e logs ficam aqui.",
     );
     u.task(
@@ -273,7 +328,17 @@ pub fn agents(u: &Ui) {
         );
         button(&c, "Editar agente", cb!(u=>agent(&u,Some(a.clone()))));
     }
-    button(&b, "Configurar pré-prompt", cb!(u=>u.go(6)));
+    let side = u.details(&b, "Instruções do perfil");
+    label(
+        &side,
+        if m.settings.use_preamble {
+            "Pré-prompt ativado"
+        } else {
+            "Pré-prompt desativado"
+        },
+    );
+    area(&side, "Pré-prompt", &m.settings.preamble, false);
+    button(&side, "Configurar pré-prompt", cb!(u=>u.go(6)));
 }
 pub fn provider(a: &Agent) -> String {
     match &a.provider {
@@ -306,6 +371,9 @@ pub fn agent(u: &Ui, a: Option<Agent>) {
     );
     let area = col();
     b.append(&area);
+    area.set_visible(kind.selected() == 1);
+    let fields = area.clone();
+    kind.connect_selected_notify(move |w| fields.set_visible(w.selected() == 1));
     let model = entry(&area, "Modelo", model);
     let get = Rc::new(move || Agent {
         id,
@@ -405,14 +473,16 @@ pub fn preferences(u: &Ui) {
     let notice = label(&b, "Não será enviado");
     notice.set_visible(!s.use_preamble);
     on.connect_toggled(move |w| notice.set_visible(!w.is_active()));
-    let p = area(&b, "Texto do pré-prompt", &s.preamble, true);
+    let side = u.details(&b, "Personalizar pré-prompt");
+    let p = area(&side, "Texto do pré-prompt", &s.preamble, true);
     button(
-        &b,
+        &side,
         "Restaurar texto original",
         cb!(p=>p.buffer().set_text(include_str!("../../core/src/preamble.txt").trim_end())),
     );
+    let execution = u.details(&b, "Limites de execução");
     let secs = entry(
-        &b,
+        &execution,
         "Tempo máximo por script em segundos",
         &s.timeout_secs.to_string(),
     );

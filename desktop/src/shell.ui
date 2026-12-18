@@ -15,8 +15,13 @@
     </object></child>
     <child><object class="GtkBox">
       <property name="vexpand">true</property>
-      <child><object class="GtkBox" id="nav"><property name="orientation">vertical</property><property name="spacing">8</property><style><class name="nav"/></style></object></child>
+      <child><object class="GtkScrolledWindow" id="nav_scroll">
+        <property name="hscrollbar-policy">never</property>
+        <property name="min-content-width">208</property>
+        <child><object class="GtkBox" id="nav"><property name="orientation">vertical</property><property name="spacing">8</property><style><class name="nav"/></style></object></child>
+      </object></child>
       <child><object class="GtkBox" id="body"><property name="orientation">vertical</property><property name="hexpand">true</property></object></child>
+      <child><object class="GtkBox" id="context_panel"><property name="orientation">vertical</property><property name="visible">false</property><style><class name="context-panel"/></style></object></child>
     </object></child>
     <child><object class="GtkLabel" id="message"><property name="wrap">true</property><property name="xalign">0</property><property name="max-width-chars">64</property><style><class name="message"/></style></object></child>
     <child><object class="GtkLabel" id="foot"><property name="xalign">0</property><property name="ellipsize">end</property><style><class name="foot"/></style></object></child>

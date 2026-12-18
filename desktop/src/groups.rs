@@ -126,13 +126,30 @@ pub fn groups(u: &Ui) {
             },
         );
         let r = row();
-        c.append(&r);
         button(&r, "Editar grupo", cb!(u,g=>edit(&u,Some(g.clone()))));
         button(
             &r,
             "Excluir grupo",
             cb!(u,g=>u.confirm(&format!("Excluir {}? Os scripts serão preservados.",g.name),"Excluir",cb!(u=>u.change(Change::RemoveGroup(id),|u|u.reset(2))))),
         );
+        let side = u.details(&r, "Detalhes do grupo");
+        heading(&side, &g.name);
+        label(
+            &side,
+            &format!(
+                "{} s por script · o plano mantém a primeira ocorrência.",
+                m.settings.timeout_secs
+            ),
+        );
+        for (i, member) in g.scripts.iter().enumerate() {
+            if let Some(script) = m.scripts.iter().find(|s| s.id == *member) {
+                label(
+                    &side,
+                    &format!("{}. {}", i + 1, editor::details(&script.head.content)),
+                );
+            }
+        }
+        wrap_actions(&c, &r);
         let render = cb!(u,queue,q,flag=>draw(&u,&queue,&q,true,&flag));
         let order = q.clone();
         w.connect_toggled(move |w| {

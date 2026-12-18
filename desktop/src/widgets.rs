@@ -7,6 +7,31 @@ pub fn col() -> Panel {
 pub fn row() -> Panel {
     Panel::new(gtk::Orientation::Horizontal, 8)
 }
+/// Ações conservam largura natural e passam para a linha seguinte quando necessário.
+pub fn actions(parent: &Panel, build: impl FnOnce(&Panel)) {
+    let items = row();
+    build(&items);
+    wrap_actions(parent, &items);
+}
+pub fn wrap_actions(parent: &Panel, items: &Panel) -> gtk::FlowBox {
+    let flow = gtk::FlowBox::builder()
+        .selection_mode(gtk::SelectionMode::None)
+        .min_children_per_line(1)
+        .max_children_per_line(12)
+        .column_spacing(4)
+        .row_spacing(4)
+        .hexpand(false)
+        .build();
+    while let Some(w) = items.first_child() {
+        items.remove(&w);
+        flow.insert(&w, -1);
+        if let Some(child) = w.parent() {
+            child.set_focusable(false);
+        }
+    }
+    parent.append(&flow);
+    flow
+}
 pub fn card(parent: &Panel) -> Panel {
     let b = col();
     b.add_css_class("card");
@@ -37,10 +62,29 @@ pub fn describe(w: &impl IsA<gtk::Widget>, s: &str) {
         .update_property(&[Property::Label(s), Property::Description(&tip)]);
 }
 pub fn button(b: &Panel, s: &str, f: impl Fn() + 'static) -> Button {
-    let w = Button::with_label(s);
-    describe(&w, s);
+    let w = compact(s);
     w.connect_clicked(move |_| f());
     b.append(&w);
+    w
+}
+pub fn compact(s: &str) -> Button {
+    let w = Button::with_label(s);
+    w.set_hexpand(false);
+    w.set_halign(gtk::Align::Start);
+    if ["Excluir", "Arquivar", "Apagar", "Descartar", "Interromper"]
+        .iter()
+        .any(|v| s.starts_with(v))
+    {
+        w.add_css_class("destructive");
+    }
+    if s.chars().count() > 36
+        && let Some(l) = w.child().and_downcast::<gtk::Label>()
+    {
+        l.set_wrap(true);
+        l.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+        l.set_max_width_chars(42);
+    }
+    describe(&w, s);
     w
 }
 pub fn primary(b: &Panel, s: &str, f: impl Fn() + 'static) -> Button {
@@ -52,7 +96,20 @@ pub fn entry(b: &Panel, s: &str, value: &str) -> Entry {
     let l = label(b, s);
     let w = Entry::new();
     w.set_text(value);
-    w.set_hexpand(true);
+    if !matches!(
+        s,
+        "Descrição" | "Destino da cópia" | "Arquivo do perfil" | "Preferências e restrições"
+    ) {
+        w.set_halign(gtk::Align::Start);
+        let width = if s.starts_with("Tempo máximo") {
+            8
+        } else if s.starts_with("Buscar") || s == "Pesquisar" {
+            38
+        } else {
+            26
+        };
+        w.set_max_width_chars(width);
+    }
     describe(&w, s);
     l.set_mnemonic_widget(Some(&w));
     b.append(&w);
@@ -69,6 +126,7 @@ pub fn choice(b: &Panel, s: &str, items: &[&str], i: usize) -> gtk::DropDown {
     let l = label(b, s);
     let w = gtk::DropDown::from_strings(items);
     w.set_selected(i as u32);
+    w.set_halign(gtk::Align::Start);
     describe(&w, s);
     l.set_mnemonic_widget(Some(&w));
     b.append(&w);
@@ -88,7 +146,12 @@ pub fn area(b: &Panel, s: &str, value: &str, editable: bool) -> gtk::TextView {
     l.set_mnemonic_widget(Some(&w));
     let scroll = gtk::ScrolledWindow::builder()
         .child(&w)
-        .min_content_height(if editable { 154 } else { 110 })
+        .min_content_height(match s {
+            "Escrever código Bash" => 260,
+            "Saída ampliada" => 420,
+            _ if editable => 154,
+            _ => 110,
+        })
         .hexpand(true)
         .build();
     b.append(&scroll);

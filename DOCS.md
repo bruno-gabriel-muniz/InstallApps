@@ -55,6 +55,21 @@ Cada quadro retém seus widgets durante a navegação interna. Saídas de worker
 |S15, S16|Tema, pré-prompt, tempo e ajuda pesquisável|
 |S17|Contexto opcional, detecção D09, edição, apagar D02|
 
+### Organização da interface
+
+A navegação de 208 px inclui a seção ativa e a identificação do sistema e da versão. O perfil fica no cabeçalho. O centro recebe o espaço livre. Um botão de detalhes monta uma única área lateral de cerca de 340 px, com cabeçalho, fechamento e rolagem própria. Cada quadro mantém os campos, o disparador e a rolagem de cada painel. Fechar devolve o foco ao botão. Abaixo de 1040 px o painel aberto ocupa a área de trabalho. Abaixo de 860 px o Menu substitui a navegação. As medidas são lógicas. Botões de ação têm largura natural e grupos usam GtkFlowBox. Navegação mantém o realce em toda a linha.
+
+|Área|Detalhes sob demanda|
+|---|---|
+|S01|Gerenciadores e informações do ambiente, com acesso à ajuda|
+|S02–S05|Filtros, compatibilidade, requisitos e instruções temporárias da IA. O destino e os bloqueios continuam no fluxo central.|
+|S06–S07|Ordem, requisitos dos membros e tempo por passo. A fila continua editável no centro.|
+|S08|Instruções do perfil. Modelo e teste de conexão aparecem ao escolher Ollama.|
+|S13–S14 e S17|Dados do perfil e da cópia. Minha máquina permite revisar e editar o contexto opcional no painel Computador e sistema.|
+|S15–S16|Personalização do pré-prompt e limite de execução. Ajuda local pesquisável.|
+
+### Atalhos
+
 Alt+1…7 abre seções. F1, Ctrl+? ou Ctrl+/ abre ajuda. Ctrl+N cria, Ctrl+S salva, Ctrl+F procura. Ctrl+Q sai. F6 e Shift+F6 alternam regiões. Tab e Shift+Tab percorrem controles. Enter ativa, Espaço marca, setas escolhem opções. Esc e Alt+← voltam. Ctrl+C, Ctrl+V, Ctrl+Z e Ctrl+Shift+Z usam edição nativa.
 
 ### Ensaio de caixa
@@ -113,6 +128,6 @@ A medição é uma execução local, sujeita a variações em caminhos dependent
 - Com leitor de tela e alto contraste, percorrer modais, conferir leitura da posição na fila, estados e retorno do foco. Redimensionar durante a edição, testar ampliação e o arraste físico. O teste automático usa o teclado.
 - Em instalação Ollama de teste, confirmar modelo local sem contexto automático. Nunca usar dados pessoais para o diagnóstico.
 
-### Diferenças conhecidas em relação ao desenho
+### Limitações de interface
 
-A apresentação atual usa cartões em sequência em várias telas, inclusive detalhes de scripts e versões. Não implementa em toda a aplicação o painel lateral de 320 px, as barras de ação fixas e a restauração completa de seleção e rolagem. O seletor de tema tem prévia imediata em lista. Alguns controles ainda usam ajuda genérica, erros no rodapé e navegação Tab. A inspeção mostra bloqueios e avisos em conjunto. Conflitos preservam o formulário, sem tela dedicada para comparar e recarregar. A escolha de caixa exige conferência humana de integração e manutenção. Não há atestado de processamento exclusivamente local do Ollama.
+A restauração de seleção e rolagem não se estende a recargas de catálogo. O seletor de tema tem prévia imediata em lista. Alguns controles usam ajuda genérica e erros no rodapé. A inspeção mostra bloqueios e avisos juntos. Conflitos preservam o formulário, sem tela dedicada para comparar e recarregar. A escolha de caixa exige conferência humana de integração e manutenção. Não há atestado de processamento exclusivamente local do Ollama.
