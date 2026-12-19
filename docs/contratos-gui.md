@@ -12,7 +12,7 @@ O [contrato aprovado](../core/src/contracts.rs) e a [referência do consumidor](
 
 Implementada pela porta BoxCreator. A prévia local verifica nome, runtime, digest, presença da imagem e espaço quando disponível. Após confirmação, a fachada revalida e consome o plano uma vez. O adaptador limita a aquisição e a criação a 900 segundos e verifica nome, ID, rótulo, imagem e estado parado. Falhas podem deixar resíduos. A operação não inicia a caixa nem registra instalação.
 
-A integração foi ensaiada com executáveis simulados. A implementação segue [distrobox-create 1.8.1.2](https://github.com/89luca89/distrobox/blob/1.8.1.2/distrobox-create) e [podman pull](https://docs.podman.io/en/latest/markdown/podman-pull.1.html). A versão e as restrições estão no [guia de instalação](instalacao.md). A execução real em máquina descartável permanece pendente.
+A integração foi ensaiada com executáveis simulados. A implementação segue [distrobox-create 1.8.1.2](https://github.com/89luca89/distrobox/blob/1.8.1.2/distrobox-create) e [podman pull](https://docs.podman.io/en/latest/markdown/podman-pull.1.html). A verificação compara o campo `.ID` de [imagem](https://docs.podman.io/en/v5.4.2/markdown/podman-image-inspect.1.html) e [contêiner](https://docs.podman.io/en/v5.4.2/markdown/podman-container-inspect.1.html) com as identidades esperadas. A versão e as restrições estão no [guia de instalação](instalacao.md). A execução real em máquina descartável permanece pendente.
 
 ## S03, S09 e S17 · Vínculo por script
 

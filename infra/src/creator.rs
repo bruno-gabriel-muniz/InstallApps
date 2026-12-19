@@ -144,7 +144,7 @@ impl Linux {
                 "image",
                 "inspect",
                 "--format",
-                "{{.Id}} {{range .RepoDigests}}{{.}} {{end}}",
+                "{{.ID}} {{range .RepoDigests}}{{.}} {{end}}",
                 &spec.image,
             ]),
             None,
@@ -165,9 +165,21 @@ impl Linux {
             .into_iter()
             .find(|b| b.name == spec.name && !b.running)
             .ok_or_else(unavailable)?;
-        let result=query(self.runtime().args(["container","inspect","--format",r#"{{.Id}} {{.Name}} {{.State.Status}} {{index .Config.Labels "manager"}} {{.Image}}"#,&b.container_id]),None)?;
+        let format =
+            r#"{{.ID}} {{.Name}} {{.State.Status}} {{index .Config.Labels "manager"}} {{.Image}}"#;
+        let result = query(
+            self.runtime()
+                .args(["container", "inspect", "--format", format, &b.container_id]),
+            None,
+        )?;
         let words = result.split_whitespace().collect::<Vec<_>>();
-        if !matches!(words.as_slice(),[id,name,"created"|"configured"|"exited"|"stopped","distrobox",image] if *id==b.container_id && *name==b.name && *image==image_id)
+        let [id, name, state, "distrobox", image] = words.as_slice() else {
+            return Err(unavailable());
+        };
+        if *id != b.container_id
+            || *name != b.name
+            || *image != image_id
+            || !matches!(*state, "created" | "configured" | "exited" | "stopped")
             || self.image_id(spec)? != image_id
         {
             return Err(unavailable());

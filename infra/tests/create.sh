@@ -22,10 +22,12 @@ case $1 in
  ps) if [[ -f created ]]; then echo "$id nova created"; fi ;;
  container)
    if [[ $2 == exists ]]; then [[ -f conflict || -f created ]]; exit; fi
+   [[ $3 == --format && $4 == '{{.ID}} '* ]]
    [[ $2 == inspect && ${!#} == "$id" ]]
    if [[ -f wrong ]]; then echo wrong; else echo "$id nova created distrobox $id"; fi ;;
  image)
    if [[ $2 == exists ]]; then [[ -f local ]]; exit; fi
+   [[ $3 == --format && $4 == '{{.ID}} '* ]]
    [[ $2 == inspect && ${!#} == "$image" && -f local ]]
    echo "$id $image" ;;
  pull) [[ $2 == "$image" && $# == 2 ]]; touch local ;;
