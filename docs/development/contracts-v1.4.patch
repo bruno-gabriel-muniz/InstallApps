@@ -1,0 +1,156 @@
+--- a/core/src/contracts.rs
++++ b/core/src/contracts.rs
+@@ -307,11 +307,83 @@
+     pub blockers: Vec<String>,
+     pub warnings: Vec<String>,
+ }
++/// Operação solicitada para uma revisão ativa.
++#[derive(serde::Serialize, serde::Deserialize, Debug, Default, Clone, Copy, PartialEq, Eq)]
++pub enum Operation {
++    /// Instala o aplicativo.
++    #[default]
++    Install,
++    /// Verifica o estado atual executando o Bash revisado.
++    Check,
++    /// Solicita a remoção do aplicativo.
++    Uninstall,
++}
++/// Interface declarada do Bash. A declaração não garante seu comportamento.
++#[derive(serde::Serialize, serde::Deserialize, Debug, Default, Clone, Copy, PartialEq, Eq)]
++#[serde(deny_unknown_fields)]
++pub enum ScriptCapabilities {
++    /// Instalação com zero argumentos.
++    #[default]
++    Legacy,
++    /// Instalação explícita e operações opcionais.
++    FlagsV1 {
++        /// A revisão aceita `--check`.
++        check: bool,
++        /// A revisão aceita `--uninstall`.
++        uninstall: bool,
++    },
++}
++/// Declaração portátil vinculada ao ID e ao SHA-256 do Bash revisado.
++#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, PartialEq, Eq)]
++#[serde(deny_unknown_fields)]
++pub struct CapabilityDeclaration {
++    /// Revisão à qual a declaração pertence.
++    pub revision: Id,
++    /// Hash dos bytes exatos do Bash.
++    pub sha256: String,
++    /// Protocolo e operações declarados.
++    pub capabilities: ScriptCapabilities,
++}
++/// Estado local das capacidades de uma revisão.
++#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, PartialEq, Eq)]
++pub struct RevisionCapabilities {
++    /// Declaração da revisão. Sem registro explícito, usa Legacy.
++    pub declaration: CapabilityDeclaration,
++    /// Confirmação local para a declaração exata.
++    pub locally_confirmed: bool,
++}
++/// Pedido individual vinculado à revisão esperada do script ativo.
++#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
++pub struct OperationRequest {
++    /// Identidade do script ativo.
++    pub script: Id,
++    /// Revisão ativa apresentada ao consumidor.
++    pub expected_revision: Id,
++    /// Operação solicitada.
++    pub operation: Operation,
++}
++/// Seleção fechada dos argumentos posicionais enviados ao Bash.
++#[derive(serde::Serialize, serde::Deserialize, Debug, Default, Clone, Copy, PartialEq, Eq)]
++pub enum Invocation {
++    /// Zero argumentos.
++    #[default]
++    NoArguments,
++    /// Um argumento literal `--install`.
++    Install,
++    /// Um argumento literal `--check`.
++    Check,
++    /// Um argumento literal `--uninstall`.
++    Uninstall,
++}
+ #[derive(serde::Serialize, serde::Deserialize, Debug, PartialEq, Eq, Clone)]
+ pub struct Step {
+     pub revision: Revision,
+     pub site: ExecutionSite,
+     pub check: Check,
++    /// Operação efetiva vinculada ao digest.
++    pub operation: Operation,
++    /// Argumentos derivados pela fachada e vinculados ao digest.
++    pub invocation: Invocation,
+ }
+ /// Plano transitório produzido localmente. digest vincula perfil, geração, ambiente e passos.
+ #[derive(serde::Serialize, serde::Deserialize, Debug, PartialEq, Eq, Clone)]
+@@ -349,6 +421,12 @@
+     pub script: Id,
+     pub revision: Id,
+     pub destination: Destination,
++    /// Operação vinculada ao passo. Resultados antigos representam instalação.
++    #[serde(default)]
++    pub operation: Operation,
++    /// Invocação vinculada ao passo. Resultados antigos usam zero argumentos.
++    #[serde(default)]
++    pub invocation: Invocation,
+     pub status: Status,
+     pub code: Option<i32>,
+     pub log: String,
+@@ -523,6 +601,26 @@
+     ) -> Result<Check>;
+     /// Resolve IDs de scripts ativos em ordem, elimina repetições e registra um plano efêmero.
+     fn plan(&self, profile: Id, scripts: &[Id]) -> Result<Plan>;
++    /// Consulta as capacidades de uma revisão pertencente ao script do perfil.
++    fn capabilities(&self, profile: Id, script: Id, revision: Id) -> Result<RevisionCapabilities>;
++    /// Declara as capacidades da revisão ativa e revoga a confirmação anterior.
++    fn declare_capabilities(
++        &self,
++        profile: Id,
++        generation: u64,
++        script: Id,
++        declaration: CapabilityDeclaration,
++    ) -> Result<Snapshot>;
++    /// Confirma a declaração exata da revisão ativa após conferência humana local.
++    fn confirm_capabilities(
++        &self,
++        profile: Id,
++        generation: u64,
++        script: Id,
++        declaration: CapabilityDeclaration,
++    ) -> Result<Snapshot>;
++    /// Planeja uma operação individual. Executar qualquer operação exige consentimento.
++    fn plan_operation(&self, profile: Id, request: OperationRequest) -> Result<Plan>;
+     /// Consome aprovação válida, revalida o plano e registra o resultado mesmo em falha parcial.
+     fn execute(
+         &self,
+@@ -545,6 +643,9 @@
+ pub struct Portable {
+     pub data: Library,
+     pub versions: Vec<Revision>,
++    /// Declarações das revisões incluídas, sem a confirmação local.
++    #[serde(default)]
++    pub capabilities: Vec<CapabilityDeclaration>,
+ }
+ /// Unidade de escrita validada. A revisão é incluída somente quando existe nova versão.
+ #[derive(serde::Serialize, serde::Deserialize, Debug, PartialEq, Eq, Clone)]
+@@ -567,6 +668,19 @@
+     fn save(&self, write: Write) -> Result<Snapshot>;
+     /// Recupera o histórico imutável de um script do perfil.
+     fn versions(&self, profile: Id, script: Id) -> Result<Vec<Revision>>;
++    /// Lê a declaração e a confirmação local de uma revisão do perfil, se existirem.
++    fn revision_capabilities(
++        &self,
++        profile: Id,
++        revision: Id,
++    ) -> Result<Option<RevisionCapabilities>>;
++    /// Grava o estado da revisão e incrementa a geração em uma única transação.
++    fn set_revision_capabilities(
++        &self,
++        profile: Id,
++        generation: u64,
++        capabilities: &RevisionCapabilities,
++    ) -> Result<Snapshot>;
+     /// Carrega o contexto privado local, se existir.
+     fn local_context(&self, profile: Id) -> Result<Option<LocalContext>>;
+     /// Substitui ou remove o contexto local e incrementa a geração na mesma transação.
