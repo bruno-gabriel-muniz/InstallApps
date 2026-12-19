@@ -87,7 +87,20 @@ cargo install cargo-llvm-cov --version 0.9.4 --locked
 
 Consulte `coverage/summary.txt`, `coverage/report.txt` e `coverage/workspace.lcov`. Veja a [configuração da CI](../../.github/workflows/linux.yml).
 
-A CI no Ubuntu 24.04 fixa Rust e cargo-llvm-cov, compila a documentação e executa scripts/coverage.sh. A medição usa show-env para instrumentar os pacotes, os testes e o binário executado sob AT-SPI. O relatório agrupa LF e LH de cada arquivo LCOV, com todas as linhas de produção, inclusive a GUI. A tabela report.txt permite conferir a soma global. Ausência de instrumentação ou de execução faz falhar. Metas são 95% no núcleo, 90% em infra e 85% no conjunto. Não há piso isolado no desktop. A CI publica os artefatos mesmo em falha. Para investigar uma falha compare o nome do caso e a árvore AT-SPI exibida com a tela esperada, reproduza o comando localmente e adicione regressão antes da correção.
+A CI no Ubuntu 24.04 fixa Rust e cargo-llvm-cov, compila a documentação e executa `scripts/coverage.sh`. A medição usa `show-env` para instrumentar os pacotes, os testes e o binário executado sob AT-SPI. O relatório agrupa LF e LH de cada arquivo LCOV, com todas as linhas de produção, inclusive a GUI. A tabela `report.txt` permite conferir a soma global. Metas são 95% no núcleo, 90% em infra e 85% no conjunto. Não há piso isolado no desktop. A CI publica os artefatos mesmo em falha.
+
+As jornadas principal e v0.3 usam o binário instrumentado e gravam perfis `installapps-gtk-principal-*.profraw` e `installapps-gtk-v03-*.profraw` no diretório indicado por `LLVM_PROFILE_FILE`. O script exige pelo menos um perfil não vazio de cada jornada antes de produzir o relatório. Ambas encerram o aplicativo pelo atalho Ctrl+Q e conferem a saída com código zero. O encerramento forçado fica no tratamento de falhas e no cenário que simula a interrupção do processo. O ensaio com Distrobox simulado usa uma compilação própria com fixtures e é verificado à parte.
+
+Na retomada da GUI v0.3, a jornada original passou sob AT-SPI e não produziu perfil LLVM, pois finalizava o aplicativo com SIGTERM. Com a compilação da retomada, a mesclagem somente dos perfis Rust registrou 37,75% no workspace e 4,08% no desktop, reproduzindo aproximadamente os 37,91% e 4,09% reportados. Esses percentuais baixos medem principalmente a execução dos testes Rust. Para investigar ocorrências futuras, confirme os perfis de cada jornada e compare LH com e sem os perfis GTK usando os mesmos objetos instrumentados.
+
+O relatório local da retomada usou Rust 1.100.1, cargo-llvm-cov 0.9.4 e GTK 4.14.5. Com o mesmo binário, a jornada GTK principal elevou a cobertura do workspace a 86,30% e a do desktop a 81,73%. A tabela inclui também os perfis da jornada v0.3.
+
+|Área|Linhas cobertas / medidas|Cobertura|
+|---|---:|---:|
+|Core|1213 / 1255|96,65%|
+|Infra|1848 / 2007|92,08%|
+|Desktop|4874 / 5387|90,48%|
+|Workspace|7935 / 8649|91,74%|
 
 ## Evidência local da alpha.1
 

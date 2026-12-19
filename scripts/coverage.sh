@@ -7,9 +7,23 @@ test -n "${LLVM_PROFILE_FILE:?}"
 cargo llvm-cov clean --workspace
 cargo test --workspace --locked
 cargo build --locked -p installapps
-export INSTALLAPPS_BIN="${CARGO_TARGET_DIR:-$PWD/target}/debug/installapps"
-./scripts/test-e2e.sh
-INSTALLAPPS_GUI_V03=1 ./scripts/test-e2e.sh
+export INSTALLAPPS_BIN="${CARGO_LLVM_COV_TARGET_DIR:?}/debug/installapps"
+unset INSTALLAPPS_PACKAGE INSTALLAPPS_FIXTURE
+profile_dir=${LLVM_PROFILE_FILE%/*}
+run_gtk_journey() {
+  local journey=$1 v03=$2 profile
+  local prefix="$profile_dir/installapps-gtk-$journey-"
+  LLVM_PROFILE_FILE="$prefix%p-%m.profraw" INSTALLAPPS_GUI_V03="$v03" ./scripts/test-e2e.sh
+  for profile in "$prefix"*.profraw; do
+    if [[ -s $profile ]]; then
+      return 0
+    fi
+  done
+  echo "Jornada GTK $journey sem perfil LLVM. Confira o binário instrumentado e o encerramento do aplicativo." >&2
+  return 1
+}
+run_gtk_journey principal ''
+run_gtk_journey v03 1
 cargo llvm-cov report --lcov --output-path coverage/workspace.lcov
 cargo llvm-cov report | tee coverage/report.txt
 awk '

@@ -1434,6 +1434,8 @@ def gui_v03():
         refocus()
         seen("Novo script")
     print("Explorar, métodos, editor e distribuições OK",flush=True)
+    key("ctrl+q")
+    assert app.wait(5)==0
 
 def box_journey():
     from pathlib import Path
