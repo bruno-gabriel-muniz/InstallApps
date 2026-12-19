@@ -104,6 +104,19 @@ O relatório local da retomada usou Rust 1.100.1, cargo-llvm-cov 0.9.4 e GTK 4.1
 |Desktop|4874 / 5387|90,48%|
 |Workspace|7935 / 8649|91,74%|
 
+## Evidência local dos contratos v1.3
+
+A revisão `930ea1f` passou em 72 testes Rust. O ensaio que requer Distrobox real permaneceu ignorado. Passaram também rustfmt, Clippy, compilação, Rustdoc, instalação temporária do release e as três jornadas GTK. A verificação nativa usou libflatpak 1.14.6 e AppStream em diretórios temporários. Uma conferência adicional da API Flatpak atualizou metadados de um repositório OSTree local assinado. Os testes OCI usaram respostas simuladas e socket Unix isolado.
+
+O relatório final reúne os perfis LLVM das jornadas principal e v0.3. Uma tentativa anterior parou em `refuse_unsupported_or_changed_runtime_before_effect` com `Process` em vez de `Unavailable`. A repetição integral passou com as mesmas asserções.
+
+| Área | Linhas cobertas / medidas | Cobertura |
+|---|---:|---:|
+| Core | 1478 / 1530 | 96,60% |
+| Infra | 3529 / 3839 | 91,92% |
+| Desktop | 4874 / 5387 | 90,48% |
+| Workspace | 9881 / 10756 | 91,87% |
+
 ## Evidência local da alpha.1
 
 Ubuntu 24.04 x86_64 em contêiner, GTK 4.14.5, Git CLI, Rust 1.100.1 e cargo-llvm-cov 0.9.4. A execução local da GUI v0.2 com contratos v1.2 teve 41 testes Rust aprovados e um ensaio optativo com Distrobox real ignorado. Passaram compilação de release, Clippy, rustfmt, Rustdoc, instalação em prefixo temporário e validação do lançador com GIO. O ensaio AT-SPI com Xvfb também passou com o pacote extraído, incluindo reabertura do histórico arquivado e remoção com preservação dos dados. A sessão virtual avisou que DRI3 não estava disponível e registrou avisos transitórios do cache AT-SPI. O driver concluiu com renderização Cairo. Esses resultados locais foram registrados em `ee4c9d2` e não atestam a execução da CI remota.
