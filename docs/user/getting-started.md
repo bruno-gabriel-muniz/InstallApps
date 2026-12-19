@@ -52,6 +52,19 @@ Se o nome não estiver na biblioteca, use **Criar a partir da pesquisa**. A pesq
 
 Em **F1**, abra **Buscar aplicativos** e siga **Leia também · Preparar instalação** para consultar os métodos. Para criar uma caixa, abra **Buscar distribuição e versão** e siga o link para **Inserir referência manual**.
 
+## Operações dos novos scripts
+
+O pré-prompt padrão orienta a IA a produzir scripts com quatro operações. O gerador Flatpak do InstallApps segue o mesmo padrão.
+
+| Operação | Efeito esperado |
+|---|---|
+| Sem argumentos ou `--install` | Instala o aplicativo. Repetir a operação deve preservar instalações e dados existentes. |
+| `--check` | Verifica os requisitos, a compatibilidade e a instalação no destino, sem fazer alterações. |
+| `--uninstall` | Remove apenas o que o script consegue atribuir à sua instalação. Quando isso não for possível, o script explica a limitação e indica que a remoção automática falhou. |
+| `--help` | Mostra as operações e seus efeitos. |
+
+A revisão da biblioteca executa o script sem argumentos. Scripts antigos continuam funcionando dessa forma e podem oferecer operações diferentes. As flags acima são uma convenção para os novos scripts, por isso leia a versão integral antes de executá-la, mesmo para `--check`. Se precisar usar uma operação oferecida pelo script, depois de revisar o código execute-o no terminal do destino com a flag correspondente, por exemplo `bash ./script-revisado.sh --check`. O botão **Verificar** do editor examina sintaxe e requisitos sem rodar o conteúdo do script.
+
 ## Navegar pela biblioteca
 
 Em **Scripts**, combine a busca com os filtros de agente e compatibilidade. Se o item aberto sair da lista, o detalhe fecha. Os itens marcados para o lote continuam selecionados mesmo após **Limpar busca e filtros**. Confira a contagem antes de revisar.
@@ -95,7 +108,7 @@ Para experimentar a IA, cadastre um agente em **Agentes** e abra **Pedir à IA**
 3. **Conferência** — Leia o texto integral, inclusive o código e o objetivo, antes de copiar ou enviar. Retire dados pessoais e segredos. Se mudar o destino ou os dados, confira a nova prévia.
 4. **Proposta** — Compare as diferenças e edite o código. **Usar no editor** transfere a proposta e o destino para o rascunho. Salvar e executar continuam sendo decisões separadas.
 
-Se precisar cadastrar outro agente, use **Gerenciar agentes** no editor e volte ao rascunho. Perfis existentes conservam o pré-prompt salvo.
+Se precisar cadastrar outro agente, use **Gerenciar agentes** no editor e volte ao rascunho. Perfis novos recebem o pré-prompt padrão atualizado. Perfis existentes conservam o texto salvo.
 
 No modo **Manual**, a cópia pode ficar no histórico da área de transferência e o serviço em que você colar o texto aplicará suas próprias regras. No modo **Ollama**, o aplicativo se conecta a `127.0.0.1:11434` e exige o nome exato de um modelo já instalado. Não baixa modelos. A conexão local não comprova processamento offline. O envio automático recusa o bloco de dados selecionados. Refaça o pedido sem esses dados.
 

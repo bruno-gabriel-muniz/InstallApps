@@ -289,6 +289,26 @@ fn approve(p: Plan) -> Consent {
     }
 }
 #[test]
+fn new_profiles_get_lifecycle_preamble_and_saved_customizations_are_kept() {
+    let spy = Spy::default();
+    let app = spy.app();
+    let snapshot = app.create("Perfil").unwrap();
+    let profile = snapshot.data.profile.id;
+    let mut settings = snapshot.data.settings;
+    for operation in ["--install", "--check", "--uninstall", "--help"] {
+        assert!(
+            settings.preamble.contains(operation),
+            "Operação ausente no pré-prompt padrão: {operation}"
+        );
+    }
+    settings.preamble = "Orientação personalizada".into();
+    settings.use_preamble = false;
+    app.apply(profile, snapshot.generation, Change::Preferences(settings.clone()))
+        .unwrap();
+    assert_eq!(spy.app().open(profile).unwrap().data.settings, settings);
+}
+
+#[test]
 fn only_authorized_fields_and_no_traffic() {
     let spy = Spy::default();
     let app = spy.app();
@@ -846,7 +866,7 @@ fn discovery_flows_keep_profile_unchanged_and_image_can_reach_review() {
     assert!(
         draft
             .bash
-            .contains("'flathub' 'app/org.example.Editor/x86_64/stable'")
+            .contains("remote='flathub' ref='app/org.example.Editor/x86_64/stable'")
     );
     assert_eq!(draft.target.arches, ["x86_64"]);
     assert_eq!(draft.target.destination, Destination::Direct);
