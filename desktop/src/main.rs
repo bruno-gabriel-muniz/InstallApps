@@ -13,6 +13,7 @@ use std::{
 macro_rules! cb {($($v:ident),+ => $e:expr)=>{{$(let $v=$v.clone();)+ move ||{ $e }}}}
 mod creation;
 mod editor;
+mod explore;
 mod groups;
 mod help;
 mod machine;
@@ -24,7 +25,10 @@ mod workspace;
 use shortcuts::Command;
 use widgets::*;
 
-const NAV: [&str; 7] = [
+const EXPLORE: usize = 7;
+// Os índices preservam os atalhos já usados pelos perfis.
+const MENU: [usize; 8] = [0, EXPLORE, 1, 2, 3, 4, 5, 6];
+const NAV: [&str; 8] = [
     "Início",
     "Scripts",
     "Grupos",
@@ -32,6 +36,7 @@ const NAV: [&str; 7] = [
     "Histórico",
     "Perfis e arquivos",
     "Preferências",
+    "Explorar",
 ];
 type Api = Arc<dyn InstallApps>;
 #[derive(Clone)]
@@ -271,7 +276,8 @@ impl Ui {
             let u = u.clone();
             move |_| {
                 let (d, b) = u.dialog("Menu");
-                for (i, n) in NAV.iter().enumerate() {
+                for i in MENU {
+                    let n = NAV[i];
                     button(&b, n, cb!(d,u=>{d.close();u.go(i)}));
                 }
                 d.present()
@@ -508,7 +514,7 @@ impl Ui {
             theme(&self.css, m.settings.theme)
         }
         let mut w = self.nav.first_child();
-        for n in 0..7 {
+        for n in MENU {
             let x = w.unwrap();
             x.update_state(&[gtk::accessible::State::Selected(Some(n == i))]);
             if n == i {
@@ -525,9 +531,10 @@ impl Ui {
             3 => profiles::agents(self),
             4 => review::history(self),
             5 => profiles::profiles(self),
+            EXPLORE => explore::show(self),
             _ => profiles::preferences(self),
         }
-        if script.is_none() {
+        if script.is_none() && i != EXPLORE {
             self.body.child_focus(gtk::DirectionType::TabForward);
         }
     }

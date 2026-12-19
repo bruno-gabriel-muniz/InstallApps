@@ -21,6 +21,7 @@ cargo build --workspace --locked
 cargo doc --workspace --no-deps --locked
 cargo test --workspace --locked
 ./scripts/test-e2e.sh
+INSTALLAPPS_GUI_V03=1 ./scripts/test-e2e.sh
 ./scripts/test-boxes.sh
 ```
 
@@ -47,6 +48,8 @@ INSTALLAPPS_PACKAGE="$PWD/target/installapps-linux-$(uname -m).tar.gz" ./scripts
 ## Acessibilidade e validação
 
 Em S07 e na fila de S06, Alt+↑ e Alt+↓ funcionam com foco em um controle da linha. O teste de regressão reproduziu a ausência de movimento e verifica os títulos numerados antes de confirmar o plano deduplicado. A mudança preserva o foco no item. As paletas possuem teste de luminância relativa sRGB com razão mínima 4,5 para os pares de texto definidos.
+
+A jornada `INSTALLAPPS_GUI_V03=1` cria um perfil temporário e scripts de exemplo, confere o painel vazio, os filtros, a entrada inválida, o foco, os métodos e o retorno à consulta. A cobertura inclui essa jornada em uma segunda sessão Xvfb.
 
 Em S03, `editor_navigation` reduz a janela para 1040 × 540. O driver rola as colunas, exige deslocamento do conteúdo e compara os retângulos AT-SPI das ações e dos títulos antes e depois. Os controles fixos precisam continuar dentro da respectiva coluna.
 

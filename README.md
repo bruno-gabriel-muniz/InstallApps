@@ -14,7 +14,7 @@ Criei o InstallApps para organizar esse trabalho. Ele reúne scripts Bash, peque
 
 ## O que dá para fazer na alpha
 
-- **Organizar scripts por perfil.** Separe, por exemplo, os aplicativos de trabalho dos que você está testando. Na biblioteca, procure por nome ou descrição e filtre por compatibilidade.
+- **Organizar scripts por perfil.** Separe, por exemplo, os aplicativos de trabalho dos que você está testando. Em [Explorar](docs/user/getting-started.md#explorar-aplicativos), procure por nome, descrição ou ID e escolha se quer revisar um script salvo, escrever outro ou pedir ajuda à IA. Em Scripts, filtre por compatibilidade.
 - **Comparar versões.** Se mudou os comandos de instalação de um editor de texto, abra o histórico do script para ver a diferença. Você pode recuperar uma versão anterior e editá-la sem perder as demais.
 - **Montar grupos.** Reúna o editor, o terminal e outras ferramentas em um grupo chamado *Desenvolvimento*. Ajuste a ordem e revise a fila. Se dois grupos incluírem o mesmo script, só a primeira ocorrência entra no plano.
 - **Conferir o que aconteceu.** O histórico de execuções mostra a versão usada, o destino e a saída de cada passo. Isso ajuda a investigar uma falha, mas não comprova que o aplicativo continua instalado.

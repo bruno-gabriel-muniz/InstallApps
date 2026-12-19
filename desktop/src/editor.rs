@@ -456,6 +456,15 @@ fn fill_target(u: &Ui, f: &Form, probe: &machine::Probe, origin: &gtk::Label) {
     });
 }
 pub fn edit(u: &Ui, s: Option<Script>, override_draft: Option<Draft>) {
+    editor(u, s, override_draft, None);
+}
+pub(super) fn prepare(u: &Ui, name: &str, ask: bool) {
+    let form = editor(u, None, None, Some(name));
+    if ask {
+        assistant(u, form, &format!("Instalar {name}"));
+    }
+}
+fn editor(u: &Ui, s: Option<Script>, override_draft: Option<Draft>, seed: Option<&str>) -> Form {
     let m = u.data();
     let b = u.page(
         if s.is_none() {
@@ -466,7 +475,7 @@ pub fn edit(u: &Ui, s: Option<Script>, override_draft: Option<Draft>) {
         "Confira destino, requisitos e código. Salvar uma versão não instala nada.",
     );
     b.set_spacing(8);
-    let name = entry(&b, "Nome", "");
+    let name = entry(&b, "Nome", seed.unwrap_or_default());
     name.set_halign(gtk::Align::Fill);
     name.grab_focus();
     let description = entry(&b, "Descrição", "");
@@ -654,7 +663,7 @@ pub fn edit(u: &Ui, s: Option<Script>, override_draft: Option<Draft>) {
     };
     let id = m.profile.id;
     ask.connect_clicked({
-        let f = cb!(u,form=>assistant(&u,form.clone()));
+        let f = cb!(u,form=>assistant(&u,form.clone(),""));
         move |_| f()
     });
     for field in [&form.distros, &form.arches] {
@@ -703,10 +712,12 @@ pub fn edit(u: &Ui, s: Option<Script>, override_draft: Option<Draft>) {
         }
     })));
     save.connect_clicked({
+        let form = form.clone();
         let u = u.clone();
         move |_| save_draft(&u, &form, script, false)
     });
     wrap_actions(side.actions(), &commands);
+    form
 }
 
 fn save_draft(u: &Ui, form: &Form, script: Id, review_after: bool) {
@@ -730,12 +741,17 @@ fn save_draft(u: &Ui, form: &Form, script: Id, review_after: bool) {
     )
 }
 
-fn assistant(u: &Ui, f: Form) {
-    let Some(d) = f.read(u) else { return };
+fn assistant(u: &Ui, f: Form, objective: &str) {
+    if objective.is_empty() && f.read(u).is_none() {
+        return;
+    }
     let m = u.data();
     let b=u.page("1 de 4 · Pedido","Na próxima etapa você escolhe se quer informar o destino ao agente. O nome da caixa fica neste computador.");
-    b.identify(&d.name);
-    let goal = area(&b, "O que deseja instalar ou mudar?", "", true);
+    b.identify(&f.name.text());
+    let goal = area(&b, "O que deseja instalar ou mudar?", objective, true);
+    if !objective.is_empty() {
+        goal.grab_focus();
+    }
     u.watch_text(&goal);
     let agents = agents_list(&b, &m, selected(&m, &f.agent).map(|a| a.id));
     button(&b, "Cadastrar agente", cb!(u=>profiles::agent(&u,None)));
@@ -743,7 +759,7 @@ fn assistant(u: &Ui, f: Form) {
         &b,
         "Destino do pedido",
         &["Ambiente atual", "Distrobox"],
-        usize::from(d.target.destination == Destination::Distrobox),
+        usize::from(f.destination() == Some(Destination::Distrobox)),
     );
     let on = check(&b, "Usar pré-prompt", m.settings.use_preamble);
     let facts = Rc::new(RefCell::new(Vec::<Fact>::new()));

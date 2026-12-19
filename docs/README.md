@@ -7,6 +7,7 @@
 | Ver se posso usar no meu Linux | [Requisitos e compatibilidade](user/installation.md#requisitos-e-compatibilidade) |
 | Compilar, instalar ou remover | [Instalação por usuário e manutenção](user/installation.md) |
 | Criar um perfil e testar sem instalar nada | [Primeiros passos com um comando que só imprime uma mensagem](user/getting-started.md) |
+| Buscar um script ou preparar um novo | [Explorar aplicativos](user/getting-started.md#explorar-aplicativos) |
 | Escolher entre o sistema principal e uma caixa | [Ambientes de execução](user/getting-started.md#escolher-onde-executar) |
 | Saber o que vai para a IA | [Agentes e privacidade](user/getting-started.md#agentes-e-privacidade) |
 | Investigar um erro | [Diagnóstico da alpha](user/troubleshooting.md) |

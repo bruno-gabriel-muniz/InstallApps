@@ -9,6 +9,7 @@ Cada quadro retém seus widgets durante a navegação interna. Saídas de worker
 |Telas|Intenção e diálogos|
 |---|---|
 |S00, S01|Criar ou reabrir, experimentar sem salvar, acessar grupos e última execução|
+|Explorar|Pesquisa local por nome, descrição e ID. Escolha explícita da revisão, de S03 ou de S04.|
 |S02, S03|Filtrar, selecionar, editar, salvar, atribuir D01, arquivar D02, acrescentar D03, proteger edição D08|
 |S04, S05|Pedido, compartilhamento explícito, conferência, proposta editável, diferenças, versões e restauração D02|
 |S06, S07|Selecionar grupos, ordenar fila e membros, excluir D02|
@@ -28,6 +29,7 @@ A navegação de 208 px inclui a seção ativa e a identificação do sistema e 
 
 |Área|Detalhes sob demanda|
 |---|---|
+|Explorar|O índice normaliza caixa e acentos no perfil aberto. Ordena por igualdade, prefixo, trecho do nome e termos, sem inferir vínculos. A área contextual vazia recebe os métodos somente ao selecionar um resultado. Ctrl+F foca a busca, ↑ e ↓ movem o foco, Enter abre a ficha e Esc fecha a ficha antes de limpar. O catálogo externo depende da [proposta v1.3](contracts-v1.3-proposal.md).|
 |S01|Gerenciadores e informações do ambiente, com acesso à ajuda|
 |S02–S05|A busca e os filtros ficam no centro de S02. A ficha da direita mostra agente, versão, requisitos e verificação. A seleção de lote é independente dos filtros. S03 monta Bash e requisitos à direita. Distribuições e arquiteturas dividem uma linha. Usar ambiente escolhido e Verificar ficam juntos acima de Salvar versão e Revisar instalação. S05 lista o histórico sem ocupar a direita. S05-D mostra uma revisão imutável com Git e SHA-256 no centro, código e diferenças na direita.|
 |S06–S07|Ordem, requisitos dos membros e tempo por passo. A fila editável no centro antecipa duplicatas antes do plano.|
@@ -49,6 +51,7 @@ S04-B começa sem dados marcados e fica entre o pedido e a conferência mesmo co
 |Teclas|Efeito|
 |---|---|
 |Alt+1…7|Início, Scripts, Grupos, Agentes, Histórico, Perfis e arquivos, Preferências|
+|Alt+8|Explorar. A nova seção fica entre Início e Scripts e conserva os atalhos das sete seções anteriores.|
 |Alt+←, Esc|Voltar. Esc prioriza seletor, diálogo ou painel e respeita a proteção de edição.|
 |Ctrl+F, Ctrl+,|Buscar na tela atual e abrir Preferências, respectivamente|
 |F1, Ctrl+/, Ctrl+?|F1 abre a ajuda pesquisável. Ctrl+/ abre o artigo de atalhos. Ctrl+? continua disponível em ABNT2 e US.|

@@ -47,12 +47,13 @@ Para as [jornadas de integração](infra/tests/journeys.rs), rode `cargo test --
 
 ## Interface GTK
 
-[Instruções de desktop](desktop/AGENTS.md) · [Jornadas GTK](docs/development/interfaces.md#jornadas-gtk) · [Galeria v0.2](docs/development/gallery.md) · `cargo test --locked -p installapps`
+[Instruções de desktop](desktop/AGENTS.md) · [Jornadas GTK](docs/development/interfaces.md#jornadas-gtk) · [Galeria local](docs/development/gallery.md) · `cargo test --locked -p installapps`
 
-Para conferir o desenho aprovado por Bruno, consulte a tela em `screens/` e a imagem em `assets/` do pacote local `installapps-gui-v0.2/specifications/gui/`, quando disponível. O [pacote textual](docs/prompts/installapps-gui-v0.2/README.md) preserva as especificações. Gere a galeria da implementação localmente.
+Para a GUI v0.3, consulte os [quatro protótipos aprovados](docs/prompts/gui-v0.3/CODEX.md) e as [lacunas contratuais](docs/development/contracts-v1.3-proposal.md). Para a v0.2, consulte a tela em `screens/` e a imagem em `assets/` do pacote local `installapps-gui-v0.2/specifications/gui/`, quando disponível. O [pacote textual](docs/prompts/installapps-gui-v0.2/README.md) preserva as especificações. Gere a galeria da implementação localmente.
 
 | Telas | Em `desktop/src` | Ações da fachada | Teste complementar |
 |---|---|---|---|
+| Explorar | `explore`, `workspace`, `editor`, `review` | open, plan, compose | `INSTALLAPPS_GUI_V03=1 ./scripts/test-e2e.sh` |
 | S00–01, S08, S13–15 | `profiles` | create, apply, probe, export, preview, import | `offline`, `contrast` |
 | S02–05, S05-D | `editor`, `machine::share` em S04-B, `editor::confer` em S04-C | compose, generate, parse, resolve_draft, collect_site, inspect, apply, versions | `attribution_tracks_the_original_proposal` |
 | S06–07 | `groups` | apply, plan | `move_only_selected` |

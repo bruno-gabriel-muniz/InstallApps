@@ -1156,6 +1156,109 @@ def interruption():
     wait(lambda:not still_running(pid),10)
     assert not os.path.exists(os.environ["HOME"]+"/fixture.pid")
 
+def size(width,height):
+    x("windowsize",window,str(width),str(height))
+    wait(lambda:next(w for w in all_nodes() if w.getRoleName()=="frame").queryComponent().getSize()==(width,height))
+
+def matrix(state,theme,control,side=False):
+    for width,height in [(1440,960),(1280,720),(1024,768),(800,600)]:
+        size(width,height)
+        if width>=1040:
+            in_column(control,1 if side else 0,"push button")
+        else:
+            present="Área contextual" if side else "Área principal"
+            absent="Área principal" if side else "Área contextual"
+            wait(lambda:all(w.name!=absent for w in all_nodes()))
+            left,top,w,h=bounds(present)
+            a,b,c,d=bounds(control,"push button")
+            assert left<=a and a+c<=left+w and c>0 and d>0,(control,(left,w),(a,c))
+            if width<860:
+                seen("Menu")
+        if os.getenv("CAPTURE"):
+            time.sleep(.2)
+            capture(window,f"v03-{state}-{theme}-{width}")
+    size(1440,960)
+
+def gui_v03():
+    launch()
+    seen("Criar perfil")
+    type_text("Bruno")
+    press("Criar perfil")
+    seen("Criar script")
+    size(1440,960)
+    key("alt+8")
+    wait(lambda:focused().name=="Buscar aplicativos")
+    contains("catálogo de pacotes")
+    type_text("a"*81)
+    contains("até 80 caracteres")
+    assert not any(w.name=="Criar a partir da pesquisa" for w in all_nodes())
+    key("Escape")
+    wait(lambda:focused().queryText().characterCount==0)
+    script("YouTube no navegador","true")
+    script("VS Code","printf exemplo")
+    for previous,theme in [(None,"grafite"),("Grafite","papel"),("Papel","oceano")]:
+        print("Explorar · "+theme,flush=True)
+        if previous:
+            key("alt+7")
+            go(previous)
+            key("Down")
+            key("ctrl+s")
+            seen("Preferências salvas.")
+        key("alt+8")
+        wait(lambda:focused().name=="Buscar aplicativos")
+        type_text("Y")
+        seen("YouTube no navegador")
+        assert seen("Área contextual").childCount==0
+        matrix("01",theme,"YouTube no navegador")
+        key("ctrl+f")
+        key("ctrl+a")
+        type_text("VS Code")
+        key("Down")
+        wait(lambda:focused().name=="VS Code")
+        key("Up")
+        wait(lambda:focused().name=="Buscar aplicativos")
+        key("Return")
+        seen("Preparar instalação")
+        contains("Versão Git")
+        wait(lambda:focused().name=="Script da biblioteca")
+        matrix("02",theme,"Preparar instalação",True)
+        if theme=="grafite":
+            press("Preparar instalação")
+            seen("Confirmar instalação…")
+            key("alt+Left")
+            wait(lambda:focused().name=="Preparar instalação")
+            key("Escape")
+            wait(lambda:focused().name=="VS Code")
+            key("Escape")
+            wait(lambda:focused().name=="Buscar aplicativos" and focused().queryText().characterCount==0)
+            select("Todas as fontes",1)
+            key("ctrl+f")
+            type_text("Novo")
+            seen("Nenhum script encontrado com esses filtros.")
+            assert not any(w.name=="Criar a partir da pesquisa" for w in all_nodes())
+            select("Biblioteca",-1)
+            select("Disponibilidade",2)
+            press("Criar a partir da pesquisa")
+            press("Preparar instalação")
+            field=go("Nome").queryText()
+            assert field.getText(0,field.characterCount)=="Novo",field.getText(0,field.characterCount)
+            assert go("Escrever código Bash").queryText().characterCount==0
+            key("alt+Left")
+            wait(lambda:focused().name=="Preparar instalação")
+            go("Escrever um script")
+            key("Up")
+            wait(lambda:focused().name=="Pedir à IA")
+            press("Preparar instalação")
+            goal=go("O que deseja instalar ou mudar?")
+            assert goal.queryText().getText(0,-1)=="Instalar Novo"
+            press("Preparar solicitação")
+            contains("Escolha ou cadastre um agente.")
+            key("alt+Left")
+            seen("Criar script")
+            key("alt+Left")
+            wait(lambda:focused().name=="Preparar instalação")
+    print("Explorar, métodos e retorno OK",flush=True)
+
 def box_journey():
     from pathlib import Path
     root=Path(os.environ["INSTALLAPPS_FIXTURE"])
@@ -1322,6 +1425,8 @@ if __name__=="__main__":
     try:
         if os.getenv("INSTALLAPPS_FIXTURE"):
             box_journey()
+        elif os.getenv("INSTALLAPPS_GUI_V03"):
+            gui_v03()
         else:
             main()
         print("AT-SPI OK")

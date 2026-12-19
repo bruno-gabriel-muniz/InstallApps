@@ -9,6 +9,7 @@ cargo test --workspace --locked
 cargo build --locked -p installapps
 export INSTALLAPPS_BIN="${CARGO_TARGET_DIR:-$PWD/target}/debug/installapps"
 ./scripts/test-e2e.sh
+INSTALLAPPS_GUI_V03=1 ./scripts/test-e2e.sh
 cargo llvm-cov report --lcov --output-path coverage/workspace.lcov
 cargo llvm-cov report | tee coverage/report.txt
 awk '

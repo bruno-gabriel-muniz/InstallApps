@@ -32,6 +32,18 @@ Em uma janela estreita, **Ctrl+Shift+P** alterna entre o formulário e o painel 
 
 **Cuidado com outros scripts.** O Bash pode acessar seus arquivos e a rede. Interromper uma execução pode deixar alterações parciais. O InstallApps não desfaz essas alterações.
 
+## Explorar aplicativos
+
+Abra **Explorar** com **Alt+8** e digite parte do nome, da descrição ou do ID de um script do perfil. A busca funciona sem rede, desde a primeira letra e mesmo sem acentos. Use os filtros de origem e disponibilidade para separar versões salvas de novos rascunhos. Com **Ctrl+F**, volte à busca. Use as setas e **Enter** para abrir os detalhes. **Esc** fecha os detalhes e depois limpa a pesquisa.
+
+Em **Como deseja instalar?**, escolha um método e clique em **Preparar instalação**.
+
+- **Script da biblioteca** abre a revisão da versão salva do item selecionado. Confira o destino e o código antes de autorizar.
+- **Escrever um script** abre um rascunho com o nome preenchido. Se já existe um script com esse nome, escolha outro nome para a nova entrada ou edite o original em Scripts.
+- **Pedir à IA** abre um objetivo editável. Você ainda escolhe o agente e os dados que deseja compartilhar.
+
+Se o nome não estiver na biblioteca, use **Criar a partir da pesquisa**. A pesquisa livre serve para começar um rascunho. Mesmo com Flatpak detectado, esta versão ainda não consulta os catálogos de pacotes. Preparar mantém o controle com você sobre o que salvar, enviar e executar.
+
 ## Navegar pela biblioteca
 
 Em **Scripts**, combine a busca com os filtros de agente e compatibilidade. Se o item aberto sair da lista, o detalhe fecha. Os itens marcados para o lote continuam selecionados mesmo após **Limpar busca e filtros**. Confira a contagem antes de revisar.

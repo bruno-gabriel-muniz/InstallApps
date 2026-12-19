@@ -26,6 +26,7 @@ impl Page {
         let headings = col();
         headings.set_spacing(2);
         headings.set_hexpand(true);
+        headings.set_valign(gtk::Align::Center);
         header.append(&headings);
         let text = label(&headings, title);
         text.add_css_class("title");
@@ -131,6 +132,22 @@ impl Ui {
 
     /// Mantém os campos editáveis e a rolagem inclusive na volta de outra página.
     pub(super) fn details(&self, parent: &Panel, title: &str) -> Page {
+        self.detail_control(parent, title).1
+    }
+    pub(super) fn result(&self, parent: &Panel, title: &str, subtitle: &str) -> (Button, Page) {
+        let (opener, page) = self.detail_control(parent, title);
+        opener.set_halign(gtk::Align::Fill);
+        opener.add_css_class("result");
+        let text = col();
+        text.set_spacing(4);
+        let name = label(&text, title);
+        name.add_css_class("brand");
+        label(&text, subtitle).add_css_class("muted");
+        opener.set_child(Some(&text));
+        opener.update_relation(&[gtk::accessible::Relation::LabelledBy(&[name.upcast_ref()])]);
+        (opener, page)
+    }
+    fn detail_control(&self, parent: &Panel, title: &str) -> (Button, Page) {
         let u = self;
         let index = self.frames.borrow().last().unwrap().details.pages.len();
         let opener = button(parent, title, cb!(u=>u.open_details(index)));
@@ -143,8 +160,8 @@ impl Ui {
             .unwrap()
             .details
             .pages
-            .push((opener, page.clone()));
-        page
+            .push((opener.clone(), page.clone()));
+        (opener, page)
     }
 
     /// Área complementar montada de início no desktop. Em janela estreita o

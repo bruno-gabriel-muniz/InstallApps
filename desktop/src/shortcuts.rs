@@ -1,7 +1,7 @@
 //! Comandos da janela. Os atalhos de edição ficam a cargo do GTK.
 use super::*;
 
-pub const GUIDE: &str = "Alt+1…7 abre as seções na ordem do menu. Ctrl+, abre Preferências. F1 e Ctrl+/ ou Ctrl+? abrem esta ajuda. Ctrl+F busca. Tab e Shift+Tab percorrem controles. F6 e Shift+F6 alternam áreas. Esc fecha o painel ou volta. Alt+← volta. Enter ativa e Espaço marca. Ctrl+N cria, Ctrl+S salva, F2 edita o nome do item em foco e F5 atualiza. Ctrl+Enter revisa a seleção. Ctrl+Shift+A abre o pedido à IA. Ctrl+Shift+P alterna detalhes. Alt+↑ e Alt+↓ ordenam a fila. Ctrl+A seleciona tudo. Ctrl+C, Ctrl+X e Ctrl+V copiam, recortam e colam. Ctrl+Z desfaz e Ctrl+Shift+Z refaz (Ctrl+Y quando aceito pelo campo). Ctrl+Q sai.";
+pub const GUIDE: &str = "Alt+1…7 abre as seções de Início a Preferências. Alt+8 abre Explorar. Ctrl+, abre Preferências. F1 e Ctrl+/ ou Ctrl+? abrem esta ajuda. Ctrl+F busca. Tab e Shift+Tab percorrem controles. F6 e Shift+F6 alternam áreas. Esc fecha o painel ou volta. Alt+← volta. Enter ativa e Espaço marca. Ctrl+N cria, Ctrl+S salva, F2 edita o nome do item em foco e F5 atualiza. Ctrl+Enter revisa a seleção. Ctrl+Shift+A abre o pedido à IA. Ctrl+Shift+P alterna detalhes. Alt+↑ e Alt+↓ ordenam a fila. Ctrl+A seleciona tudo. Ctrl+C, Ctrl+X e Ctrl+V copiam, recortam e colam. Ctrl+Z desfaz e Ctrl+Shift+Z refaz (Ctrl+Y quando aceito pelo campo). Ctrl+Q sai.";
 
 // Nenhum comando deste catálogo aceita um botão de confirmação ou execução.
 #[derive(Clone, Copy)]
@@ -90,7 +90,8 @@ pub(super) fn install(u: &Ui, help: Button) {
         Box::new(cb!(u=>help::shortcuts(&u))),
     );
     help.set_action_name(Some("win.help"));
-    for (i, name) in NAV.iter().enumerate() {
+    for i in MENU {
+        let name = NAV[i];
         let id = format!("page{i}");
         action(
             &id,
@@ -123,7 +124,12 @@ pub(super) fn install(u: &Ui, help: Button) {
                 }
                 node=w.parent();
             }
-            if u.context_panel.is_visible(){u.close_details()}else{u.back()}
+            if u.context_panel.is_visible(){
+                u.close_details()
+            }else if let Some(w)=find(u.body.upcast_ref(),"search").and_downcast::<Entry>()
+                && w.has_css_class("catalog-search") && !w.text().is_empty(){
+                w.set_text("");w.grab_focus();
+            }else{u.back()}
         })),
     );
     action(
