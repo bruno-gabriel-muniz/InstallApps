@@ -1,7 +1,7 @@
 # Core
 
 - Keep use cases synchronous and independent of GTK and concrete adapters.
-  Route effects through the six existing ports.
+  Route effects through the seven existing ports.
 - Enforce profile scope, generation and revision checks in the facade.
   Invalidate stale plans and consume consent once per reviewed plan.
 - Compose only authorized fields. Keep proposal, save and execution separate.
