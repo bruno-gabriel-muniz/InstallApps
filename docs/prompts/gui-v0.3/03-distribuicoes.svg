@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="960" viewBox="0 0 1440 960" role="img"><title>InstallApps · Escolher distribuição</title><desc>Protótipo estático em português. Exemplos simulados no tema Oceano.</desc>
+<rect x="0" y="0" width="1440" height="960" rx="0" fill="#081c29" stroke="none" stroke-width="1"/>
+<rect x="0" y="54" width="1440" height="1" rx="0" fill="#365667" stroke="none" stroke-width="1"/>
+<rect x="0" y="924" width="1440" height="1" rx="0" fill="#365667" stroke="none" stroke-width="1"/>
+<rect x="16" y="10" width="34" height="34" rx="9" fill="#10171c" stroke="none" stroke-width="1"/>
+<path d="M20 32 l13 -7 13 7 -13 7 Z" fill="#33776e" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M20 27 l13 -7 13 7 -13 7 Z" fill="#50a591" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M20 22 l13 -7 13 7 -13 7 Z" fill="#84dcc4" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M30 22 l3 2 4 -3" fill="none" stroke="#081c29" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="62" y="33" font-family="DejaVu Sans" font-size="17" fill="#f0f7fa" font-weight="700">InstallApps</text>
+<rect x="183" y="7" width="94" height="40" rx="9" fill="#10171c" stroke="#8ea6b2" stroke-width="1"/>
+<text x="199" y="32" font-family="DejaVu Sans" font-size="15" fill="#f0f7fa" font-weight="400">Bruno  ▾</text>
+<rect x="1326" y="7" width="102" height="40" rx="9" fill="#10171c" stroke="#8ea6b2" stroke-width="1"/>
+<text x="1342" y="32" font-family="DejaVu Sans" font-size="15" fill="#f0f7fa" font-weight="400">Ajuda  F1</text>
+<text x="24" y="95" font-family="DejaVu Sans" font-size="15" fill="#f0f7fa" font-weight="400">Início</text>
+<text x="24" y="147" font-family="DejaVu Sans" font-size="15" fill="#f0f7fa" font-weight="400">Explorar</text>
+<rect x="12" y="171" width="184" height="44" rx="10" fill="#f1bd73" stroke="none" stroke-width="1"/>
+<text x="24" y="199" font-family="DejaVu Sans" font-size="15" fill="#30200e" font-weight="700">Scripts</text>
+<text x="24" y="251" font-family="DejaVu Sans" font-size="15" fill="#f0f7fa" font-weight="400">Grupos</text>
+<text x="24" y="303" font-family="DejaVu Sans" font-size="15" fill="#f0f7fa" font-weight="400">Agentes</text>
+<text x="24" y="355" font-family="DejaVu Sans" font-size="15" fill="#f0f7fa" font-weight="400">Histórico</text>
+<text x="24" y="407" font-family="DejaVu Sans" font-size="15" fill="#f0f7fa" font-weight="400">Perfis e arquivos</text>
+<text x="24" y="459" font-family="DejaVu Sans" font-size="15" fill="#f0f7fa" font-weight="400">Preferências</text>
+<text x="18" y="886" font-family="DejaVu Sans" font-size="15" fill="#b0cad8" font-weight="400">Bazzite</text>
+<text x="18" y="906" font-family="DejaVu Sans" font-size="14" fill="#b0cad8" font-weight="400">0.1.0-alpha.1</text>
+<rect x="220" y="67" width="594" height="845" rx="11" fill="#17394c" stroke="none" stroke-width="1"/>
+<rect x="826" y="67" width="594" height="845" rx="11" fill="#102b3c" stroke="none" stroke-width="1"/>
+<rect x="244" y="89" width="91" height="40" rx="9" fill="#10171c" stroke="#8ea6b2" stroke-width="1"/>
+<text x="260" y="114" font-family="DejaVu Sans" font-size="15" fill="#f0f7fa" font-weight="400">‹  Voltar</text>
+<text x="362" y="118" font-family="DejaVu Sans" font-size="24" fill="#f0f7fa" font-weight="700">Criar ambiente</text>
+<rect x="244" y="148" width="546" height="1" rx="0" fill="#365667" stroke="none" stroke-width="1"/>
+<text x="244" y="190" font-family="DejaVu Sans" font-size="16" fill="#f0f7fa" font-weight="700">Nome da caixa</text>
+<rect x="244" y="204" width="546" height="48" rx="8" fill="#081c29" stroke="#7693a3" stroke-width="1"/>
+<text x="259" y="234" font-family="DejaVu Sans" font-size="17" fill="#f0f7fa" font-weight="400">desenvolvimento</text>
+<text x="244" y="298" font-family="DejaVu Sans" font-size="16" fill="#f0f7fa" font-weight="700">Distribuição e versão</text>
+<rect x="244" y="312" width="546" height="48" rx="8" fill="#081c29" stroke="#f1bd73" stroke-width="2"/>
+<circle cx="267" cy="333" r="8" stroke="#b0cad8" fill="none" stroke-width="2"/>
+<path d="M273 339 l7 7" fill="none" stroke="#b0cad8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="293" y="342" font-family="DejaVu Sans" font-size="17" fill="#f0f7fa" font-weight="400">Ubuntu</text>
+<text x="244" y="409" font-family="DejaVu Sans" font-size="18" fill="#f0f7fa" font-weight="700">Imagens da distribuição</text>
+<rect x="244" y="429" width="546" height="80" rx="10" fill="#19272f" stroke="#f1bd73" stroke-width="2"/>
+<text x="262" y="460" font-family="DejaVu Sans" font-size="17" fill="#f1bd73" font-weight="700">Ubuntu 24.04 LTS</text>
+<text x="262" y="486" font-family="DejaVu Sans" font-size="15" fill="#b0cad8" font-weight="400">Docker Official Image · Ubuntu</text>
+<text x="754" y="477" font-family="DejaVu Sans" font-size="22" fill="#f1bd73" font-weight="400">✓</text>
+<rect x="244" y="521" width="546" height="80" rx="10" fill="#10171c" stroke="none" stroke-width="2"/>
+<text x="262" y="552" font-family="DejaVu Sans" font-size="17" fill="#f0f7fa" font-weight="700">Ubuntu 22.04 LTS</text>
+<text x="262" y="578" font-family="DejaVu Sans" font-size="15" fill="#b0cad8" font-weight="400">Docker Official Image · Ubuntu</text>
+<text x="754" y="569" font-family="DejaVu Sans" font-size="22" fill="#b0cad8" font-weight="400">›</text>
+<text x="244" y="651" font-family="DejaVu Sans" font-size="18" fill="#f0f7fa" font-weight="700">Variantes para contêineres</text>
+<rect x="244" y="671" width="546" height="80" rx="10" fill="#10171c" stroke="none" stroke-width="2"/>
+<text x="262" y="702" font-family="DejaVu Sans" font-size="17" fill="#f0f7fa" font-weight="700">Ubuntu Toolbox 24.04</text>
+<text x="262" y="728" font-family="DejaVu Sans" font-size="15" fill="#b0cad8" font-weight="400">Imagem para Toolbox · quay.io</text>
+<text x="754" y="719" font-family="DejaVu Sans" font-size="22" fill="#b0cad8" font-weight="400">›</text>
+<rect x="244" y="846" width="546" height="1" rx="0" fill="#365667" stroke="none" stroke-width="1"/>
+<rect x="244" y="861" width="221" height="40" rx="9" fill="#10171c" stroke="#8ea6b2" stroke-width="1"/>
+<text x="260" y="886" font-family="DejaVu Sans" font-size="15" fill="#f0f7fa" font-weight="400">Inserir referência manual</text>
+<text x="850" y="118" font-family="DejaVu Sans" font-size="24" fill="#f0f7fa" font-weight="700">Ubuntu 24.04 LTS</text>
+<rect x="850" y="148" width="546" height="1" rx="0" fill="#365667" stroke="none" stroke-width="1"/>
+<text x="850" y="194" font-family="DejaVu Sans" font-size="19" fill="#f0f7fa" font-weight="700">Imagem selecionada</text>
+<text x="850" y="241" font-family="DejaVu Sans" font-size="15" fill="#b0cad8" font-weight="400">Distribuição</text>
+<text x="1024" y="241" font-family="DejaVu Sans" font-size="15" fill="#f0f7fa" font-weight="700">Ubuntu</text>
+<text x="850" y="281" font-family="DejaVu Sans" font-size="15" fill="#b0cad8" font-weight="400">Versão</text>
+<text x="1024" y="281" font-family="DejaVu Sans" font-size="15" fill="#f0f7fa" font-weight="700">24.04 LTS</text>
+<text x="850" y="321" font-family="DejaVu Sans" font-size="15" fill="#b0cad8" font-weight="400">Arquitetura</text>
+<text x="1024" y="321" font-family="DejaVu Sans" font-size="15" fill="#f0f7fa" font-weight="700">x86_64</text>
+<text x="850" y="361" font-family="DejaVu Sans" font-size="15" fill="#b0cad8" font-weight="400">Runtime</text>
+<text x="1024" y="361" font-family="DejaVu Sans" font-size="15" fill="#f0f7fa" font-weight="700">Podman local</text>
+<text x="850" y="424" font-family="DejaVu Sans" font-size="16" fill="#f0f7fa" font-weight="700">Origem</text>
+<rect x="850" y="440" width="546" height="55" rx="9" fill="#081c29" stroke="none" stroke-width="1"/>
+<text x="866" y="474" font-family="DejaVu Sans Mono" font-size="16" fill="#f0f7fa" font-weight="400">docker.io/library/ubuntu:24.04</text>
+<text x="850" y="549" font-family="DejaVu Sans" font-size="18" fill="#84dcc4" font-weight="700">✓  Imagem verificada</text>
+<text x="850" y="584" font-family="DejaVu Sans" font-size="16" fill="#b0cad8" font-weight="400">A revisão usará a referência fixada por SHA-256.</text>
+<rect x="850" y="612" width="184" height="40" rx="9" fill="#10171c" stroke="#8ea6b2" stroke-width="1"/>
+<text x="866" y="637" font-family="DejaVu Sans" font-size="15" fill="#f0f7fa" font-weight="400">Verificar novamente</text>
+<rect x="850" y="678" width="227" height="40" rx="9" fill="#10171c" stroke="#8ea6b2" stroke-width="1"/>
+<text x="866" y="703" font-family="DejaVu Sans" font-size="15" fill="#f0f7fa" font-weight="400">▸  Informações avançadas</text>
+<rect x="850" y="756" width="546" height="76" rx="9" fill="#10171c" stroke="none" stroke-width="1"/>
+<rect x="850" y="756" width="4" height="76" rx="2" fill="#f1bd73" stroke="none" stroke-width="1"/>
+<text x="867" y="786" font-family="DejaVu Sans" font-size="15" fill="#f0f7fa" font-weight="400">A caixa pode compartilhar sua pasta pessoal.</text>
+<text x="867" y="810" font-family="DejaVu Sans" font-size="15" fill="#f0f7fa" font-weight="400">Após a criação, ela ficará parada.</text>
+<rect x="850" y="846" width="546" height="1" rx="0" fill="#365667" stroke="none" stroke-width="1"/>
+<rect x="850" y="861" width="161" height="40" rx="9" fill="#f1bd73" stroke="#f1bd73" stroke-width="1"/>
+<text x="866" y="886" font-family="DejaVu Sans" font-size="15" fill="#32200b" font-weight="700">Revisar criação</text>
+<text x="20" y="948" font-family="DejaVu Sans" font-size="15" fill="#b0cad8" font-weight="400">Esc  Voltar ao editor      A criação exige uma confirmação separada.</text></svg>

@@ -33,10 +33,18 @@ Pedido integral recebido na conversa, sem anexo separado. O objetivo foi facilit
 - **Implementado** em `7499115` (prompt e especificações recuperadas), `0812a8d` (MIT), `010dba2` (governança dos agentes), `ab01412` (imagens e galeria local), `6836c3c` (guias e contribuição) e `9eab7c5` (apresentação no GitHub).
 - A [política de imagens](../../AGENTS.md#documentation-images) substitui a prática de versionar a galeria completa. As [instruções de reprodução](../development/gallery.md#reproduzir-as-capturas) preservam o acesso às jornadas. O [índice técnico](../../DOCS-AGENTS.md) aponta para as referências atuais.
 
-## 2026-12-18 · [GUI v0.3 · Descoberta e navegação persistente](2026-12-18-gui-v0.3.md)
+## 2026-12-18 · GUI v0.3 · Descoberta e navegação persistente
 
-Pedido integral recebido na conversa, sem anexos. A revisão estende o desenho da v0.2 com pesquisa de aplicativos, seleção de distribuições em S18 e acesso permanente às ações principais.
+Pedido original preservado em `0270a60:docs/prompts/2026-12-18-gui-v0.3.md`. A revisão estende o desenho da v0.2 com pesquisa de aplicativos, seleção de distribuições em S18 e acesso permanente às ações principais.
 
+O pacote de 19 de dezembro prevalece nas decisões de interface.
+
+## 2026-12-19 · [Implementação da GUI v0.3](gui-v0.3/pedido.md)
+
+Pedido integral da conversa e [especificação de implementação](gui-v0.3/CODEX.md). Bruno aprovou os quatro protótipos de 1440 × 960 em Oceano.
+
+- [Explorar](gui-v0.3/01-explorar.svg) e [Métodos](gui-v0.3/02-metodos.svg) mostram a busca sem e com seleção.
+- [Distribuições](gui-v0.3/03-distribuicoes.svg) mostra S18 após verificação. [Editor](gui-v0.3/04-editor.svg) mostra S03 com o formulário rolado.
 - **Em andamento** sob os contratos v1.2. A consulta a fontes externas e a resolução de imagens por tag dependem de aprovação contratual.
 
 [Voltar à documentação](../README.md)

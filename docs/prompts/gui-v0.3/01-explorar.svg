@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="960" viewBox="0 0 1440 960" role="img"><title>InstallApps · Explorar aplicativos</title><desc>Protótipo estático em português. Exemplos simulados no tema Oceano.</desc>
+<rect x="0" y="0" width="1440" height="960" rx="0" fill="#081c29" stroke="none" stroke-width="1"/>
+<rect x="0" y="54" width="1440" height="1" rx="0" fill="#365667" stroke="none" stroke-width="1"/>
+<rect x="0" y="924" width="1440" height="1" rx="0" fill="#365667" stroke="none" stroke-width="1"/>
+<rect x="16" y="10" width="34" height="34" rx="9" fill="#10171c" stroke="none" stroke-width="1"/>
+<path d="M20 32 l13 -7 13 7 -13 7 Z" fill="#33776e" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M20 27 l13 -7 13 7 -13 7 Z" fill="#50a591" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M20 22 l13 -7 13 7 -13 7 Z" fill="#84dcc4" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M30 22 l3 2 4 -3" fill="none" stroke="#081c29" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="62" y="33" font-family="DejaVu Sans" font-size="17" fill="#f0f7fa" font-weight="700">InstallApps</text>
+<rect x="183" y="7" width="94" height="40" rx="9" fill="#10171c" stroke="#8ea6b2" stroke-width="1"/>
+<text x="199" y="32" font-family="DejaVu Sans" font-size="15" fill="#f0f7fa" font-weight="400">Bruno  ▾</text>
+<rect x="1326" y="7" width="102" height="40" rx="9" fill="#10171c" stroke="#8ea6b2" stroke-width="1"/>
+<text x="1342" y="32" font-family="DejaVu Sans" font-size="15" fill="#f0f7fa" font-weight="400">Ajuda  F1</text>
+<text x="24" y="95" font-family="DejaVu Sans" font-size="15" fill="#f0f7fa" font-weight="400">Início</text>
+<rect x="12" y="119" width="184" height="44" rx="10" fill="#f1bd73" stroke="none" stroke-width="1"/>
+<text x="24" y="147" font-family="DejaVu Sans" font-size="15" fill="#30200e" font-weight="700">Explorar</text>
+<text x="24" y="199" font-family="DejaVu Sans" font-size="15" fill="#f0f7fa" font-weight="400">Scripts</text>
+<text x="24" y="251" font-family="DejaVu Sans" font-size="15" fill="#f0f7fa" font-weight="400">Grupos</text>
+<text x="24" y="303" font-family="DejaVu Sans" font-size="15" fill="#f0f7fa" font-weight="400">Agentes</text>
+<text x="24" y="355" font-family="DejaVu Sans" font-size="15" fill="#f0f7fa" font-weight="400">Histórico</text>
+<text x="24" y="407" font-family="DejaVu Sans" font-size="15" fill="#f0f7fa" font-weight="400">Perfis e arquivos</text>
+<text x="24" y="459" font-family="DejaVu Sans" font-size="15" fill="#f0f7fa" font-weight="400">Preferências</text>
+<text x="18" y="886" font-family="DejaVu Sans" font-size="15" fill="#b0cad8" font-weight="400">Bazzite</text>
+<text x="18" y="906" font-family="DejaVu Sans" font-size="14" fill="#b0cad8" font-weight="400">0.1.0-alpha.1</text>
+<rect x="220" y="67" width="594" height="845" rx="11" fill="#17394c" stroke="none" stroke-width="1"/>
+<text x="244" y="118" font-family="DejaVu Sans" font-size="24" fill="#f0f7fa" font-weight="700">Explorar aplicativos</text>
+<rect x="244" y="148" width="546" height="1" rx="0" fill="#365667" stroke="none" stroke-width="1"/>
+<rect x="244" y="173" width="546" height="48" rx="8" fill="#081c29" stroke="#f1bd73" stroke-width="2"/>
+<circle cx="267" cy="194" r="8" stroke="#b0cad8" fill="none" stroke-width="2"/>
+<path d="M273 200 l7 7" fill="none" stroke="#b0cad8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="293" y="203" font-family="DejaVu Sans" font-size="17" fill="#f0f7fa" font-weight="400">Y</text>
+<rect x="244" y="238" width="165" height="40" rx="9" fill="#10171c" stroke="#8ea6b2" stroke-width="1"/>
+<text x="260" y="263" font-family="DejaVu Sans" font-size="15" fill="#f0f7fa" font-weight="400">Todas as fontes  ▾</text>
+<rect x="439" y="238" width="77" height="40" rx="9" fill="#10171c" stroke="#8ea6b2" stroke-width="1"/>
+<text x="455" y="263" font-family="DejaVu Sans" font-size="15" fill="#f0f7fa" font-weight="400">Filtros</text>
+<text x="244" y="323" font-family="DejaVu Sans" font-size="19" fill="#f0f7fa" font-weight="700">Sugestões</text>
+<rect x="244" y="343" width="546" height="80" rx="10" fill="#10171c" stroke="none" stroke-width="2"/>
+<text x="262" y="374" font-family="DejaVu Sans" font-size="17" fill="#f0f7fa" font-weight="700">YouTube</text>
+<text x="262" y="400" font-family="DejaVu Sans" font-size="15" fill="#b0cad8" font-weight="400">Serviço web · opções relacionadas</text>
+<text x="754" y="391" font-family="DejaVu Sans" font-size="22" fill="#b0cad8" font-weight="400">›</text>
+<text x="244" y="475" font-family="DejaVu Sans" font-size="19" fill="#f0f7fa" font-weight="700">Clientes e alternativas</text>
+<rect x="244" y="495" width="546" height="80" rx="10" fill="#10171c" stroke="none" stroke-width="2"/>
+<text x="262" y="526" font-family="DejaVu Sans" font-size="17" fill="#f0f7fa" font-weight="700">VacuumTube</text>
+<text x="262" y="552" font-family="DejaVu Sans" font-size="15" fill="#b0cad8" font-weight="400">Cliente de terceiros para YouTube na TV</text>
+<text x="754" y="543" font-family="DejaVu Sans" font-size="22" fill="#b0cad8" font-weight="400">›</text>
+<rect x="244" y="587" width="546" height="80" rx="10" fill="#10171c" stroke="none" stroke-width="2"/>
+<text x="262" y="618" font-family="DejaVu Sans" font-size="17" fill="#f0f7fa" font-weight="700">FreeTube</text>
+<text x="262" y="644" font-family="DejaVu Sans" font-size="15" fill="#b0cad8" font-weight="400">Cliente de terceiros para YouTube</text>
+<text x="754" y="635" font-family="DejaVu Sans" font-size="22" fill="#b0cad8" font-weight="400">›</text>
+<text x="244" y="729" font-family="DejaVu Sans" font-size="19" fill="#f0f7fa" font-weight="700">Na sua biblioteca</text>
+<rect x="244" y="749" width="546" height="80" rx="10" fill="#10171c" stroke="none" stroke-width="2"/>
+<text x="262" y="780" font-family="DejaVu Sans" font-size="17" fill="#f0f7fa" font-weight="700">YouTube no navegador</text>
+<text x="262" y="806" font-family="DejaVu Sans" font-size="15" fill="#b0cad8" font-weight="400">Script local · versão 2</text>
+<text x="754" y="797" font-family="DejaVu Sans" font-size="22" fill="#b0cad8" font-weight="400">›</text>
+<text x="20" y="948" font-family="DejaVu Sans" font-size="15" fill="#b0cad8" font-weight="400">↑ ↓  Navegar pelos resultados      Enter  Ver detalhes      Esc  Limpar pesquisa</text></svg>
