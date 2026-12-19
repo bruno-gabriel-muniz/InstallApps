@@ -33,4 +33,10 @@ Pedido integral recebido na conversa, sem anexo separado. O objetivo foi facilit
 - **Implementado** em `7499115` (prompt e especificações recuperadas), `0812a8d` (MIT), `010dba2` (governança dos agentes), `ab01412` (imagens e galeria local), `6836c3c` (guias e contribuição) e `9eab7c5` (apresentação no GitHub).
 - A [política de imagens](../../AGENTS.md#documentation-images) substitui a prática de versionar a galeria completa. As [instruções de reprodução](../development/gallery.md#reproduzir-as-capturas) preservam o acesso às jornadas. O [índice técnico](../../DOCS-AGENTS.md) aponta para as referências atuais.
 
+## 2026-12-18 · [GUI v0.3 · Descoberta e navegação persistente](2026-12-18-gui-v0.3.md)
+
+Pedido integral recebido na conversa, sem anexos. A revisão estende o desenho da v0.2 com pesquisa de aplicativos, seleção de distribuições em S18 e acesso permanente às ações principais.
+
+- **Em andamento** sob os contratos v1.2. A consulta a fontes externas e a resolução de imagens por tag dependem de aprovação contratual.
+
 [Voltar à documentação](../README.md)
