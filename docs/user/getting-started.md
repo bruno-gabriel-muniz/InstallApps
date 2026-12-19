@@ -65,6 +65,8 @@ O pré-prompt padrão orienta a IA a produzir scripts com quatro operações. O 
 
 A revisão da biblioteca executa o script sem argumentos. Scripts antigos continuam funcionando dessa forma e podem oferecer operações diferentes. As flags acima são uma convenção para os novos scripts, por isso leia a versão integral antes de executá-la, mesmo para `--check`. Se precisar usar uma operação oferecida pelo script, depois de revisar o código execute-o no terminal do destino com a flag correspondente, por exemplo `bash ./script-revisado.sh --check`. O botão **Verificar** do editor examina sintaxe e requisitos sem rodar o conteúdo do script.
 
+O script Flatpak atua sobre a referência exata da instalação de usuário no **Ambiente atual**. A verificação informa se encontrou a referência apenas no sistema. A remoção requer o registro privado da implantação criada pelo script, em `$XDG_STATE_HOME/installapps-flatpak-v1` (por padrão `~/.local/state/installapps-flatpak-v1`). Ela preserva aplicações preexistentes, a instalação do sistema e os dados pessoais. Sem um registro correspondente, após uma troca da implantação ou quando há runtimes Flatpak de usuário em fim de vida, a remoção recusa prosseguir. Isso evita também a limpeza automática de runtimes que o Flatpak pode fazer nessa condição.
+
 ## Navegar pela biblioteca
 
 Em **Scripts**, combine a busca com os filtros de agente e compatibilidade. Se o item aberto sair da lista, o detalhe fecha. Os itens marcados para o lote continuam selecionados mesmo após **Limpar busca e filtros**. Confira a contagem antes de revisar.

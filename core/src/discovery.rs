@@ -1,4 +1,5 @@
 use super::*;
+use sha2::{Digest, Sha256};
 use std::{collections::HashSet, sync::atomic::Ordering};
 
 fn poll(cancel: &AtomicBool) -> Result<()> {
@@ -159,12 +160,19 @@ fn validate_catalog(c: &mut AppCatalog, cancel: &AtomicBool) -> Result<()> {
 
 fn draft_for(r: &FlatpakRef) -> Result<Draft> {
     ensure(real_ref(r), "Referência Flatpak inválida.")?;
+    let reference = format!("app/{}/{}/{}", r.app_id, r.arch, r.branch);
+    let record_key = Sha256::digest(reference.as_bytes());
     let d = Draft {
         name: r.app_id.chars().take(80).collect(),
         description: "Flatpak de usuário. A origem foi conferida ao preparar este rascunho. Confira o remoto antes de executar, pois sua configuração pode mudar.".into(),
         bash: format!(
-            "#!/usr/bin/env bash\nset -euo pipefail\ncommand -v flatpak >/dev/null\nflatpak remotes --user --columns=name | grep -Fx -- '{}' >/dev/null\nflatpak install --user --noninteractive '{}' 'app/{}/{}/{}'\n",
-            r.remote.name, r.remote.name, r.app_id, r.arch, r.branch
+            "#!/usr/bin/env bash\nreadonly remote='{}' ref='{}' arch='{}' fingerprint='{}' record_key='{:x}'\n{}",
+            r.remote.name,
+            reference,
+            r.arch,
+            r.remote.fingerprint,
+            record_key,
+            include_str!("flatpak-script.sh"),
         ),
         target: Target {
             destination: Destination::Direct,
@@ -260,9 +268,8 @@ impl Service {
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn draft_preserves_ref_and_rejects_shell_text() {
-        let mut r = FlatpakRef {
+    fn package() -> FlatpakRef {
+        FlatpakRef {
             remote: UserRemote {
                 name: "flathub".into(),
                 fingerprint: "a".repeat(64),
@@ -270,11 +277,58 @@ mod tests {
             app_id: "org.example.Editor".into(),
             arch: "x86_64".into(),
             branch: "stable".into(),
-        };
+        }
+    }
+
+    #[test]
+    fn generated_flatpak_help_needs_no_dependencies() {
+        let d = draft_for(&package()).unwrap();
+        let output = std::process::Command::new("/bin/bash")
+            .env_clear()
+            .env("PATH", "/nonexistent")
+            .args(["-c", &d.bash, "editor", "--help"])
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        assert!(String::from_utf8_lossy(&output.stdout).contains("--uninstall"));
+    }
+
+    #[test]
+    fn generated_flatpak_lifecycle_preserves_unowned_state() {
+        struct TempDir(std::path::PathBuf);
+        impl Drop for TempDir {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+
+        let temp = TempDir(std::env::temp_dir().join(format!("installapps-{}", Id::new_v4())));
+        std::fs::create_dir(&temp.0).unwrap();
+        let script = temp.0.join("generated");
+        std::fs::write(&script, draft_for(&package()).unwrap().bash).unwrap();
+        let output = std::process::Command::new("/bin/bash")
+            .env_clear()
+            .current_dir(&temp.0)
+            .args(["-c", include_str!("../tests/flatpak-script.sh"), "fixture"])
+            .arg(&script)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "exit code {:?}\nstdout: {}\nstderr: {}",
+            output.status.code(),
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr),
+        );
+    }
+
+    #[test]
+    fn draft_preserves_ref_and_rejects_shell_text() {
+        let mut r = package();
         let d = draft_for(&r).unwrap();
         assert!(
             d.bash
-                .contains("'flathub' 'app/org.example.Editor/x86_64/stable'")
+                .contains("remote='flathub' ref='app/org.example.Editor/x86_64/stable'")
         );
         assert_eq!(d.target.destination, Destination::Direct);
         for bad in ["-y", "a/b", "a b", "x\n", "x'", "$(id)", "a..b"] {

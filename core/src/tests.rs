@@ -303,8 +303,12 @@ fn new_profiles_get_lifecycle_preamble_and_saved_customizations_are_kept() {
     }
     settings.preamble = "Orientação personalizada".into();
     settings.use_preamble = false;
-    app.apply(profile, snapshot.generation, Change::Preferences(settings.clone()))
-        .unwrap();
+    app.apply(
+        profile,
+        snapshot.generation,
+        Change::Preferences(settings.clone()),
+    )
+    .unwrap();
     assert_eq!(spy.app().open(profile).unwrap().data.settings, settings);
 }
 

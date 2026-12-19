@@ -26,6 +26,7 @@ pub(super) fn command(bin: &str) -> Command {
         "XDG_RUNTIME_DIR",
         "DBUS_SESSION_BUS_ADDRESS",
         "XDG_DATA_HOME",
+        "XDG_STATE_HOME",
         "XDG_CONFIG_HOME",
         "XDG_CACHE_HOME",
         "XAUTHORITY",
