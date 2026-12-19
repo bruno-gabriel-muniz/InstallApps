@@ -11,6 +11,7 @@ use std::{
     },
 };
 macro_rules! cb {($($v:ident),+ => $e:expr)=>{{$(let $v=$v.clone();)+ move ||{ $e }}}}
+mod creation;
 mod editor;
 mod groups;
 mod help;

@@ -349,6 +349,7 @@ struct Form {
     base: Option<Revision>,
     dirty: Rc<Cell<bool>>,
     script: Id,
+    selection: Rc<RefCell<BoxSelection>>,
 }
 fn draft_author(source: &(String, String), bash: &str) -> String {
     let (author, original) = source;
@@ -374,6 +375,13 @@ fn attribution_tracks_the_original_proposal() {
     );
 }
 impl Form {
+    fn selection(&self, dest: Destination) -> BoxSelection {
+        if dest == Destination::Direct {
+            BoxSelection::Preferred
+        } else {
+            self.selection.borrow().clone()
+        }
+    }
     fn destination(&self) -> Option<Destination> {
         match self.dest.selected() {
             1 => Some(Destination::Direct),
@@ -408,7 +416,7 @@ fn fill_target(u: &Ui, f: &Form, probe: &machine::Probe, origin: &gtk::Label) {
         return;
     };
     let (distros, arches, info) = (f.distros.clone(), f.arches.clone(), origin.clone());
-    probe.verify(u, dest, None, move |u, site| {
+    probe.verify(u, dest, (f.script, f.selection(dest)), move |u, site| {
         let distro = site.system.distro;
         let version = site.system.version;
         let arch = site.system.arch;
@@ -481,16 +489,27 @@ pub fn edit(u: &Ui, s: Option<Script>, override_draft: Option<Draft>) {
     let origin = label(&b, "");
     origin.set_widget_name("target-origin");
     let probe = machine::Probe::new(&origin);
-    let preferred = label(&b, "");
-    let update = cb!(u,dest,preferred=>{
-        preferred.set_visible(dest.selected()==2);
-        if let Some(name)=&u.data().context.preferred_box{
-            preferred.set_text(&format!("Caixa do perfil · {name}"))
-        }else{ preferred.set_text("Nenhuma caixa selecionada no perfil.") }
+    let selection = Rc::new(RefCell::new(BoxSelection::Keep));
+    let script = s.as_ref().map_or_else(Id::new_v4, |s| s.id);
+    let options = col();
+    options.set_spacing(6);
+    b.append(&options);
+    let preferred = label(&options, "");
+    let update = cb!(u,dest,options,preferred,selection=>{
+        options.set_visible(dest.selected()==2);
+        let data=u.data();
+        let bound=data.context.bindings.iter().find(|b|b.script==script);
+        let summary=match &*selection.borrow(){
+            BoxSelection::Explicit(b)=>format!("Exclusiva · {} · {}",b.name,if b.running{"ativa, verifique"}else{"parada, inicialize manualmente"}),
+            BoxSelection::Keep if bound.is_some()=>format!("Exclusiva · {} · vínculo salvo",bound.unwrap().name),
+            _=>format!("Preferida do perfil · {}",data.context.preferred_box.as_deref().unwrap_or("pendente de escolha"))
+        };
+        preferred.set_text(&summary)
     });
     let redraw = update.clone();
     dest.connect_selected_notify(move |_| redraw());
-    b.connect_map(move |_| update());
+    let redraw = update.clone();
+    b.connect_map(move |_| redraw());
     let side = u.split(&b, "Editor Bash");
     side.set_spacing(8);
     let code = area(&side, "Escrever código Bash", "", true);
@@ -553,7 +572,7 @@ pub fn edit(u: &Ui, s: Option<Script>, override_draft: Option<Draft>) {
     let reset = probe.clone();
     dest.connect_selected_notify(move |_| reset.reset("Destino alterado · confira os requisitos."));
     probe.reset(match dest.selected() {
-        2 => "Caixa do perfil pendente de verificação.",
+        2 => "Caixa pendente de verificação.",
         1 => "Ambiente atual pendente de verificação.",
         _ => "Selecione o destino para verificar.",
     });
@@ -561,8 +580,48 @@ pub fn edit(u: &Ui, s: Option<Script>, override_draft: Option<Draft>) {
     save.add_css_class("primary");
     let dirty = u.watch(&save);
     dirty.set(override_draft.is_some());
-    let script = s.as_ref().map_or_else(Id::new_v4, |s| s.id);
+    let choose = Rc::new({
+        let selection = selection.clone();
+        let dirty = dirty.clone();
+        let probe = probe.clone();
+        move |value: BoxSelection| {
+            *selection.borrow_mut() = value;
+            dirty.set(true);
+            probe.reset("Seleção alterada · verifique antes de executar.");
+            update();
+        }
+    });
+    actions(&options, |r| {
+        button(
+            r,
+            "Usar preferida",
+            cb!(choose=>choose(BoxSelection::Preferred)),
+        );
+        button(
+            r,
+            "Escolher caixa exclusiva",
+            cb!(u,choose=>{
+                let choose=choose.clone();
+                u.task(|api|api.boxes(),move|u,items|{
+                    let panel=u.page("Escolher caixa","A escolha só será gravada ao salvar o script.");
+                    if items.is_empty(){label(&panel,"Nenhuma caixa encontrada.");}
+                    for item in items{
+                        button(&panel,&format!("{} · {}",item.name,if item.running{"Ativa"}else{"Parada"}),cb!(u,choose=>{u.pop();choose(BoxSelection::Explicit(item.clone()))}));
+                    }
+                });
+            }),
+        );
+        button(
+            r,
+            "Criar caixa…",
+            cb!(u,choose=>{
+                let choose=choose.clone();
+                creation::open(&u,"Usar no rascunho",move|_,b|choose(BoxSelection::Explicit(b)));
+            }),
+        );
+    });
     let form = Form {
+        selection,
         script,
         name,
         description,
@@ -598,8 +657,9 @@ pub fn edit(u: &Ui, s: Option<Script>, override_draft: Option<Draft>) {
             if let Some(d)=form.read(&u){
                 let submitted=d.clone();
                 let f=form.clone();
-                u.task(move|a|Ok(a.inspect(id,script,&d,&BoxSelection::Keep)),move|u,result|{
-                    if f.read(u).as_ref()==Some(&submitted){
+                let selection=form.selection(d.target.destination);let requested=selection.clone();
+                u.task(move|a|Ok(a.inspect(id,script,&d,&selection)),move|u,result|{
+                    if f.read(u).as_ref()==Some(&submitted)&&f.selection(submitted.target.destination)==requested{
                         match result{Ok(c)=>u.say(&checks(&c)),Err(e)=>u.error(e)}
                     }
                 })
@@ -638,7 +698,7 @@ fn save_draft(u: &Ui, form: &Form, script: Id, review_after: bool) {
     u.change(
         Change::Save {
             script,
-            selection: BoxSelection::Keep,
+            selection: form.selection(draft.target.destination),
             expected_head: form.base.as_ref().map(|r| r.id),
             draft,
             agent,
@@ -704,12 +764,15 @@ fn assistant(u: &Ui, f: Form) {
         let req=Request{agent,goal:text(&goal),base:f.base.clone(),context:Vec::new(),preamble:on.is_active().then(||text(&pre))};
         let form=f.clone();
         let dest=if destination.selected()==0{Destination::Direct}else{Destination::Distrobox};
-        let preamble=on.is_active();
-        machine::share(&u,req,dest,facts.clone(),move|u,p,summary|confer(u,form.clone(),p,dest,preamble,summary))
+        let source=machine::Sharing{profile:u.data().profile.id,script:f.script,dest,selection:f.selection(dest),request:req};
+        machine::share(&u,source,facts.clone(),move|u,preview,summary|confer(u,form.clone(),preview,summary))
         }),
     );
 }
-fn confer(u: &Ui, f: Form, p: Prompt, dest: Destination, preamble: bool, summary: String) {
+fn confer(u: &Ui, f: Form, preview: machine::PreviewText, summary: String) {
+    let dest = preview.source.dest;
+    let preamble = preview.source.request.preamble.is_some();
+    let p = preview.prompt.clone();
     let b = u.page(
         "3 de 4 · Conferência",
         &format!(
@@ -738,7 +801,10 @@ fn confer(u: &Ui, f: Form, p: Prompt, dest: Destination, preamble: bool, summary
     button(
         &b,
         "Copiar solicitação",
-        cb!(u,p=>{copy(&p.text);u.say("Solicitação copiada. Atenção ao histórico da área de transferência.")}),
+        cb!(u,preview=>{
+            let submitted=preview.clone();
+            u.task(move|api|submitted.recheck(&api),|u,p|{copy(&p.text);u.say("Solicitação copiada. Atenção ao histórico da área de transferência.")})
+        }),
     );
     if matches!(p.agent.provider, Provider::Ollama { .. }) && p.text.contains("<<<DADOS") {
         label(&b,"Processamento local não comprovado. Remova os dados para enviar ao modelo ou use a cópia manual.").add_css_class("warning");
@@ -746,12 +812,12 @@ fn confer(u: &Ui, f: Form, p: Prompt, dest: Destination, preamble: bool, summary
         primary(
             &b,
             "Enviar ao modelo",
-            cb!(u,p,f=>{
+            cb!(u,p,f,preview=>{
             u.invalidate();
             u.say("Aguardando o modelo local…");
             let cancel=Arc::new(AtomicBool::new(false));u.cancel.replace(Some(cancel.clone()));
-            let p=p.clone();let a=p.agent.clone();let f=f.clone();
-            u.task(move|api|api.generate(&p,&cancel),move|u,v|proposal(u,f,a,v,dest))
+            let submitted=preview.clone();let a=p.agent.clone();let f=f.clone();
+            u.task(move|api|api.generate(&submitted.recheck(&api)?,&cancel),move|u,v|proposal(u,f,a,v,dest))
             }),
         );
         button(
@@ -770,12 +836,12 @@ fn confer(u: &Ui, f: Form, p: Prompt, dest: Destination, preamble: bool, summary
         let raw=text(&response);let mode=pure.is_active();let f=f.clone();let a=p.agent.clone();let id=u.data().profile.id;
         let Some(mut draft)=f.read(&u) else{return};
         draft.target.destination=dest;
-        let script=f.script;
+        let script=f.script;let selection=f.selection(dest);
         u.task(move|api|{
         let mut v=api.parse(&raw)?;
         if mode&&v.bash.is_empty(){
         draft.bash=raw.clone();
-        let c=api.inspect(id,script,&draft,&BoxSelection::Keep)?;
+        let c=api.inspect(id,script,&draft,&selection)?;
         if !c.blockers.is_empty(){return Err(Failure{kind:Kind::Invalid,message:c.blockers.join("\n")})}
         v.bash=raw;v.explanation="Bash puro classificado manualmente.".into();
         }

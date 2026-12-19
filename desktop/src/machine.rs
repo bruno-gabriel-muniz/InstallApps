@@ -72,7 +72,7 @@ impl Probe {
         &self,
         u: &Ui,
         dest: Destination,
-        selected: Option<BoxInfo>,
+        draft: (Id, BoxSelection),
         done: impl FnOnce(&Ui, ExecutionSite) + 'static,
     ) {
         let id = u.data().profile.id;
@@ -80,32 +80,7 @@ impl Probe {
         let current = self.requests.next();
         let probe = self.clone();
         u.task(
-            move |api| {
-                let resolve = || {
-                    let item = match (dest, selected) {
-                        (Destination::Distrobox, None) => {
-                            let name = api.context(id)?.preferred_box.ok_or_else(|| Failure {
-                                kind: Kind::Missing,
-                                message: "Escolha uma caixa em Minha máquina.".into(),
-                            })?;
-                            Some(
-                                api.boxes()?
-                                    .into_iter()
-                                    .find(|b| b.name == name)
-                                    .ok_or_else(|| Failure {
-                                        kind: Kind::Missing,
-                                        message:
-                                            "Caixa ausente. Atualize a seleção em Minha máquina."
-                                                .into(),
-                                    })?,
-                            )
-                        }
-                        (_, item) => item,
-                    };
-                    api.resolve(id, dest, item.as_ref())
-                };
-                Ok(resolve())
-            },
+            move |api| Ok(api.resolve_draft(id, draft.0, dest, &draft.1)),
             move |u, result| {
                 if !current() {
                     return;
@@ -171,16 +146,34 @@ fn search_boxes(u: &Ui, boxes: &Panel, preferred: &Entry, probe: &Probe) {
 fn verify_box(u: &Ui, probe: &Probe, item: &BoxInfo) {
     let label = probe.label.clone();
     let name = item.name.clone();
-    probe.verify(
-        u,
-        Destination::Distrobox,
-        Some(item.clone()),
-        move |_, site| {
-            label.set_text(&format!(
-                "Interior verificado de {name} · {}\nConsulta ao runtime local em {}",
-                host(&site.system),
-                time(glib::real_time() / 1_000_000)
-            ));
+    let id = u.data().profile.id;
+    let item = item.clone();
+    let current = probe.requests.next();
+    label.set_text("Verificando caixa e ferramentas…");
+    u.task(
+        move |api| {
+            Ok((|| {
+                let site = api.resolve(id, Destination::Distrobox, Some(&item))?;
+                let facts = api.collect_site(id, &site, &[Field::SiteTools])?;
+                Ok((site, facts))
+            })())
+        },
+        move |u, result| {
+            if !current() {
+                return;
+            }
+            match result {
+                Ok((site, facts)) => label.set_text(&format!(
+                    "Interior verificado de {name} · {}\n{}\nConsulta local em {}",
+                    host(&site.system),
+                    facts[0].value,
+                    time(glib::real_time() / 1_000_000)
+                )),
+                Err(e) => {
+                    label.set_text("Caixa pendente de verificação.");
+                    u.error(e)
+                }
+            }
         },
     );
 }
@@ -279,7 +272,7 @@ fn form(u: &Ui, editor: Option<gtk::DropDown>) {
     heading(&target, "Caixa do perfil");
     label(
         &target,
-        "O Distrobox pode compartilhar sua pasta pessoal. A caixa preferida vale para todos os scripts com destino Distrobox.",
+        "O Distrobox pode compartilhar sua pasta pessoal. A preferência vale para scripts sem caixa exclusiva.",
     );
     let state = label(&b, "Interior da caixa ainda não verificado.");
     let summary = label(&target, "");
@@ -312,6 +305,14 @@ fn form(u: &Ui, editor: Option<gtk::DropDown>) {
             Command::Refresh.bind(refresh);
         }
     }
+    button(
+        &refresh_actions,
+        "Criar caixa…",
+        cb!(u,boxes,preferred,probe=>{
+            let (boxes,preferred,probe)=(boxes.clone(),preferred.clone(),probe.clone());
+            creation::open(&u,"Atualizar lista",move|u,_|search_boxes(u,&boxes,&preferred,&probe));
+        }),
+    );
     wrap_actions(&b, &refresh_actions);
     b.append(&boxes);
     heading(&b, "Dados locais");
@@ -359,7 +360,7 @@ fn collect(u: &Ui, inputs: Vec<Input>) {
         .iter()
         .map(|(_, title, source)| check(&list, &format!("{title} · {source}"), false))
         .collect();
-    bulk(&controls, &marks);
+    bulk(&controls, &marks, "Desmarcar tudo");
     wrap_actions(&b, &controls);
     b.append(&list);
     let side = u.split(&b, "Prévia da detecção");
@@ -464,16 +465,83 @@ fn preview(u: &Ui, b: &Panel, inputs: &[Input], fields: &[Field], facts: &[Fact]
         }),
     );
 }
+const SITE_FIELDS: [(Field, &str); 5] = [
+    (Field::SiteOs, "Distribuição do destino"),
+    (Field::SiteVersion, "Versão do destino"),
+    (Field::SiteArch, "Arquitetura do destino"),
+    (Field::SiteManagers, "Gerenciadores do destino"),
+    (Field::SiteTools, "Ferramentas do destino"),
+];
+
+#[derive(Clone)]
+pub(super) struct Sharing {
+    pub profile: Id,
+    pub script: Id,
+    pub dest: Destination,
+    pub selection: BoxSelection,
+    pub request: Request,
+}
+#[derive(Clone)]
+pub(super) struct PreviewText {
+    pub prompt: Prompt,
+    pub source: Sharing,
+    site: Option<ExecutionSite>,
+    resolved: Vec<Fact>,
+}
+impl Sharing {
+    fn prepare(self, api: &Api) -> Result<PreviewText> {
+        let mut request = self.request.clone();
+        let mut fields = vec![];
+        request.context.retain(|f| {
+            if SITE_FIELDS.iter().any(|(k, _)| *k == f.field) {
+                fields.push(f.field);
+                false
+            } else {
+                true
+            }
+        });
+        let site = if fields.is_empty() || request.preamble.is_none() {
+            None
+        } else {
+            let site = api.resolve_draft(self.profile, self.script, self.dest, &self.selection)?;
+            request
+                .context
+                .extend(api.collect_site(self.profile, &site, &fields)?);
+            Some(site)
+        };
+        Ok(PreviewText {
+            prompt: api.compose(&request)?,
+            source: self,
+            resolved: request.context,
+            site,
+        })
+    }
+}
+impl PreviewText {
+    pub fn recheck(self, api: &Api) -> Result<Prompt> {
+        let latest = self.source.prepare(api)?;
+        if latest.prompt != self.prompt || latest.site != self.site {
+            return Err(Failure {
+                kind: Kind::Conflict,
+                message: "O ambiente mudou. Volte à seleção e confira a solicitação atualizada."
+                    .into(),
+            });
+        }
+        Ok(latest.prompt)
+    }
+}
+
 pub(super) fn share(
     u: &Ui,
-    mut request: Request,
-    dest: Destination,
+    source: Sharing,
     values: Rc<RefCell<Vec<Fact>>>,
-    done: impl Fn(&Ui, Prompt, String) + 'static,
+    done: impl Fn(&Ui, PreviewText, String) + 'static,
 ) {
+    let request = &source.request;
+    let dest = source.dest;
     let b = u.page(
         "2 de 4 · Compartilhamento",
-        "Escolha o que incluir só neste pedido. Nada será coletado ou enviado nesta etapa.",
+        "Escolha o que incluir só neste pedido. Ao conferir, o aplicativo consulta apenas os campos do destino que você marcar.",
     );
     let side = u.split(&b, "Resumo da seleção");
     heading(
@@ -525,6 +593,7 @@ pub(super) fn share(
             "Pré-prompt desligado. O pedido seguirá sem dados da máquina.",
         );
     } else {
+        heading(&fields, "Máquina e preferências");
         for (field, name, _) in FIELDS.into_iter().chain([
             (Field::Experience, "Nível", ""),
             (Field::Preferences, "Preferências", ""),
@@ -548,22 +617,46 @@ pub(super) fn share(
                 label(&fields, &format!("{name} · indisponível")).add_css_class("muted");
             }
         }
-        bulk(&controls, &marks);
+        heading(&fields, "Ambiente de instalação");
+        for (field, name) in SITE_FIELDS {
+            let w = check(
+                &fields,
+                name,
+                values.borrow().iter().any(|f| f.field == field),
+            );
+            let state = values.clone();
+            let output = summary.clone();
+            w.connect_toggled(move |w| {
+                let mut chosen = state.borrow_mut();
+                chosen.retain(|v| v.field != field);
+                if w.is_active() {
+                    chosen.push(Fact {
+                        field,
+                        value: "consultar ao conferir".into(),
+                        detected_utc: None,
+                    })
+                }
+                summarize(&output, &chosen);
+            });
+            marks.push(w);
+        }
+        bulk(&controls, &marks, "Limpar seleção");
         wrap_actions(&b, &controls);
     }
     summarize(&summary, &values.borrow());
     b.append(&fields);
-    request.context.clear();
+
     let done = Rc::new(done);
-    let advance = cb!(u,values,summary=>{
-        let mut r=request.clone();
-        r.context=values.borrow().clone();
+    let advance = cb!(u,values=>{
+        let mut submitted_source=source.clone();
+        let submitted=values.borrow().clone();
+        submitted_source.request.context= submitted.clone();
         let next=done.clone();
         let selection=values.clone();
-        let caption=summary.text().to_string();
-        u.task(move|api|Ok((api.compose(&r),r.context)),move|u,(result,submitted)|{
+
+        u.task(move|api|Ok(submitted_source.prepare(&api)),move|u,result|{
             if *selection.borrow()!=submitted {return}
-            match result {Ok(p)=>next(u,p,caption),Err(e)=>u.error(e)}
+            match result {Ok(p)=>{let caption=description(&p.resolved);next(u,p,caption)},Err(e)=>u.error(e)}
         });
     });
     let actions = row();
@@ -577,22 +670,28 @@ pub(super) fn share(
     wrap_actions(&b, &actions);
 }
 fn summarize(label: &gtk::Label, chosen: &[Fact]) {
+    label.set_text(&description(chosen));
+}
+fn description(chosen: &[Fact]) -> String {
     let mut lines = vec![count_label(chosen.len(), "campo")];
     for f in chosen {
         let name = FIELDS.iter().find(|item| item.0 == f.field).map_or(
             match f.field {
                 Field::Experience => "Nível",
                 Field::Preferences => "Preferências",
-                _ => "Destino",
+                _ => SITE_FIELDS
+                    .iter()
+                    .find(|v| v.0 == f.field)
+                    .map_or("Destino", |v| v.1),
             },
             |item| item.1,
         );
         lines.push(format!("{name} · {}", f.value));
     }
-    label.set_text(&lines.join("\n"));
+    lines.join("\n")
 }
-fn bulk(parent: &Panel, marks: &[gtk::CheckButton]) {
-    for (name, active) in [("Selecionar tudo", true), ("Desmarcar tudo", false)] {
+fn bulk(parent: &Panel, marks: &[gtk::CheckButton], clear_label: &str) {
+    for (name, active) in [("Selecionar tudo", true), (clear_label, false)] {
         let marks = marks.to_vec();
         button(parent, name, move || {
             for w in &marks {

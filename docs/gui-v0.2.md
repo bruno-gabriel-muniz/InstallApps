@@ -1,6 +1,6 @@
 # InstallApps · GUI v0.2
 
-A revisão v0.2 descreve a interface. A versão do executável continua sendo 0.1.0-alpha.1. As capturas mostram o aplicativo GTK instalado a partir do pacote Linux x86_64 em uma sessão Xvfb com perfis temporários. Os exemplos usam comandos inofensivos e um servidor HTTP de teste.
+A revisão v0.2 descreve a interface. A versão do executável continua sendo 0.1.0-alpha.1. As capturas do percurso original mostram o aplicativo GTK instalado a partir do pacote Linux x86_64 em uma sessão Xvfb com perfis temporários. Os exemplos usam comandos inofensivos e um servidor HTTP de teste.
 
 ## Percurso pela interface
 
@@ -50,7 +50,19 @@ Nas cinco capturas de S03, a faixa central de 12 px manteve a cor do fundo, sem 
 
 A comparação com os protótipos priorizou posição, hierarquia e legibilidade. O GTK usa a fonte do sistema, o logotipo SVG do aplicativo e contornos de foco. Os controles explícitos de abrir e fechar detalhes permitem navegar por teclado. Formulários longos têm rolagem por coluna. Os diálogos foram capturados pela própria janela, sem a janela principal ao fundo.
 
-O cenário usa o ambiente atual dentro de um contêiner. S03 e S17 mostram a preferência de caixa por perfil. A criação de Distrobox em S18/D11, o vínculo por script e os novos dados opcionais do destino dependem das [propostas de contrato](contratos-gui.md). Não há captura de uma criação de caixa.
+## Destinos e criação com os contratos v1.2
+
+As capturas abaixo mostram o GTK em Xvfb com o runtime simulado. Os nomes de caixas, a imagem de teste e o espaço informado servem apenas para a jornada isolada. A [janela de 1180 × 760](v12-S03-menor.png) preserva a rolagem por coluna. Na [revisão com dois destinos](v12-S09-duas.png), cada passo identifica sua própria caixa.
+
+| Tela | Grafite | Papel | Oceano |
+|---|---|---|---|
+| S03 | [Vínculo](v12-S03-grafite.png) | [Vínculo](v12-S03-papel.png) | [Vínculo](v12-S03-oceano.png) |
+| S04-B | [Seleção](v12-S04-B-grafite.png) | [Seleção](v12-S04-B-papel.png) | [Seleção](v12-S04-B-oceano.png) |
+| S04-C | [Conferência](v12-S04-C-grafite.png) | [Conferência](v12-S04-C-papel.png) | [Conferência](v12-S04-C-oceano.png) |
+| S09 | [Revisão](v12-S09-grafite.png) | [Revisão](v12-S09-papel.png) | [Revisão](v12-S09-oceano.png) |
+| S17 | [Ferramentas](v12-S17-grafite.png) | [Ferramentas](v12-S17-papel.png) | [Ferramentas](v12-S17-oceano.png) |
+| S18 | [Criação](v12-S18-grafite.png) | [Criação](v12-S18-papel.png) | [Criação](v12-S18-oceano.png) |
+| D11 | [Confirmação](v12-D11-grafite.png) | [Confirmação](v12-D11-papel.png) | [Confirmação](v12-D11-oceano.png) |
 
 ## Reproduzir as capturas
 
@@ -60,6 +72,7 @@ Na raiz, em Linux com as [dependências de teste](../README.md#testar) e o coman
 ./scripts/build-release.sh
 ./scripts/test-install.sh
 INSTALLAPPS_PACKAGE="$PWD/target/installapps-linux-$(uname -m).tar.gz" CAPTURE=1 ./scripts/test-e2e.sh
+CAPTURE=1 ./scripts/test-boxes.sh
 ```
 
-O último comando atualiza os PNG nesta pasta. Horários, IDs, hashes e caminhos temporários variam. Consulte os [resultados e verificações manuais](../DOCS.md#evidência-local-da-alpha1) antes de testar no sistema principal.
+O último comando atualiza os PNG com prefixo v12 nesta pasta. Horários, IDs, hashes e caminhos temporários variam. Consulte os [resultados e verificações manuais](../DOCS.md#evidência-local-da-alpha1) antes de testar no sistema principal.

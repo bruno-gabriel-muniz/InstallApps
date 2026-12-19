@@ -23,6 +23,8 @@ jobs:
           cargo doc --workspace --no-deps --locked
       - name: Tests and coverage
         run: ./scripts/coverage.sh
+      - name: Distrobox keyboard journey with local fixtures
+        run: ./scripts/test-boxes.sh
       - uses: actions/upload-artifact@v4.6.2
         if: always()
         with:

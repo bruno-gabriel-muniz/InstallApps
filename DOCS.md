@@ -8,7 +8,9 @@ O contrato v1.2 mantém Outcome.script e InstallApps::resolve e acrescenta BoxCr
 ## Regras da fachada
 Uma instância mantém uma trava de mutação, um plano de instalação e um de criação por perfil, com exclusão mútua global entre os dois efeitos. Geração e cabeça precisam coincidir. Alterações de contexto, atribuição e catálogo invalidam ambos os planos. Salvar passa pela checagem local com alvo irrestrito. A compatibilidade efetiva é exigida ao executar. Arquivar preserva versões. Restaurar cria outra cabeça. A cópia valida referências e hashes antes de recriar IDs e commits.
 
-S04-B começa sem dados marcados e fica entre o pedido e a conferência mesmo com o pré-prompt desligado. Voltar preserva a seleção e editar instruções ou trocar agente ou destino a limpa. O retorno de compose só abre a conferência se os campos ainda coincidirem. A conferência identifica o pré-prompt e os valores selecionados. O texto do Prompt alimenta a visualização, cópia e envio. A proposta editada conserva o código recebido como referência de autoria mista. S03 recalcula a autoria exibida com a mesma regra usada ao salvar, inclusive após desfazer uma edição. O pré-prompt revisado é usado em perfis novos e ao restaurar o original. O pedido contém pré-prompt opcional, dados marcados delimitados, objetivo, Bash base se houver e formato. Sem pré-prompt os fatos são ignorados. O modo automático recusa pedidos com o bloco de dados. Perguntas e texto puro permanecem como explicação até classificação humana.
+S18 abre pelo editor ou por Minha máquina. D11 mantém o foco inicial em Cancelar. O fechamento revoga a prévia. O botão de criação consome a aprovação antes do worker e bloqueia repetições. Ao voltar, o editor recebe apenas a seleção temporária. Minha máquina pode atualizar a lista sem alterar a preferência.
+
+S04-B começa sem dados marcados e fica entre o pedido e a conferência mesmo com o pré-prompt desligado. Voltar preserva a seleção e editar instruções ou trocar agente ou destino a limpa. O retorno de compose só abre a conferência se os campos ainda coincidirem. A conferência identifica o pré-prompt e os valores selecionados. Antes de copiar ou enviar, o worker recompõe o pedido e confere a igualdade do Prompt e do ExecutionSite com a prévia. Alterações exigem nova revisão. A proposta editada conserva o código recebido como referência de autoria mista. S03 recalcula a autoria exibida com a mesma regra usada ao salvar, inclusive após desfazer uma edição. O pré-prompt revisado é usado em perfis novos e ao restaurar o original. O pedido contém pré-prompt opcional, dados marcados delimitados, objetivo, Bash base se houver e formato. Sem pré-prompt os fatos são ignorados. O modo automático recusa pedidos com o bloco de dados. Perguntas e texto puro permanecem como explicação até classificação humana.
 
 O plano fixa as primeiras ocorrências em ordem. O digest usa JSON de estruturas ordenadas com digest vazio e SHA-256, após conferir hashes e histórico. A aprovação é removida antes da comparação. Cada etapa revalida geração, host, ambiente e versão. Pendente passa a em execução e ao resultado final. Em falha, cancelamento ou tempo esgotado, as seguintes são ignoradas. Falha ao registrar impede avanço.
 
@@ -97,6 +99,8 @@ A navegação de 208 px inclui a seção ativa e a identificação do sistema e 
 As GActions de operação ativam os botões sensíveis do quadro atual. A autorização de execução é local ao diálogo D04. Os atalhos de edição permanecem com o GTK. Com foco em um texto multilinha, Ctrl+F abre a busca local. Enter seleciona a próxima ocorrência e reinicia no topo ao chegar ao fim. Esc fecha a busca e retorna ao texto. Nos demais controles Ctrl+F usa o campo de busca da página quando disponível.
 
 ### Ensaio de caixa
+A jornada GTK `./scripts/test-boxes.sh` usa uma cópia temporária das crates com caminhos de executáveis simulados no construtor de Linux. O binário fica em `target/box-journey`. O simulador exige o comando de criação esperado e registra as chamadas. O teste cobre revisão, cancelamento, tentativa inválida, criação parada, retorno ao rascunho, reabertura, troca para execução direta e a conferência dos dados nos três temas. O fluxo de CI inclui essa jornada separadamente da cobertura.
+
 O teste automático substitui o executável do runtime por fixture que exige ID completo e usuário, responde às sondagens e executa o supervisor localmente com saída e espera inofensivas. Não simula isolamento real. Para ensaio opcional em máquina fora de contêiner, somente com caixa rootless de teste autorizada e já ativa, rode `INSTALLAPPS_TEST_BOX=nome cargo test --locked -p installapps-infra existing_box -- --ignored`. O corpo só imprime ok.
 
 ## Acessibilidade e validação
@@ -147,14 +151,14 @@ A ajuda central fornece nomes, dicas de foco e descrições. Quando GTK identifi
 
 ## Evidência local da alpha.1
 
-Ubuntu 24.04 x86_64 em contêiner, GTK 4.14.5, Git CLI, Rust 1.100.1 e cargo-llvm-cov 0.9.4. A execução local da GUI v0.2 teve 30 testes Rust aprovados e um ensaio optativo com Distrobox real ignorado. Passaram compilação de release, Clippy, rustfmt, Rustdoc, instalação em prefixo temporário e validação do lançador com desktop-file-validate. O ensaio AT-SPI com Xvfb também passou com o pacote extraído, incluindo reabertura do histórico arquivado e remoção com preservação dos dados. A sessão virtual avisou que DRI3 não estava disponível e registrou avisos transitórios do cache AT-SPI. O driver concluiu com renderização Cairo. A CI remota ainda não foi executada.
+Ubuntu 24.04 x86_64 em contêiner, GTK 4.14.5, Git CLI, Rust 1.100.1 e cargo-llvm-cov 0.9.4. A execução local da GUI v0.2 com contratos v1.2 teve 41 testes Rust aprovados e um ensaio optativo com Distrobox real ignorado. Passaram compilação de release, Clippy, rustfmt, Rustdoc, instalação em prefixo temporário e validação do lançador com GIO. O ensaio AT-SPI com Xvfb também passou com o pacote extraído, incluindo reabertura do histórico arquivado e remoção com preservação dos dados. A sessão virtual avisou que DRI3 não estava disponível e registrou avisos transitórios do cache AT-SPI. O driver concluiu com renderização Cairo. A CI remota ainda não foi executada.
 
 |Área|Linhas cobertas / medidas|Cobertura|
 |---|---:|---:|
-|Core|839 / 872|96,22%|
-|Infra|1282 / 1403|91,38%|
-|Desktop|3930 / 4278|91,87%|
-|Workspace|6051 / 6553|92,34%|
+|Core|1213 / 1255|96,65%|
+|Infra|1825 / 1984|91,99%|
+|Desktop|4051 / 4588|88,30%|
+|Workspace|7089 / 7827|90,57%|
 
 A medição é uma execução local, sujeita a variações em caminhos dependentes do ambiente. A [galeria da GUI v0.2](docs/gui-v0.2.md) reúne capturas dos perfis temporários e as medidas de cada coluna. Nenhum aplicativo de exemplo foi instalado. O servidor de teste respondeu apenas no loopback e a caixa foi simulada.
 
