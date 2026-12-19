@@ -31,7 +31,7 @@ O [índice técnico](../../DOCS-AGENTS.md) relaciona cada área aos testes espec
 
 ## Ensaio de caixa
 
-A jornada GTK `./scripts/test-boxes.sh` usa uma cópia temporária das crates com runtime simulado e respostas locais de catálogo Flatpak e metadados OCI. O binário fica em `target/box-journey`. A fachada, as validações e a navegação percorrem o caminho normal. O teste confere busca, métodos, cancelamento, rascunho Flatpak e a referência fixada das cinco imagens até D11. O simulador exige o comando de criação esperado e registra as chamadas. A jornada também cobre tentativa inválida, criação parada, retorno ao rascunho, reabertura, troca para execução direta e a conferência dos dados nos três temas. A CI executa essa jornada separadamente da cobertura com o binário de produção instrumentado.
+A jornada GTK `./scripts/test-boxes.sh` usa uma cópia temporária das crates com runtime simulado e respostas locais de catálogo Flatpak e metadados OCI. O binário fica em `target/box-journey`. A fachada, as validações e a navegação percorrem o caminho normal. O teste confere busca, métodos, cancelamento, rascunho Flatpak e a referência fixada das cinco imagens até D11. O simulador exige o comando de criação esperado e registra as chamadas. A jornada também cobre tentativa inválida, criação parada, retorno ao rascunho, reabertura, troca para execução direta e a conferência dos dados nos três temas. A CI usa o binário de produção instrumentado na cobertura e executa a jornada simulada em uma etapa própria.
 
 O teste automático substitui o executável do runtime por fixture que exige ID completo e usuário, responde às sondagens e executa o supervisor localmente com saída e espera inofensivas. Não simula isolamento real. Para ensaio opcional em máquina fora de contêiner, somente com caixa rootless de teste autorizada e já ativa, rode `INSTALLAPPS_TEST_BOX=nome cargo test --locked -p installapps-infra existing_box -- --ignored`. O corpo só imprime ok.
 
@@ -120,6 +120,24 @@ O relatório final reúne os perfis LLVM das jornadas principal e v0.3. Uma tent
 ### Estabilidade da fixture do Podman
 
 Sob quatro execuções concorrentes, 16 de 100 repetições dos quatro testes de criação falharam antes da correção. O diagnóstico registrou `ETXTBSY` no primeiro `--version`: outro processo podia herdar por instantes um descritor de escrita para a fixture. Os testes agora criam um link em cada diretório temporário para a fixture executável versionada. O arquivo executado permanece estável e os efeitos do Podman simulado continuam isolados. As mesmas 100 repetições passaram após a correção, com as asserções originais.
+
+### Integração GTK da v1.3
+
+A revisão `b85d11d` passou em 75 testes Rust, incluindo o consumidor do contrato e a leitura nativa de AppStream com libflatpak 1.14.6. O ensaio que requer Distrobox real permaneceu ignorado. Passaram rustfmt, Clippy, compilação, Rustdoc, empacotamento e instalação em prefixo temporário.
+
+As jornadas GTK principal, v0.3 e com simulador passaram. A jornada v0.3 mede os controles de ação e valida a retenção do contexto em janela compacta. A validação visual usou 48 capturas regulares e 36 com catálogo e OCI simulados, nos três temas e quatro tamanhos. O simulador confirmou a preparação Flatpak e a referência OCI exata de cada imagem em D11, além do cancelamento da verificação e da criação parada autorizada.
+
+Com os mesmos objetos instrumentados, a comparação dos perfis LLVM produziu estes resultados.
+
+| Perfis incluídos | Desktop | Workspace |
+| --- | ---: | ---: |
+| Testes Rust | 220 / 6077 (3,62%) | 5260 / 11492 (45,77%) |
+| Testes Rust e GTK principal | 4427 / 6077 (72,85%) | 9483 / 11492 (82,52%) |
+| Testes Rust e ambas as jornadas GTK | 5258 / 6077 (86,52%) | 10340 / 11492 (89,98%) |
+
+O relatório completo alcançou 96,69% no Core (1517 / 1569) e 92,69% na Infra (3565 / 3846). A medição em `b85d11d` gravou seis perfis da jornada principal e um da v0.3. Uma execução anterior de `coverage.sh` passou durante a revisão do código. Na compilação final, o processo da jornada principal recebeu SIGTERM. As jornadas foram repetidas em sessões Xvfb próprias com o mesmo binário instrumentado e os perfis parciais foram retirados antes da mesclagem.
+
+Desde `930ea1f`, o desktop ganhou 690 linhas medidas e 384 linhas cobertas. Os caminhos de sucesso com catálogo e OCI simulados são exercitados em `test-boxes.sh`, cuja compilação é separada. O relatório conta todas as linhas do binário de produção. As metas originais passaram.
 
 ## Evidência local da alpha.1
 
