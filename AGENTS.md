@@ -8,8 +8,8 @@ Prioritize maintainability, testability and usability. Keep changes small.
 
 ## Context
 
-- Use DOCS-AGENTS.md to find the relevant sections of README.md (setup),
-  DOCS.md, contracts and tests. Read those sections before editing.
+- Use DOCS-AGENTS.md to find relevant setup guides, technical references,
+  contracts and tests in docs/ and the workspace. Read those sections before editing.
 - Follow the AGENTS.md of each affected crate even when working from the
   workspace root. Load other documents only as needed.
 
@@ -33,7 +33,7 @@ Prioritize maintainability, testability and usability. Keep changes small.
 
 - Use stable Rust and the committed Cargo.lock.
 - For Linux release builds, check the C compiler, pkg-config and GTK 4.8+
-  development files in the build environment. See docs/instalacao.md for setup.
+  development files in the build environment. See docs/user/installation.md for setup.
 - Verify release packaging with `./scripts/build-release.sh` followed by
   `./scripts/test-install.sh` in the same environment.
 - Launch with `cargo run --locked -p installapps`.
@@ -99,8 +99,8 @@ Prioritize maintainability, testability and usability. Keep changes small.
 ## Documentation and Git
 
 - Keep code maps and implementation notes out of this file.
-- Before every commit, check the impact on README.md, DOCS.md, DOCS-AGENTS.md,
-  Rustdoc and applicable instructions. Review the relevant sections and
+- Before every commit, check the impact on README.md, DOCS.md, docs/,
+  DOCS-AGENTS.md, Rustdoc and applicable instructions. Review the relevant sections and
   update affected documentation in the same commit.
 - Commit each feature, bug fix or refactor separately with its tests
   and documentation. Use English Conventional Commits.

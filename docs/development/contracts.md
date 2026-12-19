@@ -1,6 +1,22 @@
-# GUI v0.2 e contratos v1.2
+# Contratos v1.2 e integração com a GUI
 
-O [contrato aprovado](../core/src/contracts.rs) e a [referência do consumidor](../core/tests/approved.txt) incluem as três extensões.
+O [contrato aprovado](../../core/src/contracts.rs) e a [referência do consumidor](../../core/tests/approved.txt) incluem as três extensões.
+
+## Fachada e portas
+
+O desktop chama a fachada `InstallApps`. O núcleo define sete portas para que as regras de negócio possam ser testadas com implementações substitutas.
+
+| Porta | Responsabilidade |
+|---|---|
+| `Store` | Catálogo, contexto, transações e histórico |
+| `VersionControl` | Revisões de scripts no Git |
+| `Archive` | Leitura e gravação do formato portátil |
+| `Environment` | Descoberta, resolução do ambiente, ferramentas e verificações |
+| `BoxCreator` | Prévia e criação autorizada de caixa |
+| `AgentClient` | Consulta ao agente configurado |
+| `Runner` | Execução, saída e interrupção dos scripts |
+
+O [teste do consumidor](../../core/tests/consumer.rs) compara o contrato com a referência congelada e compila seu uso externo. Rode `cargo test --locked -p installapps-core --test consumer`. Mudanças públicas exigem [aprovação explícita](../../CONTRIBUTING.md#respeitar-os-contratos). Consulte também as [regras da fachada](architecture.md#regras-da-fachada).
 
 ## Compatibilidade
 
@@ -14,7 +30,7 @@ Implementada pela porta BoxCreator. A prévia local verifica nome, runtime, dige
 
 Os testes do núcleo verificam a exclusão mútua nos dois sentidos, o consumo após cancelamento e a revogação por alteração do perfil. Uma caixa removida, renomeada ou substituída bloqueia o plano mesmo com outra preferida disponível.
 
-A integração foi ensaiada com executáveis simulados. A implementação segue [distrobox-create 1.8.1.2](https://github.com/89luca89/distrobox/blob/1.8.1.2/distrobox-create) e [podman pull](https://docs.podman.io/en/latest/markdown/podman-pull.1.html). A verificação compara o campo `.ID` de [imagem](https://docs.podman.io/en/v5.4.2/markdown/podman-image-inspect.1.html) e [contêiner](https://docs.podman.io/en/v5.4.2/markdown/podman-container-inspect.1.html) com as identidades esperadas. A versão e as restrições estão no [guia de instalação](instalacao.md). A execução real em máquina descartável permanece pendente.
+A integração foi ensaiada com executáveis simulados. A implementação segue [distrobox-create 1.8.1.2](https://github.com/89luca89/distrobox/blob/1.8.1.2/distrobox-create) e [podman pull](https://docs.podman.io/en/latest/markdown/podman-pull.1.html). A verificação compara o campo `.ID` de [imagem](https://docs.podman.io/en/v5.4.2/markdown/podman-image-inspect.1.html) e [contêiner](https://docs.podman.io/en/v5.4.2/markdown/podman-container-inspect.1.html) com as identidades esperadas. A versão e as restrições estão no [guia de instalação](../user/installation.md#dados-e-destinos). A execução real em máquina descartável permanece pendente.
 
 ## S03, S09 e S17 · Vínculo por script
 
@@ -23,3 +39,5 @@ Implementado por BoxSelection e LocalContext.bindings. Keep preserva, Preferred 
 ## S04 e S17 · Ambiente de instalação
 
 Implementado por collect_site e Environment::tools. A fachada confere o destino antes e depois da leitura e só consulta ferramentas se a categoria estiver marcada. A lista fixa distingue comandos disponíveis, ausentes e desconhecidos. A composição valida os campos Site e omite as datas da medição. Os requisitos do script continuam sujeitos a verificação independente.
+
+[Índice da documentação](../README.md)

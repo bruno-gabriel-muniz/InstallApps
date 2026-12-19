@@ -10,15 +10,15 @@ O pedido definiu a primeira versão Linux com perfis, scripts versionados, grupo
 
 - **Implementado** em `8656e00` e `4477621` (contratos e núcleo), `d770d20` e `f5915f7` (persistência e portabilidade), `788db22` e `bd83124` (Ollama e execução) e `d6025cc` (GTK). A validação da alpha está em `dc16ed9` e `bd760c0`.
 - **Substituído em parte** pelas regras atuais de trabalho (seção 2), pelas mudanças aprovadas de `Outcome.script` (`2e330f4`) e `InstallApps::resolve` (`3ab6ed0`) na seção 4 e pela revisão visual v0.2 onde houver conflito com a seção 6.
-- **Seguem pendentes** as [verificações manuais](../../DOCS.md#verificações-manuais-pendentes) em Bazzite, com recursos de acessibilidade e com Ollama de teste.
+- **Seguem pendentes** as [verificações manuais](../development/testing.md#verificações-manuais-pendentes) em Bazzite, com recursos de acessibilidade e com Ollama de teste.
 
 ## 2026-12-18 · [Reforma da GUI v0.2](2026-12-18-gui-v0.2.md)
 
 O objetivo era reorganizar as telas conforme os protótipos aprovados por Bruno, com navegação fixa, duas colunas de conteúdo, três temas e revisão do fluxo de IA. A data vem da aprovação registrada no pacote local `installapps-gui-v0.2/`. O texto foi copiado de `specifications/gui/IMPLEMENTATION-PROMPT.md` desse pacote. As referências internas a telas, imagens e critérios de aceite são relativas ao pacote original.
 
-- **Implementado** em `d9e1df6` (colunas e temas), `807cd80` (editor e versões), `0edddfd` (IA), `d5ea192` (perfis e agentes), `622e076` (grupos), `4bcd695` (revisão e logs) e `9b61b56` (detecção). Os testes de layout estão em `6a6779f` e a [galeria](../gui-v0.2.md) em `404cf5d`.
+- **Implementado** em `d9e1df6` (colunas e temas), `807cd80` (editor e versões), `0edddfd` (IA), `d5ea192` (perfis e agentes), `622e076` (grupos), `4bcd695` (revisão e logs) e `9b61b56` (detecção). Os testes de layout estão em `6a6779f` e a [galeria](../development/gallery.md) em `404cf5d`.
 - **Especificações** no [índice do pacote v0.2](installapps-gui-v0.2/README.md), incluindo as telas, os diálogos e os critérios de aceite. O texto de `IMPLEMENTATION-PROMPT.md` é idêntico ao pedido já arquivado acima.
-- **Decisão posterior**. As lacunas registradas em `e23a518` para S18/D11, vínculo por script e dados do destino foram tratadas na v1.2.
+- **Revisado na v1.2** com a implementação de S18/D11, vínculo por script e dados do destino, lacunas registradas em `e23a518`.
 
 ## 2026-12-18 · [Contratos v1.2 e integração com a GUI](InstallApps-contratos-v1.2/CODEX.md)
 
@@ -28,4 +28,4 @@ O pedido inclui o [desenho](InstallApps-contratos-v1.2/DESIGN.md), a [referênci
 
 ## 2026-12-18 · [Documentação e governança](2026-12-18-documentation-and-governance.md)
 
-Pedido integral recebido na conversa, sem anexo separado. Reorganizar os guias, limitar as imagens, adotar a MIT e registrar os pedidos de desenvolvimento. **Em andamento** com o arquivamento dos textos e das especificações.
+Pedido integral recebido na conversa, sem anexo separado. Reorganizar os guias, limitar as imagens, adotar a MIT e registrar os pedidos de desenvolvimento. **Em andamento** com os textos arquivados em `7499115`, licença em `0812a8d`, regras dos agentes em `010dba2` e política de imagens em `ab01412`.

@@ -1,0 +1,22 @@
+# Documentação do InstallApps
+
+## Usar o aplicativo
+
+| Quero… | Onde começar |
+|---|---|
+| Ver se posso usar no meu Linux | [Requisitos e compatibilidade](user/installation.md#requisitos-e-compatibilidade) |
+| Compilar, instalar ou remover | [Instalação por usuário e manutenção](user/installation.md) |
+| Criar um perfil e testar sem instalar nada | [Primeiros passos com um comando que só imprime uma mensagem](user/getting-started.md) |
+| Escolher entre o sistema principal e uma caixa | [Ambientes de execução](user/getting-started.md#escolher-onde-executar) |
+| Saber o que vai para a IA | [Agentes e privacidade](user/getting-started.md#agentes-e-privacidade) |
+| Investigar um erro | [Diagnóstico da alpha](user/troubleshooting.md) |
+
+## Entender e modificar o projeto
+
+- [Arquitetura](development/architecture.md) explica o caminho da revisão à execução, a persistência e o formato de [um perfil portátil](example.installapps.json).
+- [Contratos](development/contracts.md) apresenta a fachada, as portas e os limites da integração com Distrobox.
+- [Interface GTK](development/interfaces.md) reúne as telas, os estados e os [atalhos](development/interfaces.md#atalhos).
+- [Desenvolvimento e testes](development/testing.md) cobre o ambiente, as jornadas, a cobertura e as verificações manuais pendentes. Veja como [gerar a galeria local](development/gallery.md#reproduzir-as-capturas).
+- [Histórico dos prompts](prompts/README.md) relaciona os pedidos de desenvolvimento às implementações. Para localizar código e testes por tarefa, consulte o [índice dos agentes](../DOCS-AGENTS.md).
+
+[Como contribuir](../CONTRIBUTING.md) · [Página do projeto](../README.md)

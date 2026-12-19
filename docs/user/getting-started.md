@@ -1,0 +1,78 @@
+# Primeiros passos
+
+Vamos salvar uma versão, conferir o comando que será executado e encontrar a saída no histórico. O exemplo só imprime uma mensagem. Você pode fazer todo o percurso sem IA, Distrobox ou acesso à rede.
+
+## Criar um perfil
+
+1. Depois de [instalar](installation.md), abra **InstallApps** pelo menu ou execute `~/.local/bin/installapps` no terminal do sistema principal.
+2. Em **Nome do perfil**, digite `Teste` e clique em **Criar perfil**. Se já houver um perfil aberto, use **Perfis e arquivos → Criar perfil**.
+3. Confira o sistema indicado em **Início**. Um perfil separa scripts, grupos e preferências. Os comandos ainda têm as permissões da sua conta de usuário.
+
+## Salvar o primeiro script
+
+1. Abra **Scripts → Novo script** (ou **Alt+2**, depois **Ctrl+N**). Em **Nome**, escreva `Exemplo`. Deixe **Sem agente**.
+2. Em **Destino de execução**, escolha **Ambiente atual**. O comando vai rodar onde o próprio InstallApps está aberto.
+3. Abra **Editor Bash** se o painel estiver fechado. Em **Escrever código Bash**, cole só esta linha.
+
+   ```bash
+   printf '%s\n' 'Exemplo concluído'
+   ```
+
+4. Deixe os requisitos vazios para este exemplo. Use **Verificar** e leia as mensagens. A verificação não garante que um script seja seguro.
+5. Clique em **Salvar versão** ou pressione **Ctrl+S**. A versão fica na biblioteca. A execução exige uma revisão separada.
+
+Em uma janela estreita, **Ctrl+Shift+P** alterna entre o formulário e o painel de código. **F1** abre a ajuda. Veja também a [lista de atalhos](../development/interfaces.md#atalhos).
+
+## Revisar e executar
+
+1. Na lista **Scripts**, deixe marcado apenas **Exemplo**. Escolha **Revisar instalação** ou pressione **Ctrl+Enter**.
+2. Confira se há só um passo. Em **Ver passo**, compare o destino, a versão e o código integral com o que você salvou. Se algo estiver diferente, volte ao editor.
+3. Clique em **Confirmar instalação…**. Se reconhecer o comando, marque **Revisei os scripts e autorizo esta execução** e selecione **Executar agora**. Cada plano pede sua própria confirmação.
+4. Em **Resultado**, procure `Exemplo concluído` na saída. Em **Histórico → Abrir execução**, você pode consultar o registro outra vez, mesmo se arquivar o script.
+
+**Cuidado com outros scripts.** O Bash pode acessar seus arquivos e a rede. Interromper uma execução pode deixar alterações parciais. O InstallApps não desfaz essas alterações.
+
+## Navegar pela biblioteca
+
+Em **Scripts**, combine a busca com os filtros de agente e compatibilidade. Se o item aberto sair da lista, o detalhe fecha. Os itens marcados para o lote continuam selecionados mesmo após **Limpar busca e filtros**. Confira a contagem antes de revisar.
+
+Em código, solicitações e logs, **Ctrl+F** busca no texto, **Enter** avança e **Esc** retorna à seleção. Durante a execução, pausar a rolagem permite ler a saída sem interromper o processo. Use a barra superior para voltar à execução se mudar de tela.
+
+Em **Preferências**, use as setas para experimentar Grafite, Papel ou Oceano. **Cancelar alterações** restaura o tema do perfil e **Salvar preferências** guarda sua escolha.
+
+## Reutilizar o trabalho
+
+- **Versões** — Altere a mensagem e salve de novo. Em **Detalhes do script → Versões**, compare as revisões. Restaurar abre uma cópia editável. Salvar cria uma nova revisão e mantém as anteriores.
+- **Grupos** — Marque scripts e use **Adicionar a grupo**. Em **Grupos**, ordene os itens com **Alt+↑** e **Alt+↓**. Se combinar grupos que repetem um script, vale a primeira ocorrência. Confira a fila antes de autorizar.
+- **Perfis e arquivos** — Use **Exportar perfil ativo** e um nome novo terminado em `.installapps.json`. Na outra máquina, use **Importar**, confira a origem e o hash e escolha **Importar como novo perfil**. Revise os comandos antes de executá-los. O hash ajuda a detectar mudanças nos dados, mas não identifica o autor.
+
+A cópia é texto sem criptografia e pode incluir segredos escritos no código ou nos campos livres. Ela leva versões e grupos, deixando de fora os logs de execução, o contexto local e os vínculos de caixas. Configure novamente o destino na máquina de chegada. Não há sincronização automática.
+
+## Escolher onde executar
+
+**Ambiente atual** acompanha o aplicativo. Se você abriu o InstallApps dentro de uma caixa de desenvolvimento, este é o ambiente atual. Se abrir a instalação nativa no Bazzite, o mesmo destino passa a apontar para o sistema principal. Revise os comandos ao mudar de ambiente.
+
+**Distrobox** permite trabalhar com ferramentas de outra distribuição dentro de um contêiner, também chamado de caixa. Use o InstallApps no sistema principal, fora de contêiner, e confira os [requisitos de execução e criação](installation.md#dados-e-destinos). A caixa pode acessar sua pasta pessoal e outros recursos do sistema.
+
+- Para usar uma caixa existente, abra **Minha máquina → Buscar caixas locais**, escolha a preferida e salve a preferência. Ela atende aos scripts com destino Distrobox sem vínculo individual.
+- Para fixar uma caixa em um script, use **Escolher caixa exclusiva** no editor. **Usar preferida** remove o vínculo ao salvar. Alterar apenas o vínculo mantém a versão do código.
+- Para criar uma caixa, use **Criar caixa…** no editor ou em **Minha máquina**. Informe nome e imagem com digest SHA-256. Confira a origem, o download, o espaço e os compartilhamentos antes de aprovar. A autorização vale só para a criação. **Usar no rascunho** ainda exige salvar.
+
+A caixa nova fica parada. Inicialize-a manualmente com [distrobox enter](https://distrobox.it/usage/distrobox-enter/) e mantenha-a ativa para verificar e executar. Use **Usar ambiente escolhido** no editor para conferir a distribuição e a arquitetura. Em caso de falha, veja o [diagnóstico](troubleshooting.md).
+
+## Agentes e privacidade
+
+Em **Minha máquina**, você pode deixar o cadastro vazio, digitar informações ou escolher categorias em **Detectar neste computador**. Compare a prévia com os valores atuais, aplique ao formulário e use **Salvar neste computador** se quiser guardá-los. A detecção é local. Apagar o contexto remove também as preferências de caixa e os vínculos individuais. Textos já incorporados a versões ou copiados anteriormente permanecem.
+
+Para experimentar a IA, cadastre um agente em **Agentes** e abra **Pedir à IA** no editor.
+
+1. **Pedido** — Escreva o objetivo e escolha o destino. O pedido pode incluir suas instruções, o pré-prompt do perfil e o código Bash da versão de base.
+2. **Compartilhamento** — A seleção começa vazia. Você decide se inclui sistema, arquitetura, hardware, espaço livre, ambiente gráfico, gerenciadores, preferências, experiência e destino. Distribuição, versão, arquitetura, gerenciadores e ferramentas do ambiente de instalação são consultados temporariamente. Para omitir esses campos, escolha **Continuar sem dados**. Desligar o pré-prompt também exclui os campos automáticos.
+3. **Conferência** — Leia o texto integral, inclusive o código e o objetivo, antes de copiar ou enviar. Retire dados pessoais e segredos. Se mudar o destino ou os dados, confira a nova prévia.
+4. **Proposta** — Compare as diferenças e edite o código. **Usar no editor** transfere a proposta e o destino para o rascunho. Salvar e executar continuam sendo decisões separadas.
+
+Se precisar cadastrar outro agente, use **Gerenciar agentes** no editor e volte ao rascunho. Perfis existentes conservam o pré-prompt salvo.
+
+No modo **Manual**, a cópia pode ficar no histórico da área de transferência e o serviço em que você colar o texto aplicará suas próprias regras. No modo **Ollama**, o aplicativo se conecta a `127.0.0.1:11434` e exige o nome exato de um modelo já instalado. Não baixa modelos. A conexão local não comprova processamento offline. O envio automático recusa o bloco de dados selecionados. Refaça o pedido sem esses dados.
+
+[Voltar à documentação](../README.md)

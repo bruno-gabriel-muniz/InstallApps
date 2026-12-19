@@ -1,10 +1,10 @@
-# InstallApps · GUI v0.2
+# Galeria local da GUI v0.2
 
 A revisão v0.2 descreve a interface. A versão do executável continua sendo 0.1.0-alpha.1. As capturas do percurso original mostram o aplicativo GTK instalado a partir do pacote Linux x86_64 em uma sessão Xvfb com perfis temporários. Os exemplos usam comandos inofensivos e um servidor HTTP de teste.
 
 ## Percurso pela interface
 
-O [editor Bash](assets/editor-bash.webp) mostra o vínculo de um script com uma caixa. Na [revisão de dois destinos](assets/revisao-de-instalacao.webp), cada passo identifica sua própria caixa. As duas capturas vêm da jornada GTK com runtime simulado. Nomes, imagens de contêiner e espaço informado servem apenas para o teste.
+O [editor Bash](../assets/editor-bash.webp) mostra o vínculo de um script com uma caixa. Na [revisão de dois destinos](../assets/revisao-de-instalacao.webp), cada passo identifica sua própria caixa. As duas capturas vêm da jornada GTK com runtime simulado. Nomes, imagens de contêiner e espaço informado servem apenas para o teste.
 
 A galeria local inclui os estados sem seleção, autorização, interrupção e alterações pendentes. Os arquivos seguem os identificadores das telas. As exceções principais são `inicio.png` (S01), `editor.png` (S03), `revisao.png` (S09) e `resultado.png` (S11). Os registros com prefixo `v12-` cobrem vínculo, compartilhamento, conferência, revisão, ferramentas, criação e confirmação (S03, S04-B/C, S09, S17, S18 e D11).
 
@@ -34,7 +34,7 @@ A comparação com os protótipos priorizou posição, hierarquia e legibilidade
 
 ## Reproduzir as capturas
 
-Na raiz, em Linux com as [dependências de teste](../README.md#testar) e o comando `import` do ImageMagick, execute
+Na raiz, em Linux com as [dependências de teste](testing.md#preparar-os-testes) e o comando `import` do ImageMagick, execute
 
 ```sh
 ./scripts/build-release.sh
@@ -50,4 +50,6 @@ convert docs/.gallery/v12-S03-grafite.png -define webp:lossless=true -define web
 compare -metric AE docs/.gallery/v12-S03-grafite.png docs/assets/editor-bash.webp null:
 ```
 
-O resultado esperado é zero pixels diferentes. Siga a [política de imagens](../AGENTS.md#documentation-images). Horários, IDs, hashes e caminhos temporários variam. Consulte os [resultados e verificações manuais](../DOCS.md#evidência-local-da-alpha1) antes de testar no sistema principal.
+O resultado esperado é zero pixels diferentes. Siga a [política de imagens](../../AGENTS.md#documentation-images). Horários, IDs, hashes e caminhos temporários variam. Consulte os [resultados e verificações manuais](testing.md#evidência-local-da-alpha1) antes de testar no sistema principal.
+
+[Índice da documentação](../README.md)

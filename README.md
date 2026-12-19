@@ -34,7 +34,7 @@ printf '%s\n' 'Exemplo concluído'
 
 Bash pode acessar a rede e seus arquivos. O InstallApps não desfaz alterações. Não execute código que não compreenda. O arquivo de perfil é texto legível e pode conter segredos digitados.
 
-[Editor Bash](docs/assets/editor-bash.webp) · [Revisão de dois destinos](docs/assets/revisao-de-instalacao.webp) · [Como reproduzir a galeria da GUI v0.2](docs/gui-v0.2.md#reproduzir-as-capturas)
+[Editor Bash](docs/assets/editor-bash.webp) · [Revisão de dois destinos](docs/assets/revisao-de-instalacao.webp) · [Como reproduzir a galeria da GUI v0.2](docs/development/gallery.md#reproduzir-as-capturas)
 
 ## Instalação nativa no Bazzite
 
@@ -52,7 +52,7 @@ cd "$pasta/installapps-linux-$(uname -m)"
 
 Abra **InstallApps** pelo menu ou por `~/.local/bin/installapps`. O pacote dispensa Rust no host. O executável requer GTK 4.8+, bibliotecas compatíveis, Bash e Git. A compilação x86_64 feita no Ubuntu 24.04 usa símbolos de glibc até 2.39. A verificação no host é necessária.
 
-Para atualizar, extraia o pacote novo e rode `./scripts/install.sh update` dentro dele. Use `./scripts/install.sh remove` para remover os arquivos instalados. O catálogo permanece em `$XDG_DATA_HOME/installapps` ou `~/.local/share/installapps`. Veja o [guia de instalação, atualização e remoção](docs/instalacao.md) para prefixos alternativos, instalação antiga sem registro e incompatibilidades de bibliotecas.
+Para atualizar, extraia o pacote novo e rode `./scripts/install.sh update` dentro dele. Use `./scripts/install.sh remove` para remover os arquivos instalados. O catálogo permanece em `$XDG_DATA_HOME/installapps` ou `~/.local/share/installapps`. Veja o [guia de instalação, atualização e remoção](docs/user/installation.md) para prefixos alternativos, instalação antiga sem registro e incompatibilidades de bibliotecas.
 
 ## Usar o painel lateral
 
@@ -81,7 +81,7 @@ cargo test --workspace --locked
 
 Em **Preferências**, percorra Grafite, Papel e Oceano com as setas. A janela muda imediatamente. Use **Cancelar alterações** para restaurar o tema do perfil ou **Salvar preferências** para persistir. As categorias à direita reúnem pré-prompt, limite de execução, atalhos e privacidade.
 
-Em código, solicitações e logs, Ctrl+F busca no texto, Enter avança e Esc retorna à seleção. Use Ctrl+/ ou F1 para consultar os [atalhos](DOCS.md#atalhos). Ctrl+Shift+P alterna o painel, Ctrl+Shift+A abre o pedido à IA e Ctrl+Enter revisa a seleção. Confirme cada execução separadamente.
+Em código, solicitações e logs, Ctrl+F busca no texto, Enter avança e Esc retorna à seleção. Use Ctrl+/ ou F1 para consultar os [atalhos](docs/development/interfaces.md#atalhos). Ctrl+Shift+P alterna o painel, Ctrl+Shift+A abre o pedido à IA e Ctrl+Enter revisa a seleção. Confirme cada execução separadamente.
 
 Depois de gerar o pacote, teste a manutenção com `./scripts/test-install.sh`. Para rodar a jornada gráfica com a instalação temporária e testar a remoção sem apagar o catálogo, use `INSTALLAPPS_PACKAGE="target/installapps-linux-$(uname -m).tar.gz" ./scripts/test-e2e.sh`.
 
@@ -96,12 +96,12 @@ O InstallApps usa estes dados neste computador e não os envia a serviços de ar
 
 Em Pedir à IA passe por Pedido, Compartilhamento, Conferência e Proposta. Você pode editar o código proposto e comparar as diferenças antes de transferi-lo ao rascunho. Ao voltar, confirme se deseja descartar os textos editados. Para gravar a proposta, use **Usar no editor**, confira o rascunho e salve a versão. A classe de destino escolhida em Pedido só entra nos dados automáticos se você marcar Destino em Compartilhamento. Ela passa ao rascunho junto com a proposta aceita. Confira a seleção e a solicitação integral. Desligar o pré-prompt remove também os campos. No modo manual a cópia pode ficar no histórico da área de transferência. O Ollama opcional precisa estar em 127.0.0.1:11434 com o nome exato do modelo instalado. Não há download automático. A conexão local não comprova processamento offline, por isso a integração recusa o bloco de dados selecionados. Recomponha sem dados ou faça a cópia manual deliberada. Examine também o objetivo, o Bash base e qualquer resposta antes de compartilhar ou salvar.
 
-Os [contratos v1.2](docs/contratos-gui.md) distinguem o sistema onde o aplicativo roda do ambiente onde o script será instalado. Os fatos do destino são temporários. Em **Compartilhamento**, marque distribuição, versão, arquitetura, gerenciadores ou ferramentas do ambiente de instalação. Ao conferir, revise o texto integral. Se o destino ou os dados mudarem antes da cópia, refaça a seleção. Perfis existentes conservam o pré-prompt salvo.
+Os [contratos v1.2](docs/development/contracts.md) distinguem o sistema onde o aplicativo roda do ambiente onde o script será instalado. Os fatos do destino são temporários. Em **Compartilhamento**, marque distribuição, versão, arquitetura, gerenciadores ou ferramentas do ambiente de instalação. Ao conferir, revise o texto integral. Se o destino ou os dados mudarem antes da cópia, refaça a seleção. Perfis existentes conservam o pré-prompt salvo.
 
 ## Destino e diagnóstico
 Não há garantia de que um script funcione em toda distribuição. Compare a distribuição, arquitetura e comandos necessários com o alvo da revisão. Em Bazzite evite operações no sistema imutável. Para aplicativos em espaço de usuário avalie uma caixa compatível ou Flatpak de usuário quando disponível. O destino direto permanece onde o aplicativo foi iniciado, mesmo dentro de contêiner.
 
-Fora de contêiner, use uma [Distrobox](https://distrobox.it/) existente ou abra **Criar caixa…** no editor ou em Minha máquina. Informe nome e imagem fixada por digest. Revise o download, o espaço e o compartilhamento de arquivos antes de confirmar. Veja os [requisitos do runtime](docs/instalacao.md#dados-e-destinos). Se cancelar após o início, verifique se ficaram imagens ou caixas parciais.
+Fora de contêiner, use uma [Distrobox](https://distrobox.it/) existente ou abra **Criar caixa…** no editor ou em Minha máquina. Informe nome e imagem fixada por digest. Revise o download, o espaço e o compartilhamento de arquivos antes de confirmar. Veja os [requisitos do runtime](docs/user/installation.md#dados-e-destinos). Se cancelar após o início, verifique se ficaram imagens ou caixas parciais.
 
 A nova caixa fica parada. **Usar no rascunho** preserva a escolha até você salvar. Inicialize a caixa manualmente pelo [distrobox enter](https://distrobox.it/usage/distrobox-enter/) e mantenha-a ativa para verificar ou instalar. Em Minha máquina, use **Buscar caixas locais** e salve a preferência se quiser usá-la em scripts sem vínculo exclusivo. Apagar o contexto local remove a preferência e todos os vínculos. Confirme a distribuição no plano. A caixa compartilha arquivos e pode acessar recursos do sistema. Confira integração gráfica, dependências, espaço e como manter e remover o aplicativo. Drivers, kernel, sudo, senha e serviços administrativos ficam fora do suporte. O InstallApps não inicia caixas nem exporta atalhos. O ambiente interno de execução é mínimo.
 
@@ -111,9 +111,9 @@ A nova caixa fica parada. **Usar no rascunho** preserva a escolha até você sal
 - Para migrar entre máquinas, leve apenas a cópia manual. Confira nome, origem e hash antes de importar. Hash não comprova autoria. Configure a caixa e os dados locais de novo. Não existe sincronização automática.
 
 ## Relatar problemas
-Informe a versão, distribuição, arquitetura, indicação de contêiner, destino direto ou caixa, tela, teclas, resultado esperado e observado. Reproduza com o exemplo inofensivo e uma biblioteca descartável quando possível. Não anexe perfis, logs completos, dados de máquina, caminhos pessoais, scripts privados, senhas ou tokens. Veja também [histórico e destino](DOCS.md#histórico-e-destino).
+Informe a versão, distribuição, arquitetura, indicação de contêiner, destino direto ou caixa, tela, teclas, resultado esperado e observado. Reproduza com o exemplo inofensivo e uma biblioteca descartável quando possível. Não anexe perfis, logs completos, dados de máquina, caminhos pessoais, scripts privados, senhas ou tokens. Veja também [histórico e destino](docs/development/architecture.md#histórico-e-destino).
 
-Para a validação manual de acessibilidade e Bazzite veja [evidência local e pendências](DOCS.md#evidência-local-da-alpha1). Na caixa de desenvolvimento usada para esta entrega, o Rust foi preparado fora do Git em .tools. Se o Cargo não estiver no PATH, execute `source .tools/env` na raiz dessa cópia antes dos comandos.
+Para a validação manual de acessibilidade e Bazzite veja [evidência local e pendências](docs/development/testing.md#evidência-local-da-alpha1). Na caixa de desenvolvimento usada para esta entrega, o Rust foi preparado fora do Git em .tools. Se o Cargo não estiver no PATH, execute `source .tools/env` na raiz dessa cópia antes dos comandos.
 
 ## Licença
 

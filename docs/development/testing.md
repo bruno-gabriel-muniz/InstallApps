@@ -1,0 +1,106 @@
+# Desenvolvimento e testes
+
+## Preparar os testes
+
+Comece pelo [ambiente de compilação](../user/installation.md#1-compilar-na-dev-box). Use Rust estável, o `Cargo.lock` do projeto e um usuário comum. Execute os comandos na raiz. Se a sua cópia já contém a instalação local de Rust em `.tools`, use `source .tools/env` para essa sessão.
+
+No Ubuntu 24.04, além das dependências de compilação, os testes gráficos usam
+
+```sh
+sudo apt-get install xvfb xauth dbus-x11 at-spi2-core python3-pyatspi python3-gi gir1.2-gtk-4.0 x11-xkb-utils xdotool
+```
+
+Reserve `127.0.0.1:11434` para o servidor descartável da jornada GTK. O teste recusa a execução se a porta já estiver ocupada. As jornadas usam Xvfb e diretórios temporários. ImageMagick é necessário apenas para [gerar as capturas](gallery.md#reproduzir-as-capturas).
+
+## Verificar o workspace
+
+```sh
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo build --workspace --locked
+cargo doc --workspace --no-deps --locked
+cargo test --workspace --locked
+./scripts/test-e2e.sh
+./scripts/test-boxes.sh
+```
+
+O [índice técnico](../../DOCS-AGENTS.md) relaciona cada área aos testes específicos. O teste do [JSON de exemplo](../example.installapps.json) lê o arquivo diretamente da árvore do projeto.
+
+## Ensaio de caixa
+
+A jornada GTK `./scripts/test-boxes.sh` usa uma cópia temporária das crates com caminhos de executáveis simulados no construtor de Linux. O binário fica em `target/box-journey`. O simulador exige o comando de criação esperado e registra as chamadas. O teste cobre revisão, cancelamento, tentativa inválida, criação parada, retorno ao rascunho, reabertura, troca para execução direta e a conferência dos dados nos três temas. O fluxo de CI inclui essa jornada separadamente da cobertura.
+
+O teste automático substitui o executável do runtime por fixture que exige ID completo e usuário, responde às sondagens e executa o supervisor localmente com saída e espera inofensivas. Não simula isolamento real. Para ensaio opcional em máquina fora de contêiner, somente com caixa rootless de teste autorizada e já ativa, rode `INSTALLAPPS_TEST_BOX=nome cargo test --locked -p installapps-infra existing_box -- --ignored`. O corpo só imprime ok.
+
+## Distribuição local
+
+O [guia de instalação](../user/installation.md) descreve o pacote Linux, as dependências e a reversão de atualizações. O teste test-install.sh simula colisão e falha após substituição. O modo INSTALLAPPS_PACKAGE do teste GTK abre o binário instalado fora da árvore do projeto, com XDG descartável, e verifica o catálogo após remover os arquivos instalados.
+
+Para executar a jornada com o pacote instalado fora da árvore do projeto, rode no mesmo ambiente
+
+```sh
+./scripts/build-release.sh
+./scripts/test-install.sh
+INSTALLAPPS_PACKAGE="$PWD/target/installapps-linux-$(uname -m).tar.gz" ./scripts/test-e2e.sh
+```
+
+## Acessibilidade e validação
+
+Em S07 e na fila de S06, Alt+↑ e Alt+↓ funcionam com foco em um controle da linha. O teste de regressão reproduziu a ausência de movimento e verifica os títulos numerados antes de confirmar o plano deduplicado. A mudança preserva o foco no item. As paletas possuem teste de luminância relativa sRGB com razão mínima 4,5 para os pares de texto definidos.
+
+O driver compara a largura de quatro letras estreitas e quatro largas em GtkTextView com o CSS do aplicativo. A regressão reproduziu 16 e 60 px, respectivamente, quando a regra global de fonte prevalecia sobre a classe monospace.
+
+Em Scripts, Grupos, Histórico e Ajuda, ao ocultar o cartão da seleção o filtro fecha o detalhe correspondente. A busca mantém o foco e os itens marcados para operações em lote continuam selecionados. Esc em um detalhe visível devolve o foco à ação de origem.
+
+As confirmações D02, D04, D05 e D08 usam uma linha de botões com quebra de texto quando falta espaço. O foco inicial fica na ação que permite voltar. Em D04, os centros de Voltar e Executar agora antes diferiam em 53 px na vertical. O teste mede o alinhamento e o foco dentro de D04, D05 e D08. O GtkBox permite chegar à autorização por Tab mesmo com Executar agora desabilitado.
+
+S04 protege o objetivo, as instruções personalizadas, a resposta manual e as alterações no código proposto. Ao voltar ou ajustar o pedido, D08 considera os textos das etapas que serão fechadas. Descartar essas alterações preserva o rascunho anterior. O diálogo não oferece Salvar nestas etapas. Usar no editor transfere a proposta ao formulário e a gravação da versão continua separada.
+
+O driver usa eventos X11 e observa a árvore AT-SPI. O driver mantém o ID X11 da janela principal por processo para evitar a corrida contra o fechamento de modais. Mede as duas áreas, confirma a ausência de filhos nos contextos vazios e verifica a retenção do rascunho em 640×480. O cenário de prazo usa uma espera descartável interrompida após dez segundos. A área de transferência da sessão isolada recebe o exemplo em UTF-8 para impedir perdas de acento na emulação de teclas. Os testes não acessam o perfil pessoal. Em Xvfb sem gerenciador de janelas o driver devolve a ativação X11 à janela depois dos modais.
+
+## Regressões
+
+Regressão S04 → S08. A lista de agentes era construída apenas ao abrir o formulário e ficava desatualizada ao cadastrar sem sair. As listas abertas agora recebem o novo agente e o salvamento lê a seleção no modelo corrente. O teste inline_agent conserva o rascunho na volta.
+
+Regressões S17. Ao aceitar uma medição, o evento de edição indicava incorretamente origem manual até reabrir. A linha agora mostra data da medição aceita imediatamente. Alterar ou apagar o contexto pelo menu de perfil podia manter uma conferência anterior em memória. O retorno descarta a seleção e volta à etapa de pedido, mantendo o objetivo. O driver confere a ausência de uma sentinela na nova prévia.
+
+Para reproduzir falha entre Git e SQLite, rode `cargo test --locked -p installapps-infra --test journeys failed_sqlite`. Um gatilho temporário recusa a inserção de versão após o commit local. O teste confere geração, reversão da cópia e o pai Git real do salvamento seguinte.
+
+O teste de arquivos tenta exportar duas vezes para o mesmo caminho e confere a integridade dos bytes. Uma cópia inválida deve permitir recuperação. A sequência usa espera curta e marcador de PID no HOME temporário para verificar encerramento. A simulação de queda inicia instância própria e interrompe o binário durante a espera. Ao reabrir, a execução deve aparecer interrompida, sem retomar. A instância dos testes anteriores encerra normalmente antes desse ensaio para gravar os perfis LLVM, que não são descarregados em SIGKILL.
+
+A ajuda central fornece nomes, dicas de foco e descrições. Quando GTK identifica o tema HighContrast, a aplicação deixa as cores para o sistema. O driver usa setxkbmap no display isolado para testar Ctrl+? em ABNT2 e US e abre a instância de recuperação com ampliação de 125%.
+
+## Cobertura
+
+Instale os componentes e gere o relatório local com
+
+```sh
+rustup component add llvm-tools-preview
+cargo install cargo-llvm-cov --version 0.9.4 --locked
+./scripts/coverage.sh
+```
+
+Consulte `coverage/summary.txt`, `coverage/report.txt` e `coverage/workspace.lcov`. Veja a [configuração da CI](../../.github/workflows/linux.yml).
+
+A CI no Ubuntu 24.04 fixa Rust e cargo-llvm-cov, compila a documentação e executa scripts/coverage.sh. A medição usa show-env para instrumentar os pacotes, os testes e o binário executado sob AT-SPI. O relatório agrupa LF e LH de cada arquivo LCOV, com todas as linhas de produção, inclusive a GUI. A tabela report.txt permite conferir a soma global. Ausência de instrumentação ou de execução faz falhar. Metas são 95% no núcleo, 90% em infra e 85% no conjunto. Não há piso isolado no desktop. A CI publica os artefatos mesmo em falha. Para investigar uma falha compare o nome do caso e a árvore AT-SPI exibida com a tela esperada, reproduza o comando localmente e adicione regressão antes da correção.
+
+## Evidência local da alpha.1
+
+Ubuntu 24.04 x86_64 em contêiner, GTK 4.14.5, Git CLI, Rust 1.100.1 e cargo-llvm-cov 0.9.4. A execução local da GUI v0.2 com contratos v1.2 teve 41 testes Rust aprovados e um ensaio optativo com Distrobox real ignorado. Passaram compilação de release, Clippy, rustfmt, Rustdoc, instalação em prefixo temporário e validação do lançador com GIO. O ensaio AT-SPI com Xvfb também passou com o pacote extraído, incluindo reabertura do histórico arquivado e remoção com preservação dos dados. A sessão virtual avisou que DRI3 não estava disponível e registrou avisos transitórios do cache AT-SPI. O driver concluiu com renderização Cairo. Esses resultados locais foram registrados em `ee4c9d2` e não atestam a execução da CI remota.
+
+|Área|Linhas cobertas / medidas|Cobertura|
+|---|---:|---:|
+|Core|1213 / 1255|96,65%|
+|Infra|1825 / 1984|91,99%|
+|Desktop|4051 / 4588|88,30%|
+|Workspace|7089 / 7827|90,57%|
+
+A medição é uma execução local, sujeita a variações em caminhos dependentes do ambiente. A [galeria da GUI v0.2](gallery.md) registra as medidas das colunas e explica como reproduzir as capturas com perfis temporários. Nenhum aplicativo de exemplo foi instalado. O servidor de teste respondeu apenas no loopback e a caixa foi simulada.
+
+## Verificações manuais pendentes
+
+- No Bazzite real, sem iniciar em contêiner, conferir os indicadores de imutabilidade, Flatpak de usuário e Podman rootless. Exercitar somente o printf na caixa já autorizada. Confirmar UID, HOME, gerenciadores e visibilidade da saída. Repetir com a caixa parada e conferir o bloqueio.
+- Com leitor de tela e alto contraste, percorrer modais, conferir leitura da posição na fila, estados e retorno do foco. Redimensionar durante a edição, testar ampliação e o arraste físico. O teste automático usa o teclado.
+- Em instalação Ollama de teste, confirmar modelo local sem contexto automático. Nunca usar dados pessoais para o diagnóstico.
+
+[Índice da documentação](../README.md)
