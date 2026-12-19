@@ -69,3 +69,8 @@ Pedido integral da conversa e pacote aprovado após `5955574`. Prompt e pacote a
 ## 2026-12-19 · [Integração v1.3 e ciclo de vida dos scripts](2026-12-19-v1.3-integration-and-script-lifecycle.md)
 
 Pedido integral da conversa após `60179eb`. Integra a GUI v0.3 ao catálogo, preparo Flatpak e verificação OCI aprovados. Define as operações dos novos scripts e pede análise dos contratos para executá-las pela biblioteca. Implementação em andamento.
+
+
+## 2026-12-19 · [Continuidade com limite de uso](2026-12-19-usage-limit-checkpoint.md)
+
+Pedido integral recebido durante a integração v1.3. A regra de retomada está em [AGENTS.md](../../AGENTS.md#context). Combina aviso em torno de 20% quando o limite restante for conhecido pelo usuário e um registro local do progresso antes de uma interrupção por limite.

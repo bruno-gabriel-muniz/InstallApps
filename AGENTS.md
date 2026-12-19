@@ -18,6 +18,14 @@ Prioritize maintainability, testability and usability. Keep changes small.
 - Avoid rereading unchanged files and repeating checks on the same code.
   Split large implementations into stages with recorded progress, checks
   and remaining work so they can resume.
+- If the user reports a low usage limit or the session is about to stop
+  before completion, leave a checkpoint in the workspace before stopping.
+  Reference the archived original prompt and summarize its objective,
+  completed work, local commits, checks run and their results, pending
+  changes, blockers and the next actionable step. Preserve work already in
+  progress and commit only completed, verified changes under the usual rules.
+  Report the checkpoint path. When the remaining allowance is unavailable,
+  ask the user to give notice at about 20%.
 
 ## Coordination
 
