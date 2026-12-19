@@ -6,6 +6,22 @@ const HELP: &[(&str, &str)] = &[
     ),
     ("Atalhos", shortcuts::GUIDE),
     (
+        "Buscar aplicativos",
+        "Alt+8 abre Explorar. Procure por nome, descrição ou ID nos scripts do perfil. Use as setas e Enter para escolher. Esc fecha a ficha e outro Esc limpa a busca. Se o nome for novo, escolha Criar a partir da pesquisa. O catálogo Flatpak ainda está indisponível.",
+    ),
+    (
+        "Preparar instalação",
+        "Escolha um script para revisar a versão salva ou comece outro com escrita manual ou ajuda da IA. Preparar não salva, envia dados ou executa comandos.",
+    ),
+    (
+        "Buscar distribuição e versão",
+        "Busque pelo nome e pela versão, como Ubuntu 24.04. Confira quem publicou a imagem. A tag pode mudar e esta versão não consulta o registro para verificar a imagem.",
+    ),
+    (
+        "Inserir referência manual",
+        "Confira com o fornecedor o digest para a sua arquitetura. Use registro/repositório@sha256: seguido dos 64 dígitos hexadecimais minúsculos, sem a tag. Revise a referência antes de autorizar a criação da caixa parada.",
+    ),
+    (
         "Buscar no texto",
         "Ctrl+F · Enter procura a próxima ocorrência. Esc volta ao texto.",
     ),
@@ -322,6 +338,10 @@ pub fn show(u: &Ui) {
             button(&article, "Abrir Minha máquina", cb!(u=>machine::show(&u)));
         }
         let related = match name {
+            "Buscar aplicativos" => "Preparar instalação",
+            "Buscar distribuição e versão" => "Inserir referência manual",
+            "Inserir referência manual" => "Minha máquina",
+            "Preparar instalação" => "Script e Bash",
             "Ambiente" | "Privacidade" => "Minha máquina",
             "Minha máquina" | "Perfil e grupo" => "Privacidade",
             "Solução de falhas" | "Script e Bash" => "Ambiente",
@@ -343,6 +363,8 @@ pub fn show(u: &Ui) {
             name,
             "Primeiros passos"
                 | "Atalhos"
+                | "Buscar aplicativos"
+                | "Buscar distribuição e versão"
                 | "Script e Bash"
                 | "Agentes"
                 | "Git e versões"
@@ -378,5 +400,7 @@ mod tests {
         }
         assert!(hint("Salvar versão").contains("Ctrl+S"));
         assert!(hint("Subir").contains("Alt+↑"));
+        assert!(hint("Buscar aplicativos").contains("Alt+8"));
+        assert!(hint("Inserir referência manual").contains("@sha256:"));
     }
 }

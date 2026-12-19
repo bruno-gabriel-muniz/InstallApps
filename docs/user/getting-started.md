@@ -48,6 +48,8 @@ Em **Como deseja instalar?**, escolha um método e clique em **Preparar instala�
 
 Se o nome não estiver na biblioteca, use **Criar a partir da pesquisa**. A pesquisa livre serve para começar um rascunho. Mesmo com Flatpak detectado, esta versão ainda não consulta os catálogos de pacotes. Preparar mantém o controle com você sobre o que salvar, enviar e executar.
 
+Em **F1**, abra **Buscar aplicativos** e siga **Leia também · Preparar instalação** para consultar os métodos. Para criar uma caixa, abra **Buscar distribuição e versão** e siga o link para **Inserir referência manual**.
+
 ## Navegar pela biblioteca
 
 Em **Scripts**, combine a busca com os filtros de agente e compatibilidade. Se o item aberto sair da lista, o detalhe fecha. Os itens marcados para o lote continuam selecionados mesmo após **Limpar busca e filtros**. Confira a contagem antes de revisar.
