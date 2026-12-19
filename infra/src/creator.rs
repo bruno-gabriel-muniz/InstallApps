@@ -196,6 +196,14 @@ pub(super) struct Creator {
     checked: Mutex<Option<(BoxSpec, BoxCheck)>>,
 }
 impl BoxCreator for Creator {
+    fn verify_image(
+        &self,
+        reference: &str,
+        arch: &str,
+        cancel: &AtomicBool,
+    ) -> Result<VerifiedImage> {
+        super::oci::verify(reference, arch, cancel)
+    }
     fn validate(&self, spec: &BoxSpec) -> Result<BoxCheck> {
         let mut checked = self.checked.lock().unwrap();
         *checked = None;

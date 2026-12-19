@@ -42,6 +42,8 @@ fn private(dir: &Path) -> Result<()> {
 }
 mod archive;
 mod creator;
+mod flatpak;
+mod oci;
 mod ollama;
 mod process;
 mod system;

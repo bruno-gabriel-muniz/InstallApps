@@ -17,7 +17,7 @@ Para relatar consumo, use a telemetria disponível da própria tarefa. Em regist
 
 ## Contratos e integração
 
-- [Arquitetura](docs/development/architecture.md) e [contrato vigente](core/src/contracts.rs) v1.2 com vínculos, criação e fatos do destino. Confira a [referência congelada](core/tests/approved.txt) com `cargo test --locked -p installapps-core --test consumer`.
+- [Arquitetura](docs/development/architecture.md) e [contrato vigente](core/src/contracts.rs) v1.3 com catálogo, preparo Flatpak e verificação OCI. Confira a [referência congelada](core/tests/approved.txt) com `cargo test --locked -p installapps-core --test consumer`.
 - Em caso de lacuna, siga o [procedimento para Bruno](AGENTS.md#architectural-contracts). Consulte as [capacidades da GUI](docs/development/contracts.md) e as limitações do runtime.
 
 ## Domínio e casos de uso
@@ -26,6 +26,7 @@ Para relatar consumo, use a telemetria disponível da própria tarefa. Em regist
 
 | Tarefa | Referência | Em `core/src` | Teste ou filtro |
 |---|---|---|---|
+| Descoberta externa | [Explorar, S03 e S18](docs/development/contracts.md#explorar-s03-e-s18--operações-disponíveis) | `discovery.rs` | `discovery`, `approved_source_and_consumer` |
 | Perfis, catálogo e grupos | [Regras da fachada](docs/development/architecture.md#regras-da-fachada) | `validation.rs`, `catalog.rs` | `boundaries` |
 | Criação e vínculo | [Destinos](docs/development/contracts.md) | `boxes.rs`, `catalog.rs`, `plan.rs` | `box_consent`, `private_bindings` |
 | Fatos temporários | [Privacidade](docs/user/getting-started.md#agentes-e-privacidade) | `site.rs`, `prompt.rs` | `site_facts` |
@@ -42,6 +43,8 @@ Para relatar consumo, use a telemetria disponível da própria tarefa. Em regist
 | Store, VersionControl | [Persistência](docs/development/architecture.md#persistência), [migração 002](docs/development/architecture.md#histórico-e-destino) | `store::Db`, `001.sql`, `store::migrate_history`, `git::Git` | `orphan`, `failed_sqlite`, `legacy_history` |
 | Archive | [Formato portátil](docs/development/architecture.md#arquivo-portátil), [exemplo](docs/example.installapps.json) | `archive::JsonFile` e [validação no núcleo](core/src/portable.rs) | `archive`, `independent_copy` |
 | AgentClient | [Ollama](docs/development/architecture.md#integração-com-ollama) | `ollama::Ollama` | `isolated_http` |
+| Environment, catálogo Flatpak | [Catálogo e preparo](docs/development/contracts.md#catálogo-e-preparo-flatpak) | `flatpak` | `flatpak::` |
+| BoxCreator, metadados OCI | [Verificação](docs/development/contracts.md#verificação-oci) | `oci.rs`, `creator::Creator` | `oci::` |
 | BoxCreator | [Criação](docs/development/contracts.md) | `creator::Creator` | `creation_` com [runtime simulado](infra/tests/create.sh) |
 | Environment, Runner | [Ambientes e processos](docs/development/architecture.md#ambientes-e-processos), [ensaio de caixa](docs/development/testing.md#ensaio-de-caixa) | `system::Linux`, `process::Bash`, `supervisor.sh`, `interrupt.sh` | `verified_runtime_and_internal_cancel` com [runtime simulado](infra/tests/runtime.sh) |
 
@@ -51,7 +54,7 @@ Para as [jornadas de integração](infra/tests/journeys.rs), rode `cargo test --
 
 [Instruções de desktop](desktop/AGENTS.md) · [Jornadas GTK](docs/development/interfaces.md#jornadas-gtk) · [Galeria local](docs/development/gallery.md) · `cargo test --locked -p installapps`
 
-Para a GUI v0.3, consulte os [quatro protótipos aprovados](docs/prompts/gui-v0.3/CODEX.md) e as [lacunas contratuais](docs/development/contracts-v1.3-proposal.md). Para a v0.2, consulte a tela em `screens/` e a imagem em `assets/` do pacote local `installapps-gui-v0.2/specifications/gui/`, quando disponível. O [pacote textual](docs/prompts/installapps-gui-v0.2/README.md) preserva as especificações. Gere a galeria da implementação localmente.
+Para a GUI v0.3, consulte os [quatro protótipos aprovados](docs/prompts/gui-v0.3/CODEX.md) e as [ações v1.3 disponíveis para integração](docs/development/contracts.md#explorar-s03-e-s18--operações-disponíveis). Para a v0.2, consulte a tela em `screens/` e a imagem em `assets/` do pacote local `installapps-gui-v0.2/specifications/gui/`, quando disponível. O [pacote textual](docs/prompts/installapps-gui-v0.2/README.md) preserva as especificações. Gere a galeria da implementação localmente.
 
 | Telas | Em `desktop/src` | Ações da fachada | Teste complementar |
 |---|---|---|---|

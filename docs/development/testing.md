@@ -7,8 +7,10 @@ Comece pelo [ambiente de compilação](../user/installation.md#1-compilar-na-dev
 No Ubuntu 24.04, além das dependências de compilação, os testes gráficos usam
 
 ```sh
-sudo apt-get install xvfb xauth dbus-x11 at-spi2-core python3-pyatspi python3-gi gir1.2-gtk-4.0 x11-xkb-utils xdotool
+sudo apt-get install xvfb xauth dbus-x11 at-spi2-core python3-pyatspi python3-gi gir1.2-gtk-4.0 x11-xkb-utils xdotool flatpak libflatpak0
 ```
+
+O teste nativo de AppStream usa uma instalação Flatpak de usuário em um diretório temporário. A CI define `INSTALLAPPS_TEST_LIBFLATPAK=1` para exigir a biblioteca nesse teste. As fixtures de atualização, cache e OCI usam metadados locais ou respostas de transporte isoladas.
 
 Reserve `127.0.0.1:11434` para o servidor descartável da jornada GTK. O teste recusa a execução se a porta já estiver ocupada. As jornadas usam Xvfb e diretórios temporários. ImageMagick é necessário apenas para [gerar as capturas](gallery.md#reproduzir-as-capturas).
 

@@ -31,7 +31,7 @@ fn value(s: &str, k: &str) -> Option<String> {
         .find(|(name, _)| *name == k)
         .map(|(_, s)| s.trim_matches(['"', '\'']).into())
 }
-fn container() -> bool {
+pub(super) fn container() -> bool {
     [
         "/run/.containerenv",
         "/.dockerenv",
@@ -201,6 +201,22 @@ fn fact(field: Field) -> Option<String> {
     }
 }
 impl Environment for Linux {
+    fn apps(
+        &self,
+        mode: CatalogMode,
+        cancel: &std::sync::atomic::AtomicBool,
+    ) -> Result<AppCatalog> {
+        super::flatpak::apps(mode, cancel)
+    }
+
+    fn check_flatpak(
+        &self,
+        selected: &FlatpakRef,
+        cancel: &std::sync::atomic::AtomicBool,
+    ) -> Result<()> {
+        super::flatpak::check(selected, cancel)
+    }
+
     fn detect(&self) -> Result<Host> {
         let distro = fact(Field::Os).unwrap_or_else(|| "desconhecida".into());
         Ok(Host {

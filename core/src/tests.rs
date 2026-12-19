@@ -18,6 +18,11 @@ struct Spy {
     box_changed: Arc<AtomicBool>,
     ran: Arc<Mutex<Vec<Destination>>>,
     collected: Arc<Mutex<Vec<Field>>>,
+    discovery: Arc<Mutex<Option<AppCatalog>>>,
+    discovery_calls: Arc<Mutex<Vec<&'static str>>>,
+    during_apps: Arc<Mutex<Option<std::sync::mpsc::SyncSender<()>>>>,
+    bad_image: Arc<AtomicBool>,
+    nested: Arc<AtomicBool>,
 }
 impl Store for Spy {
     fn profiles(&self) -> Result<Vec<Profile>> {
@@ -92,6 +97,29 @@ impl Archive for Spy {
     }
 }
 impl Environment for Spy {
+    fn apps(&self, mode: CatalogMode, _: &AtomicBool) -> Result<AppCatalog> {
+        self.discovery_calls.lock().unwrap().push(match mode {
+            CatalogMode::Local => "local",
+            CatalogMode::Refresh => "refresh",
+        });
+        if let Some(tx) = self.during_apps.lock().unwrap().take() {
+            tx.send(()).unwrap();
+            tx.send(()).unwrap();
+        }
+        self.discovery.lock().unwrap().clone().ok_or_else(missing)
+    }
+    fn check_flatpak(&self, selected: &FlatpakRef, _: &AtomicBool) -> Result<()> {
+        self.discovery_calls.lock().unwrap().push("flatpak");
+        let catalog = self.discovery.lock().unwrap();
+        ensure(
+            catalog.as_ref().is_some_and(|c| {
+                c.entries
+                    .iter()
+                    .any(|e| e.package.as_ref() == Some(selected))
+            }),
+            "Referência ausente.",
+        )
+    }
     fn detect(&self) -> Result<Host> {
         Ok(Host {
             distro: "bazzite".into(),
@@ -99,7 +127,7 @@ impl Environment for Spy {
             arch: "x86_64".into(),
             managers: vec!["flatpak".into()],
             immutable: true,
-            container: false,
+            container: self.nested.load(SeqCst),
         })
     }
     fn collect(&self, f: &[Field]) -> Result<Vec<Fact>> {
@@ -182,6 +210,19 @@ impl Environment for Spy {
     }
 }
 impl BoxCreator for Spy {
+    fn verify_image(&self, reference: &str, arch: &str, _: &AtomicBool) -> Result<VerifiedImage> {
+        self.discovery_calls.lock().unwrap().push("image");
+        let repo = if self.bad_image.load(SeqCst) {
+            "evil.example/other"
+        } else {
+            reference.split_once(':').unwrap().0
+        };
+        Ok(VerifiedImage {
+            requested: reference.into(),
+            arch: arch.into(),
+            pinned: format!("{repo}@sha256:{}", "a".repeat(64)),
+        })
+    }
     fn validate(&self, _: &BoxSpec) -> Result<BoxCheck> {
         Ok(BoxCheck {
             image_present: !self.absent.load(SeqCst),
@@ -744,4 +785,236 @@ fn box_consent_is_separate_consumed_and_revocable() {
     );
     assert!(spy.ran.lock().unwrap().is_empty());
     assert_eq!(api.open(p).unwrap().generation, 1);
+}
+
+fn discovery_fixture() -> (Spy, Id, FlatpakRef) {
+    let spy = Spy::default();
+    let profile = spy.app().create("Discovery").unwrap().data.profile.id;
+    let remote = UserRemote {
+        name: "flathub".into(),
+        fingerprint: "a".repeat(64),
+    };
+    let package = FlatpakRef {
+        remote: remote.clone(),
+        app_id: "org.example.Editor".into(),
+        arch: "x86_64".into(),
+        branch: "stable".into(),
+    };
+    let entry = AppEntry {
+        key: "editor".into(),
+        name: "  <b>Editor</b>  ".into(),
+        aliases: vec!["   Edit\n\t app ".into()],
+        summary: "Normal\u{202e} text".into(),
+        maintainer: None,
+        version: None,
+        source: "flathub".into(),
+        related: vec!["alternative".into()],
+        package: Some(package.clone()),
+    };
+    let alternative = AppEntry {
+        key: "alternative".into(),
+        name: "Alternative".into(),
+        package: Some(FlatpakRef {
+            app_id: "org.example.Alternative".into(),
+            ..package.clone()
+        }),
+        related: vec![],
+        ..entry.clone()
+    };
+    *spy.discovery.lock().unwrap() = Some(AppCatalog {
+        entries: vec![entry, alternative],
+        remotes: vec![remote],
+        updated_utc: None,
+        state: CatalogState::Ready,
+    });
+    (spy, profile, package)
+}
+
+#[test]
+fn discovery_flows_keep_profile_unchanged_and_image_can_reach_review() {
+    let (spy, profile, package) = discovery_fixture();
+    let app = spy.app();
+    let cancel = AtomicBool::new(false);
+    let before = app.open(profile).unwrap();
+    let apps = app.apps(profile, CatalogMode::Local, &cancel).unwrap();
+    assert_eq!(apps.entries[0].name, "‹b›Editor‹/b›");
+    assert_eq!(apps.entries[0].summary, "Normal text");
+    assert_eq!(apps.entries[0].aliases, ["Edit app"]);
+    assert_eq!(apps.entries[0].related, [apps.entries[1].key.as_str()]);
+    assert_ne!(apps.entries[0].package, apps.entries[1].package);
+    let draft = app.prepare_flatpak(profile, &package, &cancel).unwrap();
+    assert!(
+        draft
+            .bash
+            .contains("'flathub' 'app/org.example.Editor/x86_64/stable'")
+    );
+    assert_eq!(draft.target.arches, ["x86_64"]);
+    assert_eq!(draft.target.destination, Destination::Direct);
+    let reference = "docker.io/library/ubuntu:24.04";
+    let verified = app.verify_image(profile, reference, &cancel).unwrap();
+    assert_eq!(verified.requested, reference);
+    assert_eq!(verified.arch, "x86_64");
+    let plan = app
+        .plan_box(
+            profile,
+            BoxSpec {
+                name: "nova".into(),
+                image: verified.pinned.clone(),
+                runtime: "podman".into(),
+            },
+        )
+        .unwrap();
+    assert_eq!(plan.spec.image, verified.pinned);
+    assert_eq!(app.open(profile).unwrap(), before);
+    assert_eq!(
+        *spy.discovery_calls.lock().unwrap(),
+        ["local", "flatpak", "image"]
+    );
+    assert!(spy.effects.lock().unwrap().is_empty());
+    assert!(spy.ran.lock().unwrap().is_empty());
+}
+
+#[test]
+fn discovery_rejects_invalid_adapter_data_and_unsafe_selection() {
+    let (spy, profile, mut package) = discovery_fixture();
+    let app = spy.app();
+    let cancel = AtomicBool::new(false);
+    for (key, related) in [
+        ("editor", "editor"),
+        ("alternative", "missing"),
+        ("alternative", "editor"),
+    ] {
+        let mut catalog = spy.discovery.lock().unwrap();
+        let entries = &mut catalog.as_mut().unwrap().entries;
+        entries[1].key = key.into();
+        entries[0].related = vec![related.into()];
+        drop(catalog);
+        assert_eq!(
+            app.apps(profile, CatalogMode::Refresh, &cancel)
+                .unwrap_err()
+                .kind,
+            Kind::Invalid
+        );
+    }
+    package.app_id = "org.OnlyTwo".into();
+    assert_eq!(
+        app.prepare_flatpak(profile, &package, &cancel)
+            .unwrap_err()
+            .kind,
+        Kind::Invalid
+    );
+    package.app_id = "org.example.Editor".into();
+    package.remote.name = "remote.flatpak".into();
+    assert_eq!(
+        app.prepare_flatpak(profile, &package, &cancel)
+            .unwrap_err()
+            .kind,
+        Kind::Invalid
+    );
+    assert_eq!(*spy.discovery_calls.lock().unwrap(), ["refresh"; 3]);
+    for invalid in [
+        "docker.io/library/../ubuntu:24.04",
+        "docker.io/library/ubuntu:v+2",
+    ] {
+        assert_eq!(
+            app.verify_image(profile, invalid, &cancel)
+                .unwrap_err()
+                .kind,
+            Kind::Invalid
+        );
+    }
+    assert_eq!(*spy.discovery_calls.lock().unwrap(), ["refresh"; 3]);
+    spy.bad_image.store(true, SeqCst);
+    assert_eq!(
+        app.verify_image(profile, "docker.io/library/ubuntu:24.04", &cancel)
+            .unwrap_err()
+            .kind,
+        Kind::Invalid
+    );
+}
+
+#[test]
+fn discovery_blocks_unscoped_requests_and_drops_late_results() {
+    let (spy, profile, package) = discovery_fixture();
+    let app = spy.app();
+    let cancel = AtomicBool::new(false);
+    let reference = "docker.io/library/ubuntu:24.04";
+    let other = Id::new_v4();
+    assert!(app.apps(other, CatalogMode::Refresh, &cancel).is_err());
+    assert!(app.prepare_flatpak(other, &package, &cancel).is_err());
+    assert!(app.verify_image(other, reference, &cancel).is_err());
+    assert!(spy.discovery_calls.lock().unwrap().is_empty());
+    for changed in [true, false] {
+        let (tx, rx) = std::sync::mpsc::sync_channel(0);
+        *spy.during_apps.lock().unwrap() = Some(tx);
+        std::thread::scope(|scope| {
+            let result = scope.spawn(|| {
+                app.apps(profile, CatalogMode::Refresh, &cancel)
+                    .unwrap_err()
+                    .kind
+            });
+            rx.recv().unwrap();
+            if changed {
+                let generation = app.open(profile).unwrap().generation;
+                app.save_context(profile, generation, None).unwrap();
+            } else {
+                cancel.store(true, SeqCst);
+            }
+            rx.recv().unwrap();
+            assert_eq!(
+                result.join().unwrap(),
+                if changed {
+                    Kind::Conflict
+                } else {
+                    Kind::Cancelled
+                }
+            );
+        });
+    }
+}
+
+#[test]
+fn discovery_preserves_catalog_states_and_rejects_unverified_flatpak_origins() {
+    let (spy, profile, mut package) = discovery_fixture();
+    let app = spy.app();
+    let cancel = AtomicBool::new(false);
+    for state in [
+        CatalogState::Ready,
+        CatalogState::NoFlatpak,
+        CatalogState::NoUserRemote,
+        CatalogState::NoMetadata,
+        CatalogState::Offline,
+    ] {
+        let catalog = AppCatalog {
+            entries: vec![],
+            remotes: vec![],
+            updated_utc: None,
+            state,
+        };
+        *spy.discovery.lock().unwrap() = Some(catalog.clone());
+        assert_eq!(
+            app.apps(profile, CatalogMode::Local, &cancel).unwrap(),
+            catalog
+        );
+    }
+
+    spy.nested.store(true, SeqCst);
+    assert_eq!(
+        app.prepare_flatpak(profile, &package, &cancel)
+            .unwrap_err()
+            .kind,
+        Kind::Incompatible
+    );
+    spy.nested.store(false, SeqCst);
+    package.remote.fingerprint = "b".repeat(64);
+    assert_eq!(
+        app.prepare_flatpak(profile, &package, &cancel)
+            .unwrap_err()
+            .kind,
+        Kind::Invalid
+    );
+    assert_eq!(
+        *spy.discovery_calls.lock().unwrap(),
+        ["local", "local", "local", "local", "local", "flatpak"]
+    );
 }

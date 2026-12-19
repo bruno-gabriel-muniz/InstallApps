@@ -4,6 +4,21 @@ fn valid(spec: &BoxSpec) -> bool {
     let Some((path, digest)) = spec.image.split_once("@sha256:") else {
         return false;
     };
+    spec.runtime == "podman"
+        && spec.name.len() <= 63
+        && spec.name.starts_with(|c: char| c.is_ascii_alphanumeric())
+        && spec
+            .name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"_-.".contains(&b))
+        && valid_repository(path)
+        && digest.len() == 64
+        && digest
+            .bytes()
+            .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+}
+
+pub(super) fn valid_repository(path: &str) -> bool {
     let Some((host, repo)) = path.split_once('/') else {
         return false;
     };
@@ -14,22 +29,11 @@ fn valid(spec: &BoxSpec) -> bool {
                 .bytes()
                 .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
     };
-    spec.runtime == "podman"
-        && spec.name.len() <= 63
-        && spec.name.starts_with(|c: char| c.is_ascii_alphanumeric())
-        && spec
-            .name
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b"_-.".contains(&b))
-        && path.len() <= 255
+    path.len() <= 255
         && host.contains('.')
         && host.split('.').all(component)
         // OCI permite hífens repetidos, ponto simples e um ou dois sublinhados.
         && repo.split("__").all(|part| part.split(['/', '.', '_']).all(component))
-        && digest.len() == 64
-        && digest
-            .bytes()
-            .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
 }
 
 fn identity(name: &str, runtime: &str, id: &str) -> bool {

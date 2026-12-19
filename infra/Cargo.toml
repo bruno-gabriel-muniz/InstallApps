@@ -14,6 +14,9 @@ tempfile.workspace = true
 tracing.workspace = true
 thiserror = "2"
 directories = "6"
+gio = "0.21"
+quick-xml = "0.42"
+tokio = { version = "1", features = ["rt", "time"] }
 rusqlite = { version = "0.37", features = ["bundled"] }
 nix = { version = "0.30", features = ["signal","fs","user"] }
 reqwest = { version = "0.12", default-features = false, features = ["blocking","json","rustls-tls"] }

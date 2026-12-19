@@ -1,0 +1,841 @@
+use super::*;
+use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, HashSet};
+
+const VERSION: u32 = 1;
+const CACHE: &str = "flatpak-v1.json";
+
+pub(super) trait Flatpak {
+    fn sources(&self, installation: &Path, arch: &str, work: &Work) -> Result<Vec<Source>>;
+    fn refresh(&self, installation: &Path, source: &Source, arch: &str, work: &Work) -> Result<()>;
+}
+
+impl Flatpak for api::Api {
+    fn sources(&self, installation: &Path, arch: &str, work: &Work) -> Result<Vec<Source>> {
+        self.sources(installation, arch, work)
+    }
+
+    fn refresh(&self, installation: &Path, source: &Source, arch: &str, work: &Work) -> Result<()> {
+        self.refresh(installation, source, arch, work)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+struct Revision {
+    commit: String,
+    device: u64,
+    inode: u64,
+    modified: i64,
+    nanos: i64,
+}
+
+struct Active {
+    generation: Revision,
+    path: PathBuf,
+    updated: Option<i64>,
+}
+
+fn active(source: &Source) -> Result<Option<Active>> {
+    // The Flatpak API returns the local active symlink. Do not follow any XML
+    // symlink supplied inside the AppStream checkout.
+    let link = if source.dir.ends_with("active") {
+        source.dir.clone()
+    } else {
+        source.dir.join("active")
+    };
+    let dir = match fs::read_link(&link) {
+        Ok(dir) => dir,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(storage(e)),
+    };
+    let commit = dir
+        .to_str()
+        .filter(|s| {
+            s.len() == 64
+                && s.bytes()
+                    .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+        })
+        .ok_or_else(invalid)?;
+    let checkout = link.with_file_name(commit);
+    if !fs::symlink_metadata(&checkout).map_err(storage)?.is_dir() {
+        return Err(invalid());
+    }
+    let path = ["appstream.xml", "appstream.xml.gz"]
+        .into_iter()
+        .map(|name| checkout.join(name))
+        .find(|path| path.is_file());
+    let Some(path) = path else {
+        return Ok(None);
+    };
+    let metadata = fs::symlink_metadata(&path).map_err(storage)?;
+    if !metadata.is_file() || metadata.len() > LIMIT as u64 {
+        return Err(invalid());
+    }
+    let updated = fs::symlink_metadata(&link)
+        .ok()
+        .and_then(|m| m.modified().ok())
+        .and_then(seconds);
+    let generation = Revision {
+        commit: commit.to_owned(),
+        device: metadata.dev(),
+        inode: metadata.ino(),
+        modified: metadata.mtime(),
+        nanos: metadata.mtime_nsec(),
+    };
+    Ok(Some(Active {
+        generation,
+        path,
+        updated,
+    }))
+}
+
+fn seconds(time: SystemTime) -> Option<i64> {
+    time.duration_since(UNIX_EPOCH)
+        .ok()?
+        .as_secs()
+        .try_into()
+        .ok()
+}
+
+fn metadata(active: &Active, arch: &str, work: &Work) -> Result<Vec<xml::Entry>> {
+    let bytes = read_file(&active.path, LIMIT, work)?.ok_or_else(invalid)?;
+    if active.path.extension().is_some_and(|ext| ext == "gz") {
+        let input = gio::MemoryInputStream::from_bytes(&glib::Bytes::from_owned(bytes));
+        let gzip = gio::ZlibDecompressor::new(gio::ZlibCompressorFormat::Gzip);
+        let stream = gio::ConverterInputStream::new(&input, &gzip);
+        let xml = read_bounded(stream.into_read(), LIMIT, work)?;
+        return xml::parse(&xml, arch, work);
+    }
+    xml::parse(&bytes, arch, work)
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+struct Index {
+    name: String,
+    fingerprint: String,
+    generation: Revision,
+    updated: Option<i64>,
+    // A tombstone remembers a locally deployed revision whose origin is no
+    // longer configured. It cannot supply catalog entries.
+    entries: Option<Vec<xml::Entry>>,
+}
+impl Index {
+    fn matches(&self, source: &Source) -> bool {
+        self.name == source.remote.name && self.fingerprint == source.remote.fingerprint
+    }
+
+    fn stale_origin(&self, source: &Source, active: &Active) -> bool {
+        !self.matches(source) && self.generation.commit == active.generation.commit
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+struct Cache {
+    version: u32,
+    arch: String,
+    sources: Vec<Index>,
+}
+impl Cache {
+    fn load(dir: &Path, arch: &str, work: &Work) -> Result<Self> {
+        let from_disk = match read_file(&dir.join(CACHE), LIMIT, work) {
+            Ok(Some(bytes)) => serde_json::from_slice::<Self>(&bytes).ok(),
+            Err(err) if matches!(err.kind, Kind::Cancelled | Kind::Timeout) => return Err(err),
+            _ => None,
+        };
+        let mut names = HashSet::new();
+        Ok(from_disk
+            .filter(|value| {
+                value.version == VERSION
+                    && value.arch == arch
+                    && value.sources.len() <= 256
+                    && value.sources.iter().all(|item| {
+                        token(&item.name)
+                            && names.insert(item.name.clone())
+                            && item.fingerprint.len() == 64
+                            && item.generation.commit.len() == 64
+                            && item
+                                .entries
+                                .as_ref()
+                                .is_none_or(|entries| valid_entries(entries, arch))
+                    })
+            })
+            .unwrap_or_else(|| Self {
+                version: VERSION,
+                arch: arch.into(),
+                sources: Vec::new(),
+            }))
+    }
+
+    fn save(&self, dir: &Path, work: &Work) -> Result<()> {
+        let mut output = tempfile::NamedTempFile::new_in(dir).map_err(storage)?;
+        let mut limited = LimitWriter {
+            writer: output.as_file_mut(),
+            remaining: LIMIT,
+        };
+        serde_json::to_writer(&mut limited, self).map_err(storage)?;
+        output.as_file().sync_all().map_err(storage)?;
+        work.poll()?;
+        output
+            .persist(dir.join(CACHE))
+            .map_err(|e| storage(e.error))?;
+        Ok(())
+    }
+}
+
+struct LimitWriter<W> {
+    writer: W,
+    remaining: usize,
+}
+impl<W: Write> Write for LimitWriter<W> {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        if bytes.len() > self.remaining {
+            return Err(io::Error::other("catalog size limit"));
+        }
+        let size = self.writer.write(bytes)?;
+        self.remaining -= size;
+        Ok(size)
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        self.writer.flush()
+    }
+}
+
+fn valid_entries(entries: &[xml::Entry], arch: &str) -> bool {
+    let mut keys = HashSet::new();
+    entries.len() <= MAX_ENTRIES
+        && entries.iter().all(|entry| {
+            xml::valid_id(&entry.id)
+                && !entry.name.is_empty()
+                && entry.name.len() <= 800
+                && entry.summary.len() <= 2400
+                && entry.maintainer.len() <= 800
+                && entry.version.len() <= 480
+                && entry.aliases.len() <= 32
+                && entry.aliases.iter().all(|s| xml::valid_id(s))
+                && entry.extends.len() <= 32
+                && entry.extends.iter().all(|s| xml::valid_id(s))
+                && entry
+                    .reference
+                    .as_deref()
+                    .is_none_or(|s| xml::reference(s, arch).is_some_and(|(id, _)| id == entry.id))
+                && keys.insert(entry.reference.as_ref().unwrap_or(&entry.id))
+        })
+}
+
+fn inspect(
+    source: &Source,
+    current: Option<&Active>,
+    old: Option<&Index>,
+    arch: &str,
+    refreshed: bool,
+    work: &Work,
+) -> Result<Option<Index>> {
+    let Some(current) = current else {
+        return Ok(None);
+    };
+    if !refreshed && old.is_some_and(|old| old.stale_origin(source, current)) {
+        return Ok(None);
+    }
+    let same = old
+        .filter(|old| old.matches(source) && old.generation == current.generation)
+        .and_then(|old| old.entries.as_ref());
+    let entries = match same {
+        Some(entries) => entries.clone(),
+        None => metadata(current, arch, work)?,
+    };
+    let updated = if refreshed {
+        seconds(SystemTime::now())
+    } else {
+        same.and_then(|_| old.and_then(|old| old.updated))
+            .or(current.updated)
+    };
+    Ok(Some(Index {
+        name: source.remote.name.clone(),
+        fingerprint: source.remote.fingerprint.clone(),
+        generation: current.generation.clone(),
+        updated,
+        entries: Some(entries),
+    }))
+}
+
+fn key(remote: &UserRemote, entry: &xml::Entry) -> String {
+    let identity = entry.reference.as_deref().unwrap_or(&entry.id);
+    format!("flatpak:{}:{}:{identity}", remote.name, remote.fingerprint)
+}
+
+fn entries(source: &Source, index: &Index, arch: &str) -> Vec<AppEntry> {
+    let Some(items) = &index.entries else {
+        return Vec::new();
+    };
+    let remote = &source.remote;
+    let mut by_id = HashMap::<&str, Vec<String>>::new();
+    for item in items {
+        by_id.entry(&item.id).or_default().push(key(remote, item));
+    }
+    items
+        .iter()
+        .map(|item| {
+            let item_key = key(remote, item);
+            let mut related = item
+                .extends
+                .iter()
+                .filter_map(|id| by_id.get(id.as_str()))
+                .flatten()
+                .filter(|key| **key != item_key)
+                .take(32)
+                .cloned()
+                .collect::<Vec<_>>();
+            related.sort_unstable();
+            related.dedup();
+            let mut aliases = item.aliases.clone();
+            aliases.sort_unstable();
+            aliases.dedup();
+            let package = item
+                .reference
+                .as_deref()
+                .and_then(|r| xml::reference(r, arch))
+                .map(|(id, branch)| FlatpakRef {
+                    remote: remote.clone(),
+                    app_id: id.into(),
+                    arch: arch.into(),
+                    branch: branch.into(),
+                });
+            AppEntry {
+                key: item_key,
+                name: item.name.clone(),
+                aliases,
+                summary: item.summary.clone(),
+                maintainer: (!item.maintainer.is_empty()).then(|| item.maintainer.clone()),
+                version: (!item.version.is_empty()).then(|| item.version.clone()),
+                source: remote.name.clone(),
+                related,
+                package,
+            }
+        })
+        .collect()
+}
+
+pub(super) fn read(
+    api: &impl Flatpak,
+    installation: &Path,
+    dir: &Path,
+    arch: &str,
+    mode: CatalogMode,
+    work: &Work,
+) -> Result<AppCatalog> {
+    // A process-wide and cross-process lock covers collection through publication.
+    let _lock = cache_lock(dir, work)?;
+    let mut cache = Cache::load(dir, arch, work)?;
+    let sources = api.sources(installation, arch, work)?;
+    let mut state = if sources.is_empty() {
+        CatalogState::NoUserRemote
+    } else {
+        CatalogState::NoMetadata
+    };
+    let mut refreshed = mode == CatalogMode::Refresh && !sources.is_empty();
+    if refreshed {
+        for source in &sources {
+            work.poll()?;
+            // Reopen the user installation before any network-enabled operation.
+            if api.sources(installation, arch, work)? != sources {
+                return Err(error(
+                    Kind::Conflict,
+                    "Os remotos Flatpak mudaram durante a consulta.",
+                ));
+            }
+            if let Err(failure) = api.refresh(installation, source, arch, work) {
+                if failure.kind != Kind::Unavailable {
+                    return Err(failure);
+                }
+                state = CatalogState::Offline;
+                refreshed = false;
+                break;
+            }
+        }
+    }
+
+    let mut previous = cache
+        .sources
+        .drain(..)
+        .map(|index| (index.name.clone(), index))
+        .collect::<HashMap<_, _>>();
+    let mut result = empty(state);
+    let mut oldest: Option<Option<i64>> = None;
+    let now = seconds(SystemTime::now());
+    let mut stale = false;
+    let mut changed = false;
+    for source in &sources {
+        work.poll()?;
+        result.remotes.push(source.remote.clone());
+        let old = previous.remove(&source.remote.name);
+        let inspected = if result.state == CatalogState::Offline
+            && old
+                .as_ref()
+                .is_some_and(|old| old.matches(source) && old.entries.is_some())
+        {
+            Ok(None)
+        } else {
+            active(source).and_then(|current| {
+                inspect(
+                    source,
+                    current.as_ref(),
+                    old.as_ref(),
+                    arch,
+                    refreshed,
+                    work,
+                )
+            })
+        };
+        let current = match inspected {
+            Err(err) if matches!(err.kind, Kind::Cancelled | Kind::Timeout) => return Err(err),
+            Ok(Some(index)) => {
+                changed |= old.as_ref() != Some(&index);
+                Some(index)
+            }
+            _ => old.map(|mut old| {
+                if !old.matches(source) {
+                    changed |= old.entries.take().is_some();
+                }
+                old
+            }),
+        };
+        if let Some(index) = current {
+            if index.matches(source) && index.entries.is_some() {
+                stale |= now.zip(index.updated).is_none_or(|(now, updated)| {
+                    !(0..=86_400).contains(&now.saturating_sub(updated))
+                });
+                oldest = Some(match oldest {
+                    None => index.updated,
+                    Some(date) => date.zip(index.updated).map(|(a, b)| a.min(b)),
+                });
+                let additions = entries(source, &index, arch);
+                let new_len = result.entries.len() + additions.len();
+                if new_len > MAX_ENTRIES {
+                    return Err(invalid());
+                }
+                result.entries.extend(additions);
+            }
+            cache.sources.push(index);
+        }
+    }
+    let mut removed = previous.into_values().collect::<Vec<_>>();
+    removed.sort_by(|a, b| a.name.cmp(&b.name));
+    for mut index in removed.into_iter().take(256 - cache.sources.len()) {
+        changed |= index.entries.take().is_some();
+        cache.sources.push(index);
+    }
+    if api.sources(installation, arch, work)? != sources {
+        return Err(error(
+            Kind::Conflict,
+            "Os remotos Flatpak mudaram durante a consulta.",
+        ));
+    }
+    if changed {
+        cache.save(dir, work)?;
+    }
+    result.updated_utc = oldest.flatten();
+    if stale {
+        tracing::warn!(
+            "O catálogo inclui metadados Flatpak com idade desconhecida, futura ou acima de 24 horas."
+        );
+    }
+    if result.state == CatalogState::NoMetadata && oldest.is_some() {
+        result.state = CatalogState::Ready;
+    }
+    result
+        .entries
+        .sort_by(|a, b| a.name.cmp(&b.name).then(a.key.cmp(&b.key)));
+    work.poll()?;
+    Ok(result)
+}
+
+pub(super) fn check(
+    api: &impl Flatpak,
+    installation: &Path,
+    dir: &Path,
+    selected: &FlatpakRef,
+    work: &Work,
+) -> Result<()> {
+    let sources = api.sources(installation, &selected.arch, work)?;
+    let source = sources
+        .iter()
+        .find(|source| source.remote == selected.remote)
+        .ok_or_else(|| {
+            error(
+                Kind::Conflict,
+                "O remoto Flatpak de usuário mudou ou foi removido.",
+            )
+        })?;
+    let current = active(source)?.ok_or_else(missing)?;
+    let cache = Cache::load(dir, &selected.arch, work)?;
+    if cache
+        .sources
+        .iter()
+        .any(|old| old.name == source.remote.name && old.stale_origin(source, &current))
+    {
+        return Err(error(
+            Kind::Conflict,
+            "Atualize os metadados do remoto Flatpak alterado.",
+        ));
+    }
+    let expected = format!(
+        "app/{}/{}/{}",
+        selected.app_id, selected.arch, selected.branch
+    );
+    if !metadata(&current, &selected.arch, work)?
+        .iter()
+        .any(|entry| entry.reference.as_deref() == Some(expected.as_str()))
+    {
+        return Err(missing());
+    }
+    let current_sources = api.sources(installation, &selected.arch, work)?;
+    if !current_sources.contains(source)
+        || active(source)?.is_none_or(|after| after.generation != current.generation)
+    {
+        return Err(error(
+            Kind::Conflict,
+            "A origem Flatpak mudou durante o preparo.",
+        ));
+    }
+    work.poll()
+}
+
+fn missing() -> Failure {
+    error(
+        Kind::Missing,
+        "Referência ausente nos metadados Flatpak locais.",
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::symlink;
+
+    const ARCH: &str = "x86_64";
+    const XML: &str = r#"<?xml version="1.0"?>
+    <components version="1.0">
+      <component type="desktop-application">
+        <id>org.example.Editor.desktop</id>
+        <name xml:lang="pt">Editor PT</name>
+        <name>Editor &amp; &lt;b&gt;Co&lt;/b&gt;</name>
+        <summary> Edição &#x20; de texto </summary>
+        <developer><name>Example</name></developer>
+        <releases><release version="2.0"/></releases>
+        <provides><id>org.example.Writer</id></provides>
+        <bundle type="flatpak">app/org.example.Editor/x86_64/stable</bundle>
+        <bundle type="flatpak">app/org.example.Editor/aarch64/stable</bundle>
+      </component>
+      <component type="desktop-application">
+        <id>org.thirdparty.Extension</id><name>Client</name>
+        <extends>org.example.Editor</extends>
+        <extends>org.missing.Unknown</extends>
+      </component>
+    </components>"#;
+
+    fn deploy(dir: &Path, commit: char, xml: &str, compressed: bool) {
+        let commit = commit.to_string().repeat(64);
+        let checkout = dir.join(&commit);
+        fs::create_dir_all(&checkout).unwrap();
+        if compressed {
+            let output = gio::MemoryOutputStream::new_resizable();
+            let gzip = gio::ZlibCompressor::new(gio::ZlibCompressorFormat::Gzip, 6);
+            let stream = gio::ConverterOutputStream::new(&output, &gzip);
+            stream.write_all(xml.as_bytes(), Cancellable::NONE).unwrap();
+            stream.close(Cancellable::NONE).unwrap();
+            fs::write(checkout.join("appstream.xml.gz"), output.steal_as_bytes()).unwrap();
+        } else {
+            fs::write(checkout.join("appstream.xml"), xml).unwrap();
+        }
+        let link = dir.join("active");
+        if link.is_symlink() {
+            fs::remove_file(&link).unwrap();
+        }
+        symlink(commit, link).unwrap();
+    }
+
+    type Update = fn(&Fixture, &Source, &Work) -> Result<()>;
+
+    struct Fixture {
+        _root: tempfile::TempDir,
+        install: PathBuf,
+        cache: PathBuf,
+        sources: std::cell::RefCell<Vec<Source>>,
+        refreshes: std::cell::Cell<usize>,
+        update: std::cell::Cell<Option<Update>>,
+    }
+    impl Fixture {
+        fn new() -> Self {
+            let root = tempfile::tempdir().unwrap();
+            let install = root.path().join("xdg-data/flatpak");
+            let cache = root.path().join("xdg-cache/installapps");
+            let source = Source {
+                remote: UserRemote {
+                    name: "origin".into(),
+                    fingerprint: "a".repeat(64),
+                },
+                dir: install.join("appstream/origin/x86_64"),
+            };
+            Self {
+                _root: root,
+                install,
+                cache,
+                sources: std::cell::RefCell::new(vec![source]),
+                refreshes: std::cell::Cell::new(0),
+                update: std::cell::Cell::new(None),
+            }
+        }
+        fn dir(&self) -> PathBuf {
+            self.sources.borrow()[0].dir.clone()
+        }
+        fn read(&self, mode: CatalogMode, work: &Work) -> Result<AppCatalog> {
+            read(self, &self.install, &self.cache, ARCH, mode, work)
+        }
+        fn check(&self, selected: &FlatpakRef, work: &Work) -> Result<()> {
+            check(self, &self.install, &self.cache, selected, work)
+        }
+    }
+    impl Flatpak for Fixture {
+        fn sources(&self, _: &Path, _: &str, _: &Work) -> Result<Vec<Source>> {
+            Ok(self.sources.borrow().clone())
+        }
+        fn refresh(&self, _: &Path, source: &Source, _: &str, work: &Work) -> Result<()> {
+            self.refreshes.set(self.refreshes.get() + 1);
+            self.update
+                .get()
+                .map_or(Ok(()), |update| update(self, source, work))
+        }
+    }
+
+    #[test]
+    fn local_catalog_and_exact_preparation_ignore_system_remotes_and_reuse_cache() {
+        let fixture = Fixture::new();
+        let stop = AtomicBool::new(false);
+        let work = Work::new(&stop, 5);
+        let system = fixture
+            ._root
+            .path()
+            .join("system-data/flatpak/appstream/origin/x86_64");
+        deploy(
+            &system,
+            'a',
+            &XML.replace("Editor &amp;", "System &amp;"),
+            false,
+        );
+        assert_eq!(
+            fixture.read(CatalogMode::Local, &work).unwrap().state,
+            CatalogState::NoMetadata
+        );
+        deploy(&fixture.dir(), 'b', XML, true);
+
+        let catalog = fixture.read(CatalogMode::Local, &work).unwrap();
+        assert_eq!(catalog.state, CatalogState::Ready);
+        assert_eq!(catalog.entries.len(), 2);
+        let [client, editor] = catalog.entries.as_slice() else {
+            panic!("expected two identities")
+        };
+        assert_eq!(client.related, std::slice::from_ref(&editor.key));
+        assert!(client.package.is_none());
+        assert_eq!(editor.name, "Editor & ‹b›Co‹/b›");
+        assert_eq!(editor.summary, "Edição de texto");
+        assert_eq!(editor.maintainer.as_deref(), Some("Example"));
+        assert_eq!(editor.version.as_deref(), Some("2.0"));
+        assert_eq!(editor.aliases, ["org.example.Writer"]);
+        let selected = editor.package.as_ref().unwrap();
+        fixture.check(selected, &work).unwrap();
+        let mut wrong = selected.clone();
+        wrong.branch = "beta".into();
+        assert_eq!(
+            fixture.check(&wrong, &work).unwrap_err().kind,
+            Kind::Missing
+        );
+        assert_eq!(fixture.read(CatalogMode::Local, &work).unwrap(), catalog);
+        let file = fixture.cache.join(CACHE);
+        assert_eq!(fs::metadata(&fixture.cache).unwrap().mode() & 0o777, 0o700);
+        assert_eq!(fs::metadata(&file).unwrap().mode() & 0o777, 0o600);
+        fs::remove_file(fixture.dir().join("active")).unwrap();
+        assert_eq!(fixture.read(CatalogMode::Local, &work).unwrap(), catalog);
+        assert_eq!(
+            fixture.check(selected, &work).unwrap_err().kind,
+            Kind::Missing
+        );
+        assert_eq!(fixture.refreshes.get(), 0);
+    }
+
+    #[test]
+    fn failed_refresh_keeps_previous_index_and_invalidates_changed_source() {
+        let fixture = Fixture::new();
+        let stop = AtomicBool::new(false);
+        let work = Work::new(&stop, 5);
+        deploy(&fixture.dir(), 'a', XML, false);
+        let old = fixture.read(CatalogMode::Local, &work).unwrap();
+        let package = old.entries[1].package.as_ref().unwrap();
+        fixture.update.set(Some(|_, source, _| {
+            deploy(&source.dir, 'b', "<components/>", false);
+            Err(unavailable())
+        }));
+        let offline = fixture.read(CatalogMode::Refresh, &work).unwrap();
+        assert_eq!(offline.state, CatalogState::Offline);
+        assert_eq!(offline.entries, old.entries);
+        assert_eq!(offline.updated_utc, old.updated_utc);
+        assert_eq!(fixture.refreshes.get(), 1);
+
+        deploy(&fixture.dir(), 'a', XML, false);
+        fixture.sources.borrow_mut()[0].remote.fingerprint = "b".repeat(64);
+        assert_eq!(
+            fixture.check(package, &work).unwrap_err().kind,
+            Kind::Conflict
+        );
+        let changed = fixture.read(CatalogMode::Local, &work).unwrap();
+        assert_eq!(changed.state, CatalogState::NoMetadata);
+        assert!(changed.entries.is_empty());
+        let mut changed_ref = package.clone();
+        changed_ref.remote = changed.remotes[0].clone();
+        assert_eq!(
+            fixture.check(&changed_ref, &work).unwrap_err().kind,
+            Kind::Conflict
+        );
+        fixture.update.set(Some(|_, source, _| {
+            deploy(&source.dir, 'c', XML, false);
+            Ok(())
+        }));
+        let new = fixture.read(CatalogMode::Refresh, &work).unwrap();
+        assert_eq!(new.state, CatalogState::Ready);
+        assert_ne!(new.entries[1].key, old.entries[1].key);
+        let source = fixture.sources.borrow_mut().pop().unwrap();
+        assert_eq!(
+            fixture.read(CatalogMode::Local, &work).unwrap().state,
+            CatalogState::NoUserRemote
+        );
+        fixture.sources.borrow_mut().push(source);
+        assert_eq!(
+            fixture.read(CatalogMode::Local, &work).unwrap().state,
+            CatalogState::Ready
+        );
+    }
+
+    #[test]
+    fn validates_dates_corruption_and_cache_limits() {
+        let fixture = Fixture::new();
+        let stop = AtomicBool::new(false);
+        let work = Work::new(&stop, 5);
+        deploy(&fixture.dir(), 'a', XML, false);
+        let mut catalog = fixture.read(CatalogMode::Local, &work).unwrap();
+        let mut cache = Cache::load(&fixture.cache, ARCH, &work).unwrap();
+        cache.sources[0].updated = Some(1);
+        cache.save(&fixture.cache, &work).unwrap();
+        catalog.updated_utc = Some(1);
+        assert_eq!(fixture.read(CatalogMode::Local, &work).unwrap(), catalog);
+        let path = fixture.cache.join(CACHE);
+        fs::write(&path, b"corrupt json").unwrap();
+        assert_eq!(
+            fixture.read(CatalogMode::Local, &work).unwrap().entries,
+            catalog.entries
+        );
+        File::create(path)
+            .unwrap()
+            .set_len(LIMIT as u64 + 1)
+            .unwrap();
+        assert_eq!(
+            fixture.read(CatalogMode::Local, &work).unwrap().entries,
+            catalog.entries
+        );
+
+        deploy(&fixture.dir(), 'b', "<components/>", false);
+        let empty = fixture.read(CatalogMode::Local, &work).unwrap();
+        assert_eq!(empty.state, CatalogState::Ready);
+        assert!(empty.entries.is_empty());
+        let mut writer = LimitWriter {
+            writer: Vec::new(),
+            remaining: 2,
+        };
+        assert!(writer.write_all(b"too long").is_err());
+        writer.write_all(b"ok").unwrap();
+        writer.flush().unwrap();
+    }
+
+    #[test]
+    fn cancellation_and_concurrent_changes_cannot_publish() {
+        let fixture = Fixture::new();
+        let stop = AtomicBool::new(false);
+        let work = Work::new(&stop, 5);
+        deploy(&fixture.dir(), 'a', XML, false);
+        let baseline = fixture.read(CatalogMode::Local, &work).unwrap();
+        let lock = cache_lock(&fixture.cache, &work).unwrap();
+        let expired = Work {
+            cancel: &stop,
+            at: Instant::now() + STEP,
+        };
+        assert_eq!(
+            fixture.read(CatalogMode::Local, &expired).unwrap_err().kind,
+            Kind::Timeout
+        );
+        drop(lock);
+
+        fixture.update.set(Some(|_, source, work| {
+            deploy(&source.dir, 'b', "<components/>", false);
+            work.cancel.store(true, Ordering::Release);
+            Ok(())
+        }));
+        assert_eq!(
+            fixture.read(CatalogMode::Refresh, &work).unwrap_err().kind,
+            Kind::Cancelled
+        );
+        stop.store(false, Ordering::Release);
+        let stored = Cache::load(&fixture.cache, ARCH, &work).unwrap();
+        assert_eq!(
+            stored.sources[0].entries.as_ref().unwrap().len(),
+            baseline.entries.len()
+        );
+
+        fixture.update.set(Some(|fixture, _, _| {
+            fixture.sources.borrow_mut().clear();
+            Ok(())
+        }));
+        assert_eq!(
+            fixture.read(CatalogMode::Refresh, &work).unwrap_err().kind,
+            Kind::Conflict
+        );
+    }
+
+    #[test]
+    fn rejects_hostile_appstream_and_option_like_identifiers() {
+        let stop = AtomicBool::new(false);
+        let work = Work::new(&stop, 5);
+        for xml in [
+            "<!DOCTYPE components SYSTEM 'file:///etc/passwd'><components/>",
+            "<components><component type='desktop'><id>org.example.Editor</id><name>&evil;</name></component></components>",
+            "<components><component type='desktop'><id>org.example.Editor</id><name>Editor</name><bundle type='flatpak'>app/org.example.Editor/x86_64/stable</bundle><bundle type='flatpak'>app/org.example.Editor/x86_64/stable</bundle></component></components>",
+            "<components><component></components>",
+            "<components><component/></components><components/>",
+            "<components>",
+            "text",
+        ] {
+            assert_eq!(
+                xml::parse(xml.as_bytes(), ARCH, &work).unwrap_err().kind,
+                Kind::Invalid,
+                "{xml}"
+            );
+        }
+        for reference in [
+            "app/-y/x86_64/stable",
+            "app/a.b.c/x86_64/--yes",
+            "app/a.b.c/x86_64/a..b",
+            "app/a.b.c/x86_64/sta ble",
+            "app/a.b.c/x86_64/$(id)",
+            "runtime/a.b.c/x86_64/stable",
+        ] {
+            assert!(xml::reference(reference, ARCH).is_none());
+        }
+        assert!(xml::reference("app/org.example.-Editor/x86_64/stable", ARCH).is_some());
+        assert!(read_bounded(&b"01234"[..], 4, &work).is_err());
+        let fixture = Fixture::new();
+        let dir = fixture.dir();
+        fs::create_dir_all(&dir).unwrap();
+        symlink("../../etc", dir.join("active")).unwrap();
+        assert_eq!(
+            active(&fixture.sources.borrow()[0]).err().unwrap().kind,
+            Kind::Invalid
+        );
+    }
+}

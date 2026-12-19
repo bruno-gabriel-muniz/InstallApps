@@ -28,6 +28,7 @@ mod validation;
 
 mod boxes;
 mod catalog;
+mod discovery;
 mod plan;
 mod portable;
 mod site;
@@ -90,6 +91,25 @@ pub fn service(
     }
 }
 impl InstallApps for Service {
+    fn apps(&self, profile: Id, mode: CatalogMode, cancel: &AtomicBool) -> Result<AppCatalog> {
+        self.read_apps(profile, mode, cancel)
+    }
+    fn prepare_flatpak(
+        &self,
+        profile: Id,
+        selected: &FlatpakRef,
+        cancel: &AtomicBool,
+    ) -> Result<Draft> {
+        self.flatpak_draft(profile, selected, cancel)
+    }
+    fn verify_image(
+        &self,
+        profile: Id,
+        reference: &str,
+        cancel: &AtomicBool,
+    ) -> Result<VerifiedImage> {
+        self.verified(profile, reference, cancel)
+    }
     fn profiles(&self) -> Result<Vec<Profile>> {
         self.db.profiles()
     }

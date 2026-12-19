@@ -379,8 +379,79 @@ pub struct Preview {
     pub sha256: String,
     pub warnings: Vec<String>,
 }
+/// Identidade do remoto de usuário, com impressão da configuração e da chave.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UserRemote {
+    pub name: String,
+    pub fingerprint: String,
+}
+/// Referência de aplicativo, sempre no escopo do usuário.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FlatpakRef {
+    pub remote: UserRemote,
+    pub app_id: String,
+    pub arch: String,
+    pub branch: String,
+}
+/// Informação de exibição. Relações documentadas apontam para outras chaves.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AppEntry {
+    pub key: String,
+    pub name: String,
+    pub aliases: Vec<String>,
+    pub summary: String,
+    pub maintainer: Option<String>,
+    pub version: Option<String>,
+    pub source: String,
+    pub related: Vec<String>,
+    pub package: Option<FlatpakRef>,
+}
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CatalogState {
+    Ready,
+    NoFlatpak,
+    NoUserRemote,
+    NoMetadata,
+    Offline,
+}
+/// Metadados locais, inclusive os antigos ainda úteis para pesquisa.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AppCatalog {
+    pub entries: Vec<AppEntry>,
+    pub remotes: Vec<UserRemote>,
+    pub updated_utc: Option<i64>,
+    pub state: CatalogState,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CatalogMode {
+    Local,
+    Refresh,
+}
+/// Manifesto de uma plataforma. pinned é a imagem qualificada com digest.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VerifiedImage {
+    pub requested: String,
+    pub pinned: String,
+    pub arch: String,
+}
 /// Fachada de casos de uso do desktop. Toda operação verifica o escopo do perfil.
 pub trait InstallApps: Send + Sync {
+    /// Lê o índice local. Só Refresh permite atualizar metadados pela rede.
+    fn apps(&self, profile: Id, mode: CatalogMode, cancel: &AtomicBool) -> Result<AppCatalog>;
+    /// Revalida origem, escopo e referência locais e devolve somente um rascunho.
+    fn prepare_flatpak(
+        &self,
+        profile: Id,
+        selected: &FlatpakRef,
+        cancel: &AtomicBool,
+    ) -> Result<Draft>;
+    /// Consulta explícita de metadados para a plataforma local, sem criar plano.
+    fn verify_image(
+        &self,
+        profile: Id,
+        reference: &str,
+        cancel: &AtomicBool,
+    ) -> Result<VerifiedImage>;
     /// Lista perfis disponíveis sem carregar seus scripts.
     fn profiles(&self) -> Result<Vec<Profile>>;
     /// Cria perfil vazio com preferências iniciais e nome local único.
@@ -523,6 +594,10 @@ pub trait VersionControl: Send + Sync {
 }
 /// Detecção e verificações sem efeitos de instalação.
 pub trait Environment: Send + Sync {
+    /// Inventário e cache de metadados sem instalação nem inclusão de remotos.
+    fn apps(&self, mode: CatalogMode, cancel: &AtomicBool) -> Result<AppCatalog>;
+    /// Confere novamente a referência na instalação de usuário, sem rede.
+    fn check_flatpak(&self, selected: &FlatpakRef, cancel: &AtomicBool) -> Result<()>;
     /// Lê dados locais sem interpretar os arquivos como comandos.
     fn detect(&self) -> Result<Host>;
     /// Lê somente as categorias técnicas pedidas, sem rede ou elevação.
@@ -542,6 +617,13 @@ pub trait Environment: Send + Sync {
 }
 /// Efeito local explícito de criação de caixa, separado da execução de Bash.
 pub trait BoxCreator: Send + Sync {
+    /// Consulta registro e metadados da plataforma Linux solicitada, sem camadas.
+    fn verify_image(
+        &self,
+        reference: &str,
+        arch: &str,
+        cancel: &AtomicBool,
+    ) -> Result<VerifiedImage>;
     /// Valida a especificação e condições locais, sem rede ou efeitos no runtime.
     fn validate(&self, spec: &BoxSpec) -> Result<BoxCheck>;
     /// Cria caixa sem iniciá-la, com prazo, saída e cancelamento limitados.

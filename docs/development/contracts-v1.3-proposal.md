@@ -1,6 +1,6 @@
 # Proposta v1.3 · Descoberta e verificação de imagens
 
-**Para revisão de Bruno.** O [contrato v1.2](../../core/src/contracts.rs) e a [referência do consumidor](../../core/tests/approved.txt) continuam vigentes. O diff abaixo é uma proposta de assinaturas. Sua aprovação exigiria atualizar os implementadores dos três traits, os espiões, a referência e o consumidor juntos. Mantém sete portas, a composição da aplicação, os dados portáteis e a persistência atual.
+> Registro histórico da proposta. A versão aprovada está no [pacote v1.3](../prompts/contratos-v1.3/CODEX.md). Consulte o [contrato vigente](contracts.md) para os detalhes da implementação.
 
 ## Onde a GUI encontra o limite
 

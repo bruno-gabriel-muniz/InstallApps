@@ -57,10 +57,10 @@ Pedido integral da conversa, implementado neste commit. Atualiza a seleção de 
 
 ## 2026-12-19 · [Retomada da GUI v0.3](2026-12-19-gui-v0.3-resumption.md)
 
-Pedido integral da conversa. Retoma o [pacote v0.3 aprovado](gui-v0.3/CODEX.md) após `32a9243`, `6b45c0b`, `4d4f9a3`, `8741546` e `857a85e`. A correção de Esc em Explorar e S18 está em `946ecfd`. A [galeria](../development/gallery.md#comparação-com-os-quatro-svgs-da-v03) compara os estados e o [guia de testes](../development/testing.md#cobertura) registra a investigação da cobertura. O catálogo externo, o preparo Flatpak e a verificação OCI por tag seguem aguardando a [proposta v1.3](../development/contracts-v1.3-proposal.md).
+Pedido integral da conversa. Retoma o [pacote v0.3 aprovado](gui-v0.3/CODEX.md) após `32a9243`, `6b45c0b`, `4d4f9a3`, `8741546` e `857a85e`. A correção de Esc em Explorar e S18 está em `946ecfd`. A [galeria](../development/gallery.md#comparação-com-os-quatro-svgs-da-v03) compara os estados e o [guia de testes](../development/testing.md#cobertura) registra a investigação da cobertura. O catálogo externo, o preparo Flatpak e a verificação OCI por tag foram aprovados no [pedido seguinte](contratos-v1.3/pedido.md).
 
 [Voltar à documentação](../README.md)
 
 ## 2026-12-19 · [Implementação dos contratos v1.3](contratos-v1.3/pedido.md)
 
-Pedido integral da conversa e pacote aprovado após `5955574`. Veja as [instruções](contratos-v1.3/CODEX.md), a [referência Rust](contratos-v1.3/contracts-v1.3.rs), o [patch](contratos-v1.3/contracts-v1.3.patch) e os exemplos privados de [Core](contratos-v1.3/core-discovery.rs) e [OCI](contratos-v1.3/infra-oci.rs). Esta aprovação sucede a [proposta v1.3](../development/contracts-v1.3-proposal.md). A integração visual fica para uma etapa posterior.
+Pedido integral da conversa e pacote aprovado após `5955574`. Prompt e pacote arquivados em `566ddf3`. Implementação descrita no [contrato vigente](../development/contracts.md). Veja as [instruções](contratos-v1.3/CODEX.md), a [referência Rust](contratos-v1.3/contracts-v1.3.rs), o [patch](contratos-v1.3/contracts-v1.3.patch) e os exemplos privados de [Core](contratos-v1.3/core-discovery.rs) e [OCI](contratos-v1.3/infra-oci.rs). Esta aprovação sucede a [proposta v1.3](../development/contracts-v1.3-proposal.md). A integração visual fica para uma etapa posterior.
