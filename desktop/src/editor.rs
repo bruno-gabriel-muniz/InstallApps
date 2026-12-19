@@ -498,16 +498,19 @@ fn editor(u: &Ui, s: Option<Script>, override_draft: Option<Draft>, seed: Option
         &b,
         "Prefira uma caixa ativa para dependências de usuário. Para Flatpak local escolha Ambiente atual. Sem caixa verificada o destino Distrobox fica pendente.",
     );
+    let verification = col();
+    b.append(&verification);
+    b.reorder_child_after(&verification, Some(&dest));
     let ask = compact("Pedir à IA");
     Command::Ask.bind(ask.clone());
     let links = row();
-    links.append(&ask);
+
     button(
         &b,
         "Escolher caixa em Minha máquina",
         cb!(u,dest=>machine::from_editor(&u,&dest)),
     );
-    ask.add_css_class("primary");
+
     let origin = label(&b, "");
     origin.set_widget_name("target-origin");
     let probe = machine::Probe::new(&origin);
@@ -533,15 +536,33 @@ fn editor(u: &Ui, s: Option<Script>, override_draft: Option<Draft>, seed: Option
     let redraw = update.clone();
     b.connect_map(move |_| redraw());
     let side = u.split(&links, "Editor Bash");
-    wrap_actions(b.actions(), &links);
-    b.identify_entry(&name);
-    side.identify_entry(&name);
+    b.append(&links);
+    b.reorder_child_after(&links, None::<&gtk::Widget>);
+    links.set_visible(!side.root.is_mapped());
+    let opener = links.downgrade();
+    side.root.connect_map(move |_| {
+        if let Some(links) = opener.upgrade() {
+            links.set_visible(false)
+        }
+    });
+    let opener = links.downgrade();
+    side.root.connect_unmap(move |_| {
+        if let Some(links) = opener.upgrade() {
+            links.set_visible(true)
+        }
+    });
+    let status = label(&side.header, "Rascunho alterado");
+    status.add_css_class("warning");
+    status.set_visible(false);
     side.set_spacing(8);
     let code = area(&side, "Escrever código Bash", "", true);
     let r = row();
-
+    r.append(&ask);
     button(&r, "Desfazer", cb!(code=>code.buffer().undo()));
     button(&r, "Refazer", cb!(code=>code.buffer().redo()));
+    let tools = wrap_actions(&side, &r);
+    side.reorder_child_after(&tools, None::<&gtk::Widget>);
+    let r = row();
     button(
         &r,
         "Indentar",
@@ -558,19 +579,15 @@ fn editor(u: &Ui, s: Option<Script>, override_draft: Option<Draft>, seed: Option
         }
     });
     wrap_actions(&side, &r);
-
-    heading(&side, "Compatibilidade e requisitos");
+    heading(&b, "Compatibilidade e requisitos");
     label(
-        &side,
+        &b,
         "Separe valores por vírgula. Vazio aceita qualquer sistema ou dispensa comandos extras.",
     )
     .add_css_class("muted");
-    let [systems, platforms] = paired_fields(&side);
-    let distros = entry(&systems, "Distribuições", "");
-    let arches = entry(&platforms, "Arquiteturas", "");
-    distros.set_width_chars(8);
-    arches.set_width_chars(8);
-    let requires = entry(&side, "Comandos necessários", "");
+    let distros = entry(&b, "Distribuições", "");
+    let arches = entry(&b, "Arquiteturas", "");
+    let requires = entry(&b, "Comandos necessários", "");
     for field in [&distros, &arches, &requires] {
         field.set_halign(gtk::Align::Fill);
     }
@@ -606,6 +623,17 @@ fn editor(u: &Ui, s: Option<Script>, override_draft: Option<Draft>, seed: Option
     save.add_css_class("primary");
     let dirty = u.watch(&save);
     dirty.set(override_draft.is_some());
+    let changed = dirty.clone();
+    status.set_wrap(false);
+    status.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    side.root.add_tick_callback(move |_, _| {
+        if changed.get() {
+            status.set_visible(true);
+            glib::ControlFlow::Break
+        } else {
+            glib::ControlFlow::Continue
+        }
+    });
     let choose = Rc::new({
         let selection = selection.clone();
         let dirty = dirty.clone();
@@ -692,7 +720,7 @@ fn editor(u: &Ui, s: Option<Script>, override_draft: Option<Draft>, seed: Option
             }
         }),
     ));
-    wrap_actions(&side, &checks_row);
+    wrap_actions(&verification, &checks_row);
     let source = form.author.clone();
     let base = form.base.as_ref().map_or("nova", |r| &r.commit).to_owned();
     let caption = move |name: &str| format!("Autoria: {name} · Base: {base}");
@@ -701,9 +729,31 @@ fn editor(u: &Ui, s: Option<Script>, override_draft: Option<Draft>, seed: Option
         let bash = buf.text(&buf.start_iter(), &buf.end_iter(), true);
         authorship.set_text(&caption(&draft_author(&source.borrow(), &bash)));
     });
-    let commands = row();
-    commands.append(&save);
-    Command::Review.bind(button(&commands,"Revisar instalação",cb!(u,form=>{
+    let controls = row();
+    controls.append(&save);
+    b.actions().add_css_class("editor-actions");
+    side.actions().add_css_class("review-actions");
+
+    if let Some(script_info) = s {
+        let archived = button(
+            &controls,
+            "Arquivar…",
+            cb!(u,form=>{
+                let archive=cb!(u,script_info=>u.confirm(
+                    &format!("Arquivar {} e remover dos grupos? O histórico permanece.",script_info.head.content.name),
+                    "Arquivar script",
+                    cb!(u=>u.change(Change::RemoveScript(script),|u|u.reset(1)))
+                ));
+                if form.dirty.get() {u.confirm_discard(archive)} else {archive()}
+            }),
+        );
+        archived.set_hexpand(true);
+        archived.set_halign(gtk::Align::End);
+    }
+    let bar = wrap_actions(b.actions(), &controls);
+    bar.set_max_children_per_line(2);
+    bar.set_homogeneous(true);
+    Command::Review.bind(button(side.actions(),"Revisar instalação",cb!(u,form=>{
         if form.base.is_some() && !form.dirty.get(){
             review::plan(&u,vec![script]);
         }else{
@@ -716,7 +766,6 @@ fn editor(u: &Ui, s: Option<Script>, override_draft: Option<Draft>, seed: Option
         let u = u.clone();
         move |_| save_draft(&u, &form, script, false)
     });
-    wrap_actions(side.actions(), &commands);
     form
 }
 
@@ -861,7 +910,9 @@ fn confer(u: &Ui, f: Form, preview: machine::PreviewText, summary: String) {
             "Cancelar pedido",
             cb!(u=>{u.invalidate();u.say("Pedido cancelado. O serviço pode continuar processando.")}),
         );
-        wrap_actions(b.actions(), &controls);
+        let bar = wrap_actions(b.actions(), &controls);
+        bar.set_max_children_per_line(2);
+        bar.set_homogeneous(true);
     }
     let response = area(&b, "Colar ou digitar resposta", "", true);
     u.watch_text(&response);

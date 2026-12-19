@@ -168,8 +168,13 @@ def scroll_column(area,moving,fixed):
 def editor_navigation(title):
     x("windowsize",window,"1040","540")
     wait(lambda:columns()[0][2]==394 and columns()[0][3]<430)
-    scroll_column("Área principal","Nome",[(title,"label"),("Voltar","push button"),("Pedir à IA","push button")])
-    scroll_column("Área contextual","Escrever código Bash",[("Editor Bash","label"),("Fechar","push button"),("Salvar versão","push button"),("Revisar instalação","push button")])
+    actions=[(title,"label"),("Voltar","push button"),("Salvar versão","push button")]
+    if title=="Editar script":
+        actions.append(("Arquivar…","push button"))
+    else:
+        assert all(w.name!="Arquivar…" for w in all_nodes())
+    scroll_column("Área principal","Nome",actions)
+    scroll_column("Área contextual","Escrever código Bash",[("Editor Bash","label"),("Fechar","push button"),("Revisar instalação","push button")])
     x("windowsize",window,"1440","960")
     wait(lambda:columns()[0][2]==594)
 
@@ -502,7 +507,7 @@ def workspace():
     key("F2")
     seen("Editar script")
     seen("Distribuições")
-    go("Distribuições")
+    go("Escrever código Bash")
     key("F6")
     wait(lambda:focused().name=="Copia  ▾")
     key("shift+F6")
@@ -539,11 +544,14 @@ def workspace():
         assert context[0]+context[2]==width-20,(width,context)
         assert main[2]+context[2]==width-252
         print(f"{width}×{height} · {main[2]} + {context[2]} px",flush=True)
-        same_line("Distribuições","Arquiteturas",role="text")
+        fields=[bounds(n,"text") for n in ["Distribuições","Arquiteturas","Comandos necessários"]]
+        assert all(a[0]==b[0] and a[2]==b[2] and a[1]+a[3]<b[1] for a,b in zip(fields,fields[1:])),fields
         same_line("Usar ambiente escolhido","Verificar")
         same_line("Salvar versão","Revisar instalação")
-        for name in ["Usar ambiente escolhido","Salvar versão","Verificar","Revisar instalação"]:
-            in_column(name,1,"push button")
+        same_line("Salvar versão","Arquivar…")
+        for name in ["Usar ambiente escolhido","Salvar versão","Verificar","Arquivar…"]:
+            in_column(name,0,"push button")
+        in_column("Revisar instalação",1,"push button")
         if width==1440:
             screen("editor")
         else:
@@ -571,15 +579,18 @@ def workspace():
     wait(lambda:focused().name=="Nome")
     key("ctrl+shift+p")
     seen("Escrever código Bash")
+    assert all(w.name!="Distribuições" for w in all_nodes())
+    key("Escape")
     field=go("Distribuições").queryText()
     assert field.getText(0,field.characterCount)=="manual"
     x("windowsize",window,"1180","760")
     wait(lambda:next(w for w in all_nodes() if w.getRoleName()=="frame").queryComponent().getSize()[0]==1180)
+    key("ctrl+shift+p")
     wait(separated)
     key("Escape")
     wait(lambda:focused().name=="Editor Bash")
     key("ctrl+shift+p")
-    seen("Distribuições")
+    seen("Escrever código Bash")
     press("Fechar")
     press("Editor Bash")
     go("Escrever código Bash")
@@ -705,11 +716,12 @@ def settings():
     refocus()
     seen("Editor Bash")
     key("ctrl+shift+p")
-    seen("Distribuições")
+    seen("Escrever código Bash")
     assert not any(w.name=="Nome" for w in all_nodes())
     key("Escape")
     seen("Editor Bash")
-    assert not any(w.name=="Salvar versão" for w in all_nodes())
+    seen("Salvar versão")
+    assert not any(w.name=="Revisar instalação" for w in all_nodes())
     press("Editor Bash")
     go("Escrever código Bash")
     type_text("true")
@@ -723,7 +735,7 @@ def settings():
     seen("Continuar editando")
     key("Escape")
     refocus()
-    seen("Salvar versão")
+    seen("Revisar instalação")
     key("alt+3")
     press("Descartar")
     refocus()
@@ -1157,8 +1169,13 @@ def interruption():
     assert not os.path.exists(os.environ["HOME"]+"/fixture.pid")
 
 def size(width,height):
+    def current():
+        return next(w for w in all_nodes() if w.getRoleName()=="frame").queryComponent().getSize()
     x("windowsize",window,str(width),str(height))
-    wait(lambda:next(w for w in all_nodes() if w.getRoleName()=="frame").queryComponent().getSize()==(width,height))
+    try:
+        wait(lambda:current()==(width,height))
+    except AssertionError as err:
+        raise AssertionError(((width,height),current())) from err
 
 def matrix(state,theme,control,side=False):
     for width,height in [(1440,960),(1280,720),(1024,768),(800,600)]:
@@ -1257,6 +1274,35 @@ def gui_v03():
             seen("Criar script")
             key("alt+Left")
             wait(lambda:focused().name=="Preparar instalação")
+        key("alt+2")
+        press("Editar")
+        seen("Arquivar…")
+        go("Comandos necessários")
+        type_text("bash")
+        seen("Rascunho alterado")
+        editor_navigation("Editar script")
+        go("Comandos necessários")
+        matrix("04",theme,"Salvar versão")
+        size(640,480)
+        wait(lambda:focused().name=="Comandos necessários")
+        key("ctrl+shift+p")
+        seen("Escrever código Bash")
+        key("Escape")
+        wait(lambda:focused().name=="Editor Bash")
+        size(1440,960)
+        key("ctrl+Return")
+        seen("Salvar e revisar")
+        key("Escape")
+        refocus()
+        press("Arquivar…")
+        press("Descartar")
+        seen("Arquivar script")
+        key("Escape")
+        refocus()
+        key("alt+2")
+        press("Descartar")
+        refocus()
+        seen("VS Code · Sem agente")
     print("Explorar, métodos e retorno OK",flush=True)
 
 def box_journey():

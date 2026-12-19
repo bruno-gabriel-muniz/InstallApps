@@ -190,6 +190,10 @@ pub fn area(b: &Panel, s: &str, value: &str, editable: bool) -> gtk::TextView {
         })
         .hexpand(true)
         .build();
+    if s == "Escrever código Bash" {
+        scroll.set_vexpand(true);
+        scroll.set_min_content_height(360);
+    }
     b.append(&scroll);
     w
 }

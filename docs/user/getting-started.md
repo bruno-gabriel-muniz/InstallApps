@@ -21,6 +21,8 @@ Vamos salvar uma versão, conferir o comando que será executado e encontrar a s
 4. Deixe os requisitos vazios para este exemplo. Use **Verificar** e leia as mensagens. A verificação não garante que um script seja seguro.
 5. Clique em **Salvar versão** ou pressione **Ctrl+S**. A versão fica na biblioteca. A execução exige uma revisão separada.
 
+No editor, **Voltar** fica no topo. **Salvar versão** permanece ao pé do formulário e **Revisar instalação** ao pé do código, mesmo ao rolar. Se houver alterações, confirme o salvamento para revisar a nova versão. Ao editar um item salvo, **Arquivar…** pede confirmação e conserva o histórico.
+
 Em uma janela estreita, **Ctrl+Shift+P** alterna entre o formulário e o painel de código. **F1** abre a ajuda. Veja também a [lista de atalhos](../development/interfaces.md#atalhos).
 
 ## Revisar e executar

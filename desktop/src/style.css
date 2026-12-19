@@ -46,3 +46,7 @@ button.result.selected, checkbutton.method:checked { background: @card; border-c
 button.result:hover, checkbutton.method:hover { background: mix(@surface,@accent,0.16); }
 checkbutton.method check { margin-right: 12px; }
 .value { font-weight: bold; }
+.editor-actions { padding: 10px 24px 11px; min-height: 44px; }
+.panel-actions flowboxchild { padding: 0; }
+.review-actions { padding: 10px 8px 11px 24px; }
+.review-actions button { min-height: 42px; }
