@@ -2,6 +2,8 @@
 
 O [contrato aprovado](../../core/src/contracts.rs) e a [referência do consumidor](../../core/tests/approved.txt) incluem as três extensões.
 
+A [proposta v1.3 para revisão](contracts-v1.3-proposal.md) detalha as operações pendentes de catálogo e verificação OCI.
+
 ## Fachada e portas
 
 O desktop chama a fachada `InstallApps`. O núcleo define sete portas para que as regras de negócio possam ser testadas com implementações substitutas.
