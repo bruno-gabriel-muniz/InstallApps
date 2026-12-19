@@ -38,6 +38,8 @@ Em uma janela estreita, **Ctrl+Shift+P** alterna entre o formulário e o painel 
 
 Abra **Explorar** com **Alt+8** e digite parte do nome, da descrição ou do ID de um script do perfil. A busca funciona sem rede, desde a primeira letra e mesmo sem acentos. Use os filtros de origem e disponibilidade para separar versões salvas de novos rascunhos. Com **Ctrl+F**, volte à busca. Use as setas e **Enter** para abrir os detalhes. **Esc** fecha os detalhes e depois limpa a pesquisa.
 
+Em janela estreita, a ficha ocupa o lugar dos resultados. Use **Esc** para voltar ao item selecionado. Ao alterar a busca ou os filtros, a ficha anterior fecha mesmo que esteja oculta. Essa regra também vale para a busca de distribuições.
+
 Em **Como deseja instalar?**, escolha um método e clique em **Preparar instalação**.
 
 - **Script da biblioteca** abre a revisão da versão salva do item selecionado. Confira o destino e o código antes de autorizar.

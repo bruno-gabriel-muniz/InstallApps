@@ -119,10 +119,7 @@ pub(super) fn open(u: &Ui, action: &'static str, done: impl Fn(&Ui, BoxInfo) + '
     search.connect_changed({
         let u = u.clone();
         move |field| {
-            if u.context_panel.is_visible() {
-                u.close_details();
-                field.grab_focus();
-            }
+            u.clear_selection();
             let query = explore::normalize(&field.text());
             let mut any = false;
             for (heading, items) in &sections {

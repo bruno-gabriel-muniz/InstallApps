@@ -107,10 +107,7 @@ pub(super) fn show(u: &Ui) {
         else {
             return;
         };
-        if ui.context_panel.is_visible() {
-            ui.close_details();
-            search.grab_focus();
-        }
+        ui.clear_selection();
         let query = normalize(&search.text());
         let library = source.selected() != 2 && available.selected() != 2;
         let mut matches = vec![];

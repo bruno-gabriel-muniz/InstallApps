@@ -244,18 +244,28 @@ impl Ui {
             self.back();
             return;
         }
+        if let Some(w) = self.clear_selection().filter(|w| w.is_visible()) {
+            w.grab_focus();
+        }
+    }
+    /// A busca pode mudar com a ficha montada atrás da coluna compacta.
+    /// Limpar a seleção nesse caso deve preservar o foco e o cursor no filtro.
+    pub(super) fn clear_selection(&self) -> Option<Button> {
         let trigger = self.frames.borrow_mut().last_mut().and_then(|frame| {
             let d = &mut frame.details;
+            if !d.open {
+                return None;
+            }
             d.open = false;
             if let Some((w, _)) = d.pages.get(d.selected) {
                 highlight(w, false);
             }
             d.pages.get(d.selected).map(|(w, _)| w.clone())
         });
-        self.detach_details();
-        if let Some(w) = trigger.filter(|w| w.is_visible()) {
-            w.grab_focus();
+        if trigger.is_some() {
+            self.detach_details();
         }
+        trigger
     }
     pub(super) fn toggle_details(&self) {
         if self.context_panel.is_visible() {

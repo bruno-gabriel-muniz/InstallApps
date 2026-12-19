@@ -42,6 +42,8 @@ No organizador, a ordem ocupa a área principal. Selecionar scripts abre a lista
 
 ## Estado e confirmação
 
+Em Explorar e S18, a seleção pertence ao quadro. Ao editar a consulta ou mudar os filtros, `Ui::clear_selection` desmonta a ficha inclusive se a coluna estiver oculta pelo modo compacto. O foco permanece no controle em edição. Fechar explicitamente a ficha devolve o foco ao item.
+
 S18 abre pelo editor ou por Minha máquina. A busca local em `creation::IMAGES` filtra nome, versão, origem e referência. O seletor não entrega tags a `plan_box`. Selecionar outra imagem troca a ficha e editar a busca fecha os detalhes. A entrada manual compartilha o nome da caixa e exige digest. Fechar esse formulário volta ao seletor. Ao concluir a criação, o retorno atravessa os dois quadros até a origem.
 
 As referências abaixo aparecem na [lista de compatibilidade do Distrobox](https://distrobox.it/compatibility/#containers-distros). A procedência documental não confirma disponibilidade, digest ou arquitetura em tempo de execução.
