@@ -1,0 +1,152 @@
+[
+  {
+    "id": "S00",
+    "title": "Boas-vindas",
+    "section": null,
+    "source": "Complemento da especificação original"
+  },
+  {
+    "id": "S01",
+    "title": "Início",
+    "section": 0,
+    "source": ""
+  },
+  {
+    "id": "S02",
+    "title": "Biblioteca de scripts",
+    "section": 1,
+    "source": ""
+  },
+  {
+    "id": "S03",
+    "title": "Criar ou editar script",
+    "section": 1,
+    "source": ""
+  },
+  {
+    "id": "S04-A",
+    "title": "Pedido à IA",
+    "section": 1,
+    "source": ""
+  },
+  {
+    "id": "S04-B",
+    "title": "Compartilhamento de dados",
+    "section": 1,
+    "source": ""
+  },
+  {
+    "id": "S04-C",
+    "title": "Revisão do prompt",
+    "section": 1,
+    "source": ""
+  },
+  {
+    "id": "S04-D",
+    "title": "Proposta da IA",
+    "section": 1,
+    "source": "Complemento funcional da especificação original"
+  },
+  {
+    "id": "S05",
+    "title": "Versões do script",
+    "section": 1,
+    "source": ""
+  },
+  {
+    "id": "S05-D",
+    "title": "Detalhes da versão",
+    "section": 1,
+    "source": ""
+  },
+  {
+    "id": "S06",
+    "title": "Grupos",
+    "section": 2,
+    "source": ""
+  },
+  {
+    "id": "S07",
+    "title": "Editar grupo",
+    "section": 2,
+    "source": ""
+  },
+  {
+    "id": "S08",
+    "title": "Agentes",
+    "section": 3,
+    "source": ""
+  },
+  {
+    "id": "S09",
+    "title": "Revisar instalação",
+    "section": 1,
+    "source": ""
+  },
+  {
+    "id": "S10",
+    "title": "Instalação em andamento",
+    "section": 4,
+    "source": ""
+  },
+  {
+    "id": "S11",
+    "title": "Resultado da execução",
+    "section": 4,
+    "source": ""
+  },
+  {
+    "id": "S12",
+    "title": "Histórico",
+    "section": 4,
+    "source": ""
+  },
+  {
+    "id": "S13",
+    "title": "Perfis e arquivos",
+    "section": 5,
+    "source": ""
+  },
+  {
+    "id": "S14",
+    "title": "Importar perfil",
+    "section": 5,
+    "source": ""
+  },
+  {
+    "id": "S15",
+    "title": "Preferências",
+    "section": 6,
+    "source": ""
+  },
+  {
+    "id": "S16",
+    "title": "Ajuda",
+    "section": 6,
+    "source": "Complemento da especificação original"
+  },
+  {
+    "id": "S17",
+    "title": "Minha máquina",
+    "section": 5,
+    "source": ""
+  },
+  {
+    "id": "S18",
+    "title": "Criar Distrobox",
+    "section": 5,
+    "source": "Nova capacidade: contrato pendente de revisão"
+  },
+  {
+    "id": "S13-EXPORT",
+    "title": "Exportar perfil",
+    "section": 5,
+    "source": "Complemento funcional"
+  },
+  {
+    "id": "S17-DETECT",
+    "title": "Detectar informações",
+    "section": 5,
+    "source": "Complemento funcional"
+  }
+]

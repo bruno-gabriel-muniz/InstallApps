@@ -17,4 +17,15 @@ O pedido definiu a primeira versão Linux com perfis, scripts versionados, grupo
 O objetivo era reorganizar as telas conforme os protótipos aprovados por Bruno, com navegação fixa, duas colunas de conteúdo, três temas e revisão do fluxo de IA. A data vem da aprovação registrada no pacote local `installapps-gui-v0.2/`. O texto foi copiado de `specifications/gui/IMPLEMENTATION-PROMPT.md` desse pacote. As referências internas a telas, imagens e critérios de aceite são relativas ao pacote original.
 
 - **Implementado** em `d9e1df6` (colunas e temas), `807cd80` (editor e versões), `0edddfd` (IA), `d5ea192` (perfis e agentes), `622e076` (grupos), `4bcd695` (revisão e logs) e `9b61b56` (detecção). Os testes de layout estão em `6a6779f` e a [galeria](../gui-v0.2.md) em `404cf5d`.
-- **Aguardam aprovação contratual** a criação de Distrobox (S18/D11), a vinculação de caixa por script e a coleta de dados adicionais do destino e das ferramentas. O commit `e23a518` registra as [propostas para Bruno](../contratos-gui.md).
+- **Especificações** no [índice do pacote v0.2](installapps-gui-v0.2/README.md), incluindo as telas, os diálogos e os critérios de aceite. O texto de `IMPLEMENTATION-PROMPT.md` é idêntico ao pedido já arquivado acima.
+- **Decisão posterior**. As lacunas registradas em `e23a518` para S18/D11, vínculo por script e dados do destino foram tratadas na v1.2.
+
+## 2026-12-18 · [Contratos v1.2 e integração com a GUI](InstallApps-contratos-v1.2/CODEX.md)
+
+O pedido inclui o [desenho](InstallApps-contratos-v1.2/DESIGN.md), a [referência Rust](InstallApps-contratos-v1.2/contracts-v1.2.rs) e o [patch](InstallApps-contratos-v1.2/contracts-v1.2.patch). A data corresponde aos commits de implementação. O pacote é histórico. Para desenvolver, consulte sempre o contrato vigente indicado no início desta página.
+
+- **Implementado** em `e079197` (vínculo, criação com consentimento e fatos do destino), `91d6310` e `5482e88` (inspeção no adaptador), `c0c4853` (testes) e `ee4c9d2` (integração GTK). A validação com caixa real permanece pendente.
+
+## 2026-12-18 · [Documentação e governança](2026-12-18-documentation-and-governance.md)
+
+Pedido integral recebido na conversa, sem anexo separado. Reorganizar os guias, limitar as imagens, adotar a MIT e registrar os pedidos de desenvolvimento. **Em andamento** com o arquivamento dos textos e das especificações.

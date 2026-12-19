@@ -2,3 +2,5 @@
 /.tools/
 /coverage/
 *.profraw
+# Original local do pacote de design. A cópia textual fica em docs/prompts/.
+/installapps-gui-v0.2/

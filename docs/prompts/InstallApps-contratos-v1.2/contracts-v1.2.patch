@@ -1,0 +1,168 @@
+--- a/core/src/contracts.rs
++++ b/core/src/contracts.rs
+@@ -98,6 +98,11 @@
+     Experience,
+     Preferences,
+     Destination,
++    SiteOs,
++    SiteVersion,
++    SiteArch,
++    SiteManagers,
++    SiteTools,
+ }
+ /// Observação editável. Timestamp opcional em segundos UTC para indicar desatualização.
+ #[derive(serde::Serialize, serde::Deserialize, Debug, PartialEq, Eq, Clone)]
+@@ -114,6 +119,9 @@
+     pub preferences: String,
+     pub strategy: Strategy,
+     pub preferred_box: Option<String>,
++    /// Vínculos explícitos privados por script. Contextos legados começam sem vínculos.
++    #[serde(default)]
++    pub bindings: Vec<BoxBinding>,
+ }
+ /// Classe portátil do destino para o qual o Bash foi escrito. Nunca carrega o nome da caixa.
+ #[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+@@ -128,6 +136,67 @@
+     pub runtime: String,
+     pub container_id: String,
+     pub running: bool,
++}
++/// Identidade local persistida. O nome é informativo e não substitui o ID integral.
++#[derive(serde::Serialize, serde::Deserialize, Debug, PartialEq, Eq, Clone)]
++pub struct BoxBinding {
++    pub script: Id,
++    pub name: String,
++    pub runtime: String,
++    pub container_id: String,
++}
++/// Intenção explícita para um rascunho. Keep conserva o vínculo, Preferred remove-o.
++#[derive(serde::Serialize, serde::Deserialize, Debug, PartialEq, Eq, Clone)]
++pub enum BoxSelection {
++    Keep,
++    Preferred,
++    Explicit(BoxInfo),
++}
++/// Especificação local de criação. Imagem qualificada e fixada por digest.
++#[derive(serde::Serialize, serde::Deserialize, Debug, PartialEq, Eq, Clone)]
++pub struct BoxSpec {
++    pub name: String,
++    pub image: String,
++    pub runtime: String,
++}
++/// Prévia local sem aquisição de imagem nem alteração do runtime.
++#[derive(serde::Serialize, serde::Deserialize, Debug, PartialEq, Eq, Clone)]
++pub struct BoxCheck {
++    pub image_present: bool,
++    pub free_bytes: Option<u64>,
++    pub warnings: Vec<String>,
++}
++/// Plano efêmero de criação, independente de planos de instalação.
++#[derive(serde::Serialize, serde::Deserialize, Debug, PartialEq, Eq, Clone)]
++pub struct BoxPlan {
++    pub id: Id,
++    pub profile: Id,
++    pub generation: u64,
++    pub spec: BoxSpec,
++    pub check: BoxCheck,
++    pub digest: String,
++}
++/// Consentimento de uso único exclusivo para a criação exibida.
++#[derive(serde::Serialize, serde::Deserialize, Debug, PartialEq, Eq, Clone)]
++pub struct BoxConsent {
++    pub plan: Id,
++    pub digest: String,
++}
++/// Comandos fixos inspecionados no destino. Não é um inventário de pacotes.
++pub const SITE_TOOLS: &[&str] = &[
++    "bash", "git", "curl", "wget", "tar", "gzip", "unzip", "python3", "node", "npm",
++];
++#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
++pub enum ToolAvailability {
++    Available,
++    Missing,
++    Unknown,
++}
++/// Disponibilidade de um comando permitido, sem caminho nem saída bruta.
++#[derive(serde::Serialize, serde::Deserialize, Debug, PartialEq, Eq, Clone)]
++pub struct ToolStatus {
++    pub name: String,
++    pub availability: ToolAvailability,
+ }
+ /// Ambiente efetivo de um passo. None identifica execução direta.
+ #[derive(serde::Serialize, serde::Deserialize, Debug, PartialEq, Eq, Clone)]
+@@ -205,6 +274,7 @@
+         expected_head: Option<Id>,
+         draft: Draft,
+         agent: Option<Id>,
++        selection: BoxSelection,
+     },
+     RemoveScript(Id),
+     PutGroup(Group),
+@@ -341,6 +411,27 @@
+         destination: Destination,
+         selected: Option<&BoxInfo>,
+     ) -> Result<ExecutionSite>;
++    /// Resolve o destino do rascunho pela mesma regra usada em inspect e plan.
++    fn resolve_draft(
++        &self,
++        profile: Id,
++        script: Id,
++        destination: Destination,
++        selection: &BoxSelection,
++    ) -> Result<ExecutionSite>;
++    /// Coleta apenas fatos selecionados do destino revalidado, sem persistir ou transmitir.
++    fn collect_site(
++        &self,
++        profile: Id,
++        site: &ExecutionSite,
++        fields: &[Field],
++    ) -> Result<Vec<Fact>>;
++    /// Verifica criação local e registra prévia efêmera, sem alterar o runtime.
++    fn plan_box(&self, profile: Id, spec: BoxSpec) -> Result<BoxPlan>;
++    /// Revoga a prévia correspondente ao perfil e ID, sem efeitos no runtime.
++    fn discard_box_plan(&self, profile: Id, plan: Id) -> Result<()>;
++    /// Consome o consentimento, revalida e cria caixa sem iniciar ou instalar scripts.
++    fn create_box(&self, consent: BoxConsent, cancel: &AtomicBool) -> Result<BoxInfo>;
+     /// Obtém os dados mínimos para verificar compatibilidade local.
+     fn detect(&self) -> Result<Host>;
+     /// Compõe a solicitação exata, sem transmitir dados ou incluir pré-prompt desativado.
+@@ -352,7 +443,13 @@
+     /// Converte resposta colada em proposta sem avaliar Bash ou Markdown ativo.
+     fn parse(&self, response: &str) -> Result<Proposal>;
+     /// Verifica sintaxe e requisitos do rascunho sem instalar ou executar seu conteúdo.
+-    fn inspect(&self, profile: Id, draft: &Draft) -> Result<Check>;
++    fn inspect(
++        &self,
++        profile: Id,
++        script: Id,
++        draft: &Draft,
++        selection: &BoxSelection,
++    ) -> Result<Check>;
+     /// Resolve IDs de scripts ativos em ordem, elimina repetições e registra um plano efêmero.
+     fn plan(&self, profile: Id, scripts: &[Id]) -> Result<Plan>;
+     /// Consome aprovação válida, revalida o plano e registra o resultado mesmo em falha parcial.
+@@ -384,6 +481,8 @@
+     pub expected_generation: u64,
+     pub data: Library,
+     pub revision: Option<Revision>,
++    /// Some substitui o contexto na mesma transação. None conserva o existente.
++    pub context_update: Option<LocalContext>,
+ }
+ /// Persistência transacional. SQLite é a fonte de verdade.
+ pub trait Store: Send + Sync {
+@@ -438,6 +537,15 @@
+     ) -> Result<ExecutionSite>;
+     /// Verifica o Bash e os requisitos no ambiente efetivo sem rodar o script.
+     fn check(&self, site: &ExecutionSite, draft: &Draft) -> Result<Check>;
++    /// Consulta a disponibilidade dos comandos SITE_TOOLS sem executá-los.
++    fn tools(&self, site: &ExecutionSite) -> Result<Vec<ToolStatus>>;
++}
++/// Efeito local explícito de criação de caixa, separado da execução de Bash.
++pub trait BoxCreator: Send + Sync {
++    /// Valida a especificação e condições locais, sem rede ou efeitos no runtime.
++    fn validate(&self, spec: &BoxSpec) -> Result<BoxCheck>;
++    /// Cria caixa sem iniciá-la, com prazo, saída e cancelamento limitados.
++    fn create(&self, spec: &BoxSpec, cancel: &AtomicBool) -> Result<BoxInfo>;
+ }
+ /// Comunicação com o provedor integrado. O modo manual permanece local.
+ pub trait AgentClient: Send + Sync {
