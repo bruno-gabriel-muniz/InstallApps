@@ -9,6 +9,8 @@ struct Spy {
     catalog: Arc<Mutex<Option<Snapshot>>>,
     context: Arc<Mutex<Option<LocalContext>>>,
     stopped: Arc<AtomicBool>,
+    renamed: Arc<AtomicBool>,
+    removed: Arc<AtomicBool>,
     absent: Arc<AtomicBool>,
     tools_mode: Arc<Mutex<usize>>,
     effects: Arc<Mutex<Vec<String>>>,
@@ -105,7 +107,7 @@ impl Environment for Spy {
         Ok(vec![])
     }
     fn boxes(&self) -> Result<Vec<BoxInfo>> {
-        Ok(vec![
+        let mut boxes = vec![
             BoxInfo {
                 name: "test".into(),
                 runtime: "podman".into(),
@@ -123,7 +125,14 @@ impl Environment for Spy {
                 container_id: "c".repeat(64),
                 running: true,
             },
-        ])
+        ];
+        if self.renamed.load(SeqCst) {
+            boxes[0].name = "renamed".into()
+        }
+        if self.removed.load(SeqCst) {
+            boxes.remove(0);
+        }
+        Ok(boxes)
     }
     fn resolve(&self, d: Destination, b: Option<&BoxInfo>) -> Result<ExecutionSite> {
         let mut system = self.detect()?;
@@ -341,6 +350,7 @@ fn recheck_between_steps_and_refuse_writes() {
     )
     .unwrap();
     let plan = || approve(api.plan(p, &[s]).unwrap());
+    let creation = authorize(api.plan_box(p, spec()).unwrap());
     let cancelled = api
         .execute(plan(), &AtomicBool::new(true), &mut |_| {})
         .unwrap();
@@ -349,6 +359,14 @@ fn recheck_between_steps_and_refuse_writes() {
         .execute(plan(), &AtomicBool::new(false), &mut |e| {
             if matches!(e, Event::Started(_)) {
                 assert!(api.plan(p, &[s]).is_err());
+                assert_eq!(
+                    api.create_box(creation.clone(), &AtomicBool::new(false))
+                        .unwrap_err()
+                        .kind,
+                    Kind::Conflict
+                );
+                assert!(api.plan_box(p, spec()).is_err());
+                assert!(spy.effects.lock().unwrap().is_empty());
                 assert!(api.apply(p, 1, Change::RemoveScript(s)).is_err());
                 spy.box_changed.store(true, SeqCst);
             }
@@ -446,6 +464,12 @@ fn private_bindings_follow_scripts_and_never_fall_back() {
     let plan = app.plan(p, &ids).unwrap();
     for (step, b) in plan.steps.iter().zip(&boxes) {
         assert_eq!(step.site.selected_box.as_ref(), Some(b))
+    }
+    for changed in [&spy.renamed, &spy.removed] {
+        changed.store(true, SeqCst);
+        assert!(resolve().is_err());
+        assert!(app.plan(p, &ids).is_err());
+        changed.store(false, SeqCst);
     }
     spy.box_changed.store(true, SeqCst);
     assert!(resolve().is_err());
