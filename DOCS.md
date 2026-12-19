@@ -28,6 +28,8 @@ Ollama usa GET /api/tags e POST /api/chat sem proxy, repetição nem redireciona
 Regressão de reabertura imediata com descritor duplicado durante criação de processo. O fechamento implícito do original podia manter o bloqueio até o último descritor fechar. Db agora desbloqueia explicitamente ao sair. A segunda instância continua impedida enquanto a primeira vive.
 
 ## Ambientes e processos
+No destino, a consulta de ferramentas testa arquivos executáveis para a lista fixa SITE_TOOLS. No host usa metadados e permissão de execução. Na caixa usa um trecho fixo de /bin/sh com os nomes passados por argumento. O teste availability_does_not_invoke_the_executable verifica que a consulta deixa um executável sentinela intacto.
+
 Dados em $XDG_DATA_HOME/installapps ou ~/.local/share/installapps. Host usa ID e VERSION_ID de os-release, arquitetura do build, caminhos executáveis em /usr/bin:/bin:/usr/local/bin, marcador OSTree ou Bazzite, /run/.containerenv, /.dockerenv, /run/systemd/container ou variável container. São indícios. S17 lê sob demanda /proc, fabricante DRM, volume HOME e desktop. Fatos datados ficam no SQLite por perfil. Limpar contexto não apaga texto já incorporado.
 
 |Escolha|Condição|Efeito|

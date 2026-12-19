@@ -109,6 +109,21 @@ impl Linux {
         Ok(c)
     }
 }
+// Consulta somente os nomes autorizados, sem executar nem imprimir seus caminhos.
+const TOOL_PROBE: &str = r#"
+IFS=:
+for tool do
+    state=no
+    for dir in $PATH; do
+        if [ -f "$dir/$tool" ] && [ -x "$dir/$tool" ]; then
+            state=yes
+            break
+        elif [ -d "$dir" ] && [ ! -x "$dir" ]; then
+            state=unknown
+        fi
+    done
+    printf '%s\n' "$state"
+done"#;
 const PROBE: &str = r#"
 set -eu
 test "$(id -u)" = "$1"
@@ -202,19 +217,7 @@ impl Environment for Linux {
         let states = if let Some(b) = &site.selected_box {
             let answer = query(
                 self.inside(b)?
-                    .args([
-                        "bash",
-                        "--noprofile",
-                        "--norc",
-                        "-c",
-                        r#"
-for tool do
-    if type -P -- "$tool" >/dev/null; then echo yes
-    elif [[ -x /usr/bin && -x /bin && ( ! -d /usr/local/bin || -x /usr/local/bin ) ]]; then echo no
-    else echo unknown; fi
-done"#,
-                        "tools",
-                    ])
+                    .args(["/bin/sh", "-c", TOOL_PROBE, "tools"])
                     .args(SITE_TOOLS),
                 None,
             )?;
@@ -443,6 +446,24 @@ done"#,
 mod tests {
     use super::*;
     use std::sync::atomic::{AtomicBool, Ordering};
+
+    #[test]
+    fn availability_does_not_invoke_the_executable() {
+        let root = tempfile::tempdir().unwrap();
+        let file = root.path().join("git");
+        fs::write(&file, "#!/bin/sh\necho invoked > marker\n").unwrap();
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o700)).unwrap();
+        let out = query(
+            command("/bin/sh")
+                .current_dir(root.path())
+                .env("PATH", root.path())
+                .args(["-c", TOOL_PROBE, "tools", "git", "bash"]),
+            None,
+        )
+        .unwrap();
+        assert_eq!(out, "yes\nno\n");
+        assert!(!root.path().join("marker").exists());
+    }
 
     #[test]
     fn selective_sources() {

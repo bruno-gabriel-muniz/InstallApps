@@ -17,8 +17,8 @@ fi
 [[ $1 == --remote=false ]]
 shift
 case $1 in
- info) echo true ;;
- version) echo 5.4.2 ;;
+ info) if [[ -f rootful ]]; then echo false; else echo true; fi ;;
+ version) if [[ -f legacy ]]; then echo 4.0; else echo 5.4.2; fi ;;
  ps) if [[ -f created ]]; then echo "$id nova created"; fi ;;
  container)
    if [[ $2 == exists ]]; then [[ -f conflict || -f created ]]; exit; fi

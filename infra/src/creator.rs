@@ -303,6 +303,35 @@ mod tests {
         )
     }
     #[test]
+    fn refuse_unsupported_or_changed_runtime_before_effect() {
+        for marker in ["nested", "rootful", "legacy", "lost"] {
+            let (dir, mut creator, spec) = fixture();
+            let flag = dir.path().join(marker);
+            fs::write(&flag, "").unwrap();
+            if marker == "nested" {
+                creator.linux.nested = || true;
+            }
+            if marker == "lost" {
+                let local = dir.path().join("local");
+                fs::write(&local, "").unwrap();
+                assert!(creator.validate(&spec).unwrap().image_present);
+                fs::remove_file(local).unwrap();
+                assert_eq!(
+                    creator
+                        .create(&spec, &AtomicBool::new(false))
+                        .unwrap_err()
+                        .kind,
+                    Kind::Conflict
+                );
+            } else {
+                assert_eq!(creator.validate(&spec).unwrap_err().kind, Kind::Unavailable);
+            }
+            assert!(!dir.path().join("created").exists());
+            assert!(!dir.path().join("local").exists());
+        }
+    }
+
+    #[test]
     fn creation_checks_are_offline_and_effect_is_pinned() {
         let (dir, linux, spec) = fixture();
         let calls = dir.path().join("calls");
