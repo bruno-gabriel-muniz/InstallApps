@@ -27,4 +27,8 @@ Confira o nome do modelo e o serviço local. O envio automático pelo Ollama blo
 
 Se precisar [relatar um problema](../../CONTRIBUTING.md#abrir-uma-issue), tente reproduzi-lo com o [exemplo inofensivo](getting-started.md#salvar-o-primeiro-script). Preserve seus dados pessoais e evite publicar logs completos.
 
+## Atualizar o pré-prompt de um perfil existente
+
+Em **Preferências → Personalizar pré-prompt**, escolha **Restaurar texto original**. Compare o texto atual com o padrão desta versão. **Usar texto padrão** coloca o padrão no campo editável. **Salvar preferências** confirma a mudança no perfil. Você também pode cancelar a revisão ou copiar trechos para adaptar sua personalização.
+
 [Voltar à documentação](../README.md)

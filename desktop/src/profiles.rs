@@ -542,7 +542,26 @@ pub fn preferences(u: &Ui) {
     button(
         &side,
         "Restaurar texto original",
-        cb!(p=>p.buffer().set_text(include_str!("../../core/src/preamble.txt").trim_end())),
+        cb!(u,p=>{
+            let standard = include_str!("../../core/src/preamble.txt").trim_end();
+            let current = text(&p);
+            if current == standard {
+                u.say("O pré-prompt já usa o texto padrão desta versão.");
+                return;
+            }
+            let (dialog, panel) = u.dialog("Revisar atualização do pré-prompt");
+            label(&panel, "Confira o texto atual e o padrão desta versão. A alteração no perfil será aplicada ao salvar as preferências.");
+            area(&panel, "Texto atual do pré-prompt", &current, false);
+            area(&panel, "Texto padrão desta versão", standard, false);
+            dialog_actions(&dialog, &panel, "Cancelar", |actions| {
+                primary(actions, "Usar texto padrão", cb!(dialog,p=>{
+                    p.buffer().set_text(standard);
+                    dialog.close();
+                    p.grab_focus();
+                }));
+            });
+            dialog.present();
+        }),
     );
     let execution = u.details(&categories, "Limites de execução");
     label(
