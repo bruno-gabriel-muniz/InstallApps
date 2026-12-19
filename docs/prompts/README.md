@@ -64,3 +64,8 @@ Pedido integral da conversa. Retoma o [pacote v0.3 aprovado](gui-v0.3/CODEX.md) 
 ## 2026-12-19 · [Implementação dos contratos v1.3](contratos-v1.3/pedido.md)
 
 Pedido integral da conversa e pacote aprovado após `5955574`. Prompt e pacote arquivados em `566ddf3`. Backend implementado em `930ea1f`. Consulte o [contrato vigente](../development/contracts.md) e a [validação local](../development/testing.md#evidência-local-dos-contratos-v13). Veja as [instruções](contratos-v1.3/CODEX.md), a [referência Rust](contratos-v1.3/contracts-v1.3.rs), o [patch](contratos-v1.3/contracts-v1.3.patch) e os exemplos privados de [Core](contratos-v1.3/core-discovery.rs) e [OCI](contratos-v1.3/infra-oci.rs). Esta aprovação sucede a [proposta v1.3](../development/contracts-v1.3-proposal.md). A integração visual fica para uma etapa posterior.
+
+
+## 2026-12-19 · [Integração v1.3 e ciclo de vida dos scripts](2026-12-19-v1.3-integration-and-script-lifecycle.md)
+
+Pedido integral da conversa após `60179eb`. Integra a GUI v0.3 ao catálogo, preparo Flatpak e verificação OCI aprovados. Define as operações dos novos scripts e pede análise dos contratos para executá-las pela biblioteca. Implementação em andamento.
