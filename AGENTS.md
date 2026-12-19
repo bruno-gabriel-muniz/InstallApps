@@ -83,6 +83,19 @@ Prioritize maintainability, testability and usability. Keep changes small.
   before completing each substantive task. Report missing originals or
   unresolved privacy issues explicitly. Never silently omit prompt files.
 
+## Documentation Images
+
+- Embed at most two images in the root README. Track up to six documentation
+  images, 2 MB total. Aim for 200 KB or less each and never exceed 500 KB.
+  Required application graphics and test fixtures are outside these limits.
+- Reuse representative images in docs/assets/ with descriptive names.
+  Prefer optimized WebP for readable screenshots, SVG for vector art
+  and Mermaid for architecture diagrams. Avoid per-theme or per-screen sets.
+- Keep automatic captures and temporary galleries in ignored docs/.gallery/.
+  Preserve essential test evidence and document how to reproduce the gallery.
+  Never ignore image formats globally. Review privacy, links and sizes before
+  committing. Do not rewrite history or enable Git LFS without authorization.
+
 ## Documentation and Git
 
 - Keep code maps and implementation notes out of this file.

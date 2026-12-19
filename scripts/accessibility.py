@@ -109,6 +109,11 @@ def same_line(*names,root=desktop,role="push button"):
     points=centers()
     assert max(points)-min(points)<=1,(names,points)
 
+def capture(window,name):
+    gallery="docs/.gallery"
+    os.makedirs(gallery,exist_ok=True)
+    subprocess.run(["import","-window",window,os.path.join(gallery,name+".png")],check=True)
+
 def dialog_screen(name,title,*actions):
     dialog=wait(lambda:next((w for w in all_nodes() if w.name==title and w.getRoleName()=="frame"),None))
     wait(lambda:any(focus(w) and w.name==actions[0] for w in nodes(dialog)))
@@ -116,7 +121,7 @@ def dialog_screen(name,title,*actions):
     if os.getenv("CAPTURE"):
         time.sleep(.2)
         window=subprocess.check_output(["xdotool","search","--onlyvisible","--name","^"+title+"$"],text=True).splitlines()[0]
-        subprocess.run(["import","-window",window,"docs/"+name+".png"],check=True)
+        capture(window,name)
 
 def screen(name):
     if name != "S00" and "compact" not in name:
@@ -125,7 +130,7 @@ def screen(name):
         assert seen("Área contextual").childCount==0,name
     if os.getenv("CAPTURE"):
         time.sleep(.24)
-        subprocess.run(["import","-window",window,"docs/"+name+".png"],check=True)
+        capture(window,name)
 
 def code_font():
     # GTK 4.14 não expõe GetCharacterExtents no adaptador de GtkTextView.

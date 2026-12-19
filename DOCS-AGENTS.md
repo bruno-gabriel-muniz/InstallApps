@@ -49,7 +49,7 @@ Para as [jornadas de integração](infra/tests/journeys.rs), rode `cargo test --
 
 [Instruções de desktop](desktop/AGENTS.md) · [Jornadas GTK](DOCS.md#jornadas-gtk) · [Galeria v0.2](docs/gui-v0.2.md) · `cargo test --locked -p installapps`
 
-Para conferir o desenho aprovado por Bruno, consulte a tela em `screens/` e a imagem em `assets/` do pacote local `installapps-gui-v0.2/specifications/gui/`, quando disponível. A galeria versionada mostra a implementação.
+Para conferir o desenho aprovado por Bruno, consulte a tela em `screens/` e a imagem em `assets/` do pacote local `installapps-gui-v0.2/specifications/gui/`, quando disponível. O [pacote textual](docs/prompts/installapps-gui-v0.2/README.md) preserva as especificações. Gere a galeria da implementação localmente.
 
 | Telas | Em `desktop/src` | Ações da fachada | Teste complementar |
 |---|---|---|---|
@@ -61,8 +61,8 @@ Para conferir o desenho aprovado por Bruno, consulte a tela em `screens/` e a im
 | S16–17, S17-DETECT | `help`, `machine` | collect, resolve, collect_site, save_context | `latest_destination_wins` |
 
 - [Painéis e foco](DOCS.md#organização-da-interface) em `shell.ui` e `workspace.rs`. Quadros, tarefas e proteção D08 em `main.rs` (`Ui::guard`, `Ui::back_steps`).
-- [Temas](docs/gui-v0.2.md#temas-no-mesmo-editor) e controles em `style.css` e `widgets.rs`. [Atalhos](DOCS.md#atalhos) em `shortcuts.rs` e `widgets::find_text`.
-- [Acessibilidade](DOCS.md#acessibilidade-e-validação) em [scripts/accessibility.py](scripts/accessibility.py). Rode `./scripts/test-e2e.sh` como usuário comum. Para medidas procure `columns`, `in_column` e `same_line`. Para atualizar PNG siga a [reprodução da galeria](docs/gui-v0.2.md#reproduzir-as-capturas).
+- [Temas](docs/gui-v0.2.md#medidas-e-comparação-visual) e controles em `style.css` e `widgets.rs`. [Atalhos](DOCS.md#atalhos) em `shortcuts.rs` e `widgets::find_text`.
+- [Acessibilidade](DOCS.md#acessibilidade-e-validação) em [scripts/accessibility.py](scripts/accessibility.py). Rode `./scripts/test-e2e.sh` como usuário comum. Para medidas procure `columns`, `in_column` e `same_line`. Para gerar os PNGs locais siga a [reprodução da galeria](docs/gui-v0.2.md#reproduzir-as-capturas).
 
 ## Ambiente, CI e distribuição
 

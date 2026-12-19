@@ -160,7 +160,7 @@ Ubuntu 24.04 x86_64 em contêiner, GTK 4.14.5, Git CLI, Rust 1.100.1 e cargo-llv
 |Desktop|4051 / 4588|88,30%|
 |Workspace|7089 / 7827|90,57%|
 
-A medição é uma execução local, sujeita a variações em caminhos dependentes do ambiente. A [galeria da GUI v0.2](docs/gui-v0.2.md) reúne capturas dos perfis temporários e as medidas de cada coluna. Nenhum aplicativo de exemplo foi instalado. O servidor de teste respondeu apenas no loopback e a caixa foi simulada.
+A medição é uma execução local, sujeita a variações em caminhos dependentes do ambiente. A [galeria da GUI v0.2](docs/gui-v0.2.md) registra as medidas das colunas e explica como reproduzir as capturas com perfis temporários. Nenhum aplicativo de exemplo foi instalado. O servidor de teste respondeu apenas no loopback e a caixa foi simulada.
 
 ### Verificações manuais pendentes
 

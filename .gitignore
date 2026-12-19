@@ -4,3 +4,6 @@
 *.profraw
 # Original local do pacote de design. A cópia textual fica em docs/prompts/.
 /installapps-gui-v0.2/
+
+# Galeria descartável das jornadas GTK
+/docs/.gallery/

@@ -34,7 +34,7 @@ printf '%s\n' 'Exemplo concluído'
 
 Bash pode acessar a rede e seus arquivos. O InstallApps não desfaz alterações. Não execute código que não compreenda. O arquivo de perfil é texto legível e pode conter segredos digitados.
 
-[Início](docs/inicio.png) · [Editor com painel](docs/editor.png) · [Revisão](docs/revisao.png) · [Resultado](docs/resultado.png). A [galeria da GUI v0.2](docs/gui-v0.2.md) reúne as telas, os três temas e as medidas das colunas no teste GTK em Xvfb.
+[Editor Bash](docs/assets/editor-bash.webp) · [Revisão de dois destinos](docs/assets/revisao-de-instalacao.webp) · [Como reproduzir a galeria da GUI v0.2](docs/gui-v0.2.md#reproduzir-as-capturas)
 
 ## Instalação nativa no Bazzite
 
