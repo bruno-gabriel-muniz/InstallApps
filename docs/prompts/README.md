@@ -41,10 +41,13 @@ O pacote de 19 de dezembro prevalece nas decisões de interface.
 
 ## 2026-12-19 · [Implementação da GUI v0.3](gui-v0.3/pedido.md)
 
-Pedido integral da conversa e [especificação de implementação](gui-v0.3/CODEX.md). Bruno aprovou os quatro protótipos de 1440 × 960 em Oceano.
+Pedido integral da conversa e [especificação de implementação](gui-v0.3/CODEX.md) em `4f09cb7`, junto dos quatro protótipos de 1440 × 960 em Oceano aprovados por Bruno.
+
+O pedido de continuação repete integralmente o [pedido original](gui-v0.3/pedido.md) a partir da segunda linha. A primeira linha passou a ser “Continue a implementar a GUI v0.3 do InstallApps conforme o pacote”.
 
 - [Explorar](gui-v0.3/01-explorar.svg) e [Métodos](gui-v0.3/02-metodos.svg) mostram a busca sem e com seleção.
 - [Distribuições](gui-v0.3/03-distribuicoes.svg) mostra S18 após verificação. [Editor](gui-v0.3/04-editor.svg) mostra S03 com o formulário rolado.
-- **Em andamento** sob os contratos v1.2. A consulta a fontes externas e a resolução de imagens por tag dependem de aprovação contratual.
+- **Implementado na v1.2** em `9fe834d` (painéis), `b22e3ee` (Explorar), `a38a9af` (editor), `148ff45` (validação local) e `b317e6b` (seletor de distribuições).
+- **Para revisão** em `8ba9bed`. A [proposta v1.3](../development/contracts-v1.3-proposal.md) cobre catálogo AppStream, preparo de Flatpak e verificação de imagens por tag. A aprovação visual não altera os contratos.
 
 [Voltar à documentação](../README.md)
