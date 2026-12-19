@@ -1,0 +1,40 @@
+# InstallApps · Contratos v1.3, Core e Infra
+
+Execute a implementação completa no checkout local quando Bruno autorizar o pacote. Base revisada em main 5955574278ed07e93cd7d661f1d6dd2aacf22e7d. Preserve as correções de 946ecfd e 5955574, alterações locais e a exclusão preexistente do prompt antigo. Consulte AGENTS.md, DOCS-AGENTS.md, regras das crates e docs/development/contracts-v1.3-proposal.md. As seções de origem, cache, ciclo de vida, falhas e testes da proposta integram o escopo. Não carregue os demais prompts históricos.
+
+## Limites e artefatos
+
+O coordenador cuida das interfaces compartilhadas, revisão de integração e commits. Use apenas backend como especialista, se necessário. Não redesenhe a GUI nem repita as 48 capturas. Limite ajustes no desktop a consumidores e doubles que precisem compilar. Deixe a ligação visual das operações para a próxima tarefa. Preserve o comportamento local já disponível.
+
+1. Confira git status, contrato e referência aprovada. O blob Git v1.2 de core/src/contracts.rs e core/tests/approved.txt é 777829bb7380ec7c266cdd0306d8f9e0161fff18. Compare a proposta local com o pacote. Se já aplicado, não reaplique. Se houve mudanças, preserve-as e reporte conflitos sem sobrescrever trabalho alheio.
+2. Na raiz, execute git apply --check docs/prompts/contratos-v1.3/contracts-v1.3.patch e aplique esse patch uma única vez. Compare o resultado com contracts-v1.3.rs (blob 5760fe6c8ba7cbfc1b5a218137b579064abe0770). Atualize a referência congelada com a versão aprovada formatada, mantendo igualdade integral e o teste consumidor. Não mude outras assinaturas. A fachada permanece síncrona com sete portas, sem migração SQLite ou mudança no formato portátil.
+3. core-discovery.rs e infra-oci.rs são trechos de implementação privados, ainda sem compilação. Adapte-os às crates, valide nomes, formato, diagnósticos e testes. Não os inclua via include! da documentação. O primeiro contém os casos de uso, o segundo apenas validações de plataforma e descritores. Complete os adaptadores, o transporte, o cache e a integração nesta tarefa. Nenhum stub de produção ou resultado fictício.
+
+## Core
+
+Em core/src/lib.rs registre discovery e encaminhe InstallApps::apps para read_apps, prepare_flatpak para flatpak_draft e verify_image para verified. Atualize todos os implementadores, fakes e consumidores. Valide perfil antes e geração após operações bloqueantes, sem manter mutex durante I/O. Honre cancelamento e valide resultados. Limite entradas de metadados, normalize texto para exibição sem markup ativo, rejeite chaves duplicadas e relações inválidas, preserve identidade distinta para aplicativos relacionados. Não envie termos de busca à rede.
+
+O preparo gera Draft para o ambiente direto, Flatpak de usuário e arquitetura local. Restrinja o caminho automático ao ambiente nativo verificável. Nunca atravesse para o host. Confira a sintaxe da CLI instalada, preserve apenas flags suportadas, referência integral e fonte explícita. Valide identificadores com regras do Flatpak além da gramática segura do modelo. Não permita fallback de remoto nem derivações do texto de exibição. A impressão é SHA-256 em hexadecimal minúsculo de configuração e material de confiança normalizados, sem dados secretos no catálogo. Rejeite origem sem identidade confiável.
+
+A verificação do remoto termina no preparo. A versão salva guarda o Bash e pode encontrar outra configuração posteriormente. Preserve aviso legível no rascunho e documentação. Não anuncie revalidação na execução. Essa garantia adicional fica fora desta revisão. Nenhum método novo salva, cria plano, executa, instala, inicia caixas ou contata IA.
+
+## Infra · Flatpak e AppStream
+
+Implemente Environment::apps e check_flatpak no Linux com módulos privados. Use API local suportada, por exemplo libflatpak e dados AppStream, ou cliente com saída estruturada e sem rede demonstrável para leitura local. Confira a disponibilidade das bibliotecas antes de decidir. Não use texto localizado de tabelas como protocolo. Não chame busca que atualize metadados implicitamente. Não adicione remotos. Considere somente remotos habilitados do usuário com origem verificável. Confira escopo, chave, configuração, arquitetura, ramo e referência exata novamente no preparo, sem consultar rede. Cache isolado não é prova de disponibilidade. Trate indisponibilidade do Flatpak sem impedir a abertura do aplicativo.
+
+Local funciona sem rede. Refresh é explícito e só atualiza metadados das fontes autorizadas. Preserve o último índice íntegro em falha, descartando origens removidas ou alteradas. Diferencie Ready vazio, NoFlatpak, NoUserRemote, NoMetadata e Offline. Use UTC da fonte mais antiga incluída. Idade desconhecida, futura ou acima de 24 h exige aviso. Cache privado XDG versionado de até 32 MiB, validação antes de desserializar arquivos grandes, substituição atômica e controle de concorrência contra publicação atrasada. Nenhuma gravação em perfil, Git ou exportação. Limite leituras, descompressão e processamento de XML, sem entidades externas.
+
+## Infra · OCI
+
+Implemente BoxCreator::verify_image no Creator. Use apenas as cinco referências exatas de S18 presentes em infra-oci.rs. Verifique a consistência com desktop/src/creation.rs por teste ou conferência documentada. Mantenha a entrada manual por digest em plan_box como hoje. Não faça rede em validate nem plan_box.
+
+Use transporte HTTPS com validação TLS, sem credenciais locais, limites de tempo e respostas, redirecionamentos automáticos desativados e destinos explicitamente permitidos por registro. Restrinja autenticação anônima a realm, serviço e escopo de leitura do repositório exato. Valide URLs antes de qualquer acesso, inclusive desafios. Nunca repasse token para outro destino. Testes devem usar transporte injetável sem liberar hosts de teste no adaptador de produção.
+
+Leia manifesto ou índice OCI/Docker v2 e configuração. Limite cada documento durante a leitura a 4 MiB. Valide tipo, versão, tamanho, digest e plataforma, inclusive no manifesto simples. Confira SHA-256 dos bytes antes de interpretar os descritores seguidos. Valide o digest do registro quando presente. Recuse descritor malformado antes de compor URL. Selecione um único manifesto Linux compatível. Mapeie x86_64 para amd64 e aarch64 para arm64. Devolva arch na nomenclatura do Host, requested exato e pinned com o digest do manifesto da plataforma no mesmo repositório. Não baixe camadas. Não faça pull. Verifique que a saída pode seguir por BoxSpec e D11 sem alteração.
+
+## Aceite
+
+- Prazos totais sugeridos de 5 s para local, 30 s para Refresh e 15 s para OCI. Verifique cancelamento antes, entre leituras e antes de publicar. Termine processos filhos. Teste respostas tardias, mudanças de geração e ausência de efeitos por espiões.
+- Testes isolados com XDG temporário, AppStream de teste e registro simulado. Cubra as situações da proposta, troca de origem, remoto homônimo de sistema, cache vencido, corrompido e concorrente, metadados hostis, opções disfarçadas de ID, resposta grande, tag alterada, digest falso, plataforma incompatível, autenticação indevida e zero requisições de camadas. Teste o caminho feliz de ponta a ponta pela fachada nos três métodos. Sem rede real, instalação ou criação de caixas.
+- Execute testes direcionados do Core/Infra e consumidor, cargo fmt --all -- --check, cargo clippy --workspace --all-targets --locked -- -D warnings, cargo test --workspace --locked e demais checks aplicáveis de AGENTS.md. Preserve a coleta LLVM das duas jornadas GTK em 5955574. Não reduza limites. Se alguma dependência faltar, registre o impedimento específico e prossiga no trabalho independente.
+- Atualize docs/development, índice técnico e histórico do prompt. Registre o pacote uma vez, sem o ZIP. Indique o que o backend já suporta e o que ainda depende da GUI. Faça commits incrementais coerentes em inglês, sem push. Confira os caminhos em HEAD. Relate commits, testes, limitações, próximos pontos de ligação para Explorar, S03 e S18. Não atribua resultados de testes anteriores à nova versão.
