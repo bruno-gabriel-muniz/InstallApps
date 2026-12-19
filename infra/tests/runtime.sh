@@ -12,6 +12,7 @@ case $1 in
     shift 5
     [[ $1 == /usr/bin/env && $2 == -i ]]
     case "$*" in
+      *' tools bash git curl wget tar gzip unzip python3 node npm') printf '%s\n' yes no unknown yes yes no unknown yes yes no ;;
       *' probe '*) printf 'x86_64\napt\nID=ubuntu\nVERSION_ID="24.04"\n' ;;
       *' check apt') printf '/usr/bin/apt\n' ;;
       *) exec "$@" ;;

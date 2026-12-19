@@ -322,7 +322,7 @@ fn form(u: &Ui, editor: Option<gtk::DropDown>) {
     button(
         &b,
         "Apagar contexto local",
-        cb!(u=>u.confirm("Apagar os dados deste computador? Os scripts permanecem.","Apagar",cb!(u=>u.update(move|a|a.save_context(id,g,None),|u|{u.context_changed();u.say("Contexto apagado.")})))),
+        cb!(u=>u.confirm("Apagar os dados locais, a caixa preferida e todos os vínculos por script? Os scripts permanecem.","Apagar",cb!(u=>u.update(move|a|a.save_context(id,g,None),|u|{u.context_changed();u.say("Contexto apagado.")})))),
     );
     let buttons = row();
     button(&buttons, "Pular", cb!(u=>u.back()));
@@ -333,7 +333,7 @@ fn form(u: &Ui, editor: Option<gtk::DropDown>) {
         let c=LocalContext{facts:inputs.iter().filter(|v|!v.e.text().is_empty()).map(|v|Fact{field:v.field,value:v.e.text().into(),detected_utc:v.stamp.get()}).collect(),
         experience:[Experience::Beginner,Experience::Intermediate,Experience::Advanced,Experience::Unspecified][level.selected() as usize],
         preferences:pref.text().into(),strategy:[Strategy::PreferDistrobox,Strategy::Direct,Strategy::Ask][strategy.selected() as usize],
-        preferred_box:(!preferred.text().is_empty()).then(||preferred.text().into())};
+        bindings:u.data().context.bindings.clone(),preferred_box:(!preferred.text().is_empty()).then(||preferred.text().into())};
         let dest=apply.as_ref().filter(|(_,toggle)|toggle.is_active()).map(|(dest,_)|dest.clone());
         if dest.is_some() && c.preferred_box.is_none() {
             u.say("Escolha uma caixa do perfil para usar Distrobox.");

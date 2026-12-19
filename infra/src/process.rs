@@ -202,6 +202,37 @@ pub(super) fn query(cmd: &mut Command, data: Option<&str>) -> Result<String> {
     }
 }
 
+pub(super) fn exists(cmd: &mut Command) -> Result<bool> {
+    let out = supervise(
+        cmd,
+        None,
+        5,
+        &AtomicBool::new(false),
+        &mut |_| {},
+        false,
+        || {},
+    )?;
+    match (out.status, out.code) {
+        (Status::Succeeded, Some(0)) => Ok(true),
+        (Status::Failed, Some(1)) if out.log.is_empty() => Ok(false),
+        _ => Err(problem()),
+    }
+}
+pub(super) fn effect(cmd: &mut Command, limit: u32, cancel: &AtomicBool) -> Result<()> {
+    if cancel.load(Ordering::Acquire) {
+        return Err(error(Kind::Cancelled, "Criação cancelada."));
+    }
+    if limit == 0 {
+        return Err(error(Kind::Timeout, "Prazo esgotado."));
+    }
+    match supervise(cmd, None, limit, cancel, &mut |_| {}, false, || {})?.status {
+        Status::Succeeded => Ok(()),
+        Status::Cancelled => Err(error(Kind::Cancelled, "Criação cancelada.")),
+        Status::TimedOut => Err(error(Kind::Timeout, "Prazo esgotado.")),
+        _ => Err(problem()),
+    }
+}
+
 pub struct Bash(pub super::system::Linux);
 
 /// O nome em /proc permite ao Bash abrir a descrição sem expor um caminho

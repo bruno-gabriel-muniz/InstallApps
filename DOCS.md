@@ -3,16 +3,18 @@
 
 O núcleo síncrono independente de GTK controla os casos de uso. Infra depende do núcleo e concentra efeitos locais e HTTP. O desktop compõe ambos, mantém widgets na thread GTK e entrega trabalho bloqueante a outras threads. O lockfile fixa a resolução para o workspace inteiro. Desenvolvimento em Ubuntu 24.04 x86_64 com GTK 4.14.5 e Rust 1.100.1.
 
-O módulo contracts preserva os dois blocos Rust da especificação inicial com as evoluções aprovadas de Outcome e InstallApps::resolve. A referência formatada é verificada por um consumidor externo.
+O contrato v1.2 mantém Outcome.script e InstallApps::resolve e acrescenta BoxCreator às seis portas anteriores. A referência formatada é verificada por um consumidor externo.
 
 ## Regras da fachada
-Uma instância mantém uma trava de mutação, um plano por perfil e uma execução global. Geração e cabeça precisam coincidir. Alterações de contexto, atribuição e catálogo invalidam o plano. Salvar passa pela checagem local com alvo irrestrito. A compatibilidade efetiva é exigida ao executar. Arquivar preserva versões. Restaurar cria outra cabeça. A cópia valida referências e hashes antes de recriar IDs e commits.
+Uma instância mantém uma trava de mutação, um plano de instalação e um de criação por perfil, com exclusão mútua global entre os dois efeitos. Geração e cabeça precisam coincidir. Alterações de contexto, atribuição e catálogo invalidam ambos os planos. Salvar passa pela checagem local com alvo irrestrito. A compatibilidade efetiva é exigida ao executar. Arquivar preserva versões. Restaurar cria outra cabeça. A cópia valida referências e hashes antes de recriar IDs e commits.
 
 S04-B começa sem dados marcados e fica entre o pedido e a conferência mesmo com o pré-prompt desligado. Voltar preserva a seleção e editar instruções ou trocar agente ou destino a limpa. O retorno de compose só abre a conferência se os campos ainda coincidirem. A conferência identifica o pré-prompt e os valores selecionados. O texto do Prompt alimenta a visualização, cópia e envio. A proposta editada conserva o código recebido como referência de autoria mista. S03 recalcula a autoria exibida com a mesma regra usada ao salvar, inclusive após desfazer uma edição. O pré-prompt revisado é usado em perfis novos e ao restaurar o original. O pedido contém pré-prompt opcional, dados marcados delimitados, objetivo, Bash base se houver e formato. Sem pré-prompt os fatos são ignorados. O modo automático recusa pedidos com o bloco de dados. Perguntas e texto puro permanecem como explicação até classificação humana.
 
 O plano fixa as primeiras ocorrências em ordem. O digest usa JSON de estruturas ordenadas com digest vazio e SHA-256, após conferir hashes e histórico. A aprovação é removida antes da comparação. Cada etapa revalida geração, host, ambiente e versão. Pendente passa a em execução e ao resultado final. Em falha, cancelamento ou tempo esgotado, as seguintes são ignoradas. Falha ao registrar impede avanço.
 
 ## Persistência
+O esquema continua na versão 002. O JSON de contexto anterior abre com bindings vazio. Write.context_update grava vínculos na transação do catálogo. Uma troca de vínculo exige cabeça e geração atuais, incrementa a geração uma vez e conserva a revisão Git. Arquivar ou salvar para execução direta remove a associação.
+
 A migração 001 cria profiles com catálogo, geração e contexto em coluna separada, versions imutáveis por perfil e runs por execução. A conexão habilita chaves estrangeiras. Um bloqueio exclusivo de arquivo precede a recuperação de execuções interrompidas. A ordem de inserção resolve empates de segundo. Falha de gravação desfaz a transação.
 
 O Git bare por UUID usa ambiente limpo, identidade técnica, sem modelos, filtros, assinatura ou hooks. O commit com script.sh e metadata.json precede a transação. O pai vem da cabeça SQLite. Em falha pode sobrar uma referência órfã. O próximo salvamento do script a substitui usando o pai confirmado. Não faça coleta de objetos manualmente.
@@ -166,4 +168,4 @@ A restauração de seleção e rolagem não se estende a recargas de catálogo. 
 
 ### Fronteiras da GUI v0.2
 
-Veja as [reproduções e propostas mínimas para Bruno](docs/contratos-gui.md). A preferência de caixa é local ao perfil. Só existem consultas a caixas já existentes. Dados opcionais de S04-B vêm do contexto autorizado e da classe de destino, sem o nome da caixa.
+As [capacidades do contrato v1.2](docs/contratos-gui.md) incluem preferência por perfil, vínculo por script, criação parada e coleta temporária no destino. A autorização para criar uma caixa é independente da revisão de instalação. O núcleo consome o plano mesmo em caso de digest incorreto ou cancelamento e revalida as condições antes do efeito. O digest cobre a serialização JSON do plano com o próprio campo vazio.

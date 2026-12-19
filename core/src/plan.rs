@@ -13,35 +13,18 @@ fn digest(plan: &Plan) -> String {
 }
 
 impl Service {
-    pub(super) fn site(&self, id: Id, dest: Destination) -> Result<ExecutionSite> {
-        let selected = if dest == Destination::Distrobox {
-            let name = self
-                .context(id)?
-                .preferred_box
-                .ok_or_else(|| fail(Kind::Missing, "Escolha uma caixa em Minha máquina."))?;
-            Some(
-                self.boxes()?
-                    .into_iter()
-                    .find(|b| b.name == name && b.running)
-                    .ok_or_else(|| {
-                        fail(
-                            Kind::Unavailable,
-                            "Caixa ausente ou parada. Inicie-a e verifique novamente.",
-                        )
-                    })?,
-            )
-        } else {
-            None
-        };
-        self.env.resolve(dest, selected.as_ref())
-    }
     fn step(&self, id: Id, s: &Script) -> Result<Step> {
         let revision = s.head.clone();
         ensure(
             self.db.versions(id, s.id)?.first() == Some(&revision),
             "Histórico divergente.",
         )?;
-        let site = self.site(id, revision.content.target.destination)?;
+        let site = self.resolve_draft(
+            id,
+            s.id,
+            revision.content.target.destination,
+            &BoxSelection::Keep,
+        )?;
         let check = self.env.check(&site, &revision.content)?;
         Ok(Step {
             revision,

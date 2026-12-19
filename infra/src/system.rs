@@ -5,14 +5,16 @@ use std::{io::Read, process::Command};
 
 #[derive(Clone)]
 pub struct Linux {
-    binary: String,
-    nested: fn() -> bool,
-    installed: fn() -> bool,
+    pub(super) binary: String,
+    pub(super) creator: String,
+    pub(super) nested: fn() -> bool,
+    pub(super) installed: fn() -> bool,
 }
 impl Default for Linux {
     fn default() -> Self {
         Self {
             binary: "podman".into(),
+            creator: "distrobox-create".into(),
             nested: container,
             installed: || command_available("distrobox"),
         }
@@ -72,14 +74,17 @@ fn denied() -> Failure {
     )
 }
 impl Linux {
-    fn runtime(&self) -> Command {
+    pub(super) fn runtime(&self) -> Command {
         let mut c = command(&self.binary);
         c.arg("--remote=false");
         c
     }
 }
 fn valid(id: &str) -> bool {
-    id.len() == 64 && id.bytes().all(|c| c.is_ascii_hexdigit())
+    id.len() == 64
+        && id
+            .bytes()
+            .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
 }
 impl Linux {
     pub(super) fn inside(&self, b: &BoxInfo) -> Result<Command> {
@@ -191,6 +196,66 @@ impl Environment for Linux {
             container: container(),
             managers: managers(),
         })
+    }
+    fn tools(&self, site: &ExecutionSite) -> Result<Vec<ToolStatus>> {
+        use ToolAvailability::*;
+        let states = if let Some(b) = &site.selected_box {
+            let answer = query(
+                self.inside(b)?
+                    .args([
+                        "bash",
+                        "--noprofile",
+                        "--norc",
+                        "-c",
+                        r#"
+for tool do
+    if type -P -- "$tool" >/dev/null; then echo yes
+    elif [[ -x /usr/bin && -x /bin && ( ! -d /usr/local/bin || -x /usr/local/bin ) ]]; then echo no
+    else echo unknown; fi
+done"#,
+                        "tools",
+                    ])
+                    .args(SITE_TOOLS),
+                None,
+            )?;
+            let values = answer
+                .lines()
+                .map(|s| match s {
+                    "yes" => Ok(Available),
+                    "no" => Ok(Missing),
+                    "unknown" => Ok(Unknown),
+                    _ => Err(denied()),
+                })
+                .collect::<Result<Vec<_>>>()?;
+            if values.len() != SITE_TOOLS.len() {
+                return Err(denied());
+            }
+            values
+        } else {
+            SITE_TOOLS
+                .iter()
+                .map(|name| {
+                    if command_available(name) {
+                        Available
+                    } else if PATH
+                        .split(':')
+                        .any(|dir| Path::new(dir).join(name).try_exists().is_err())
+                    {
+                        Unknown
+                    } else {
+                        Missing
+                    }
+                })
+                .collect()
+        };
+        Ok(SITE_TOOLS
+            .iter()
+            .zip(states)
+            .map(|(name, availability)| ToolStatus {
+                name: (*name).into(),
+                availability,
+            })
+            .collect())
     }
     fn collect(&self, fields: &[Field]) -> Result<Vec<Fact>> {
         Ok(fields
@@ -374,7 +439,6 @@ impl Environment for Linux {
         Ok(Check { blockers, warnings })
     }
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -407,6 +471,7 @@ mod tests {
             tmp,
             Linux {
                 binary: path.to_str().unwrap().into(),
+                creator: String::new(),
                 nested: || false,
                 installed: || true,
             },
@@ -440,6 +505,64 @@ mod tests {
         }
     }
     #[test]
+    fn reopen_private_binding_and_import_without_it() {
+        let (tmp, env) = fixture();
+        let root = tmp.path().join("db");
+        let open = || {
+            installapps_core::service(
+                store::Db::open(&root).unwrap(),
+                git::Git(root.clone()),
+                env.clone(),
+                ollama::Ollama::default(),
+                process::Bash(env.clone()),
+                archive::JsonFile,
+                creator::Creator::default(),
+            )
+        };
+        let api = open();
+        let p = api.create("Origem").unwrap().data.profile.id;
+        let script = Id::new_v4();
+        let b = api.boxes().unwrap().remove(0);
+        let site = api.resolve(p, Destination::Distrobox, Some(&b)).unwrap();
+        let draft = step(&env, site.clone(), "true").revision.content;
+        api.apply(
+            p,
+            0,
+            Change::Save {
+                script,
+                draft,
+                expected_head: None,
+                agent: None,
+                selection: BoxSelection::Explicit(b.clone()),
+            },
+        )
+        .unwrap();
+        drop(api);
+        let api = open();
+        assert_eq!(
+            api.context(p).unwrap().bindings[0].container_id,
+            b.container_id
+        );
+        assert_eq!(
+            api.resolve_draft(p, script, Destination::Distrobox, &BoxSelection::Keep)
+                .unwrap(),
+            site
+        );
+        let file = tmp.path().join("private.installapps.json");
+        api.export(p, &file).unwrap();
+        let content = fs::read_to_string(&file).unwrap();
+        assert!(!content.contains(&b.container_id) && !content.contains(&b.name));
+        let copy = api
+            .import(&file, &api.preview(&file).unwrap().sha256, "Cópia")
+            .unwrap();
+        assert!(
+            api.context(copy.data.profile.id)
+                .unwrap()
+                .bindings
+                .is_empty()
+        );
+    }
+    #[test]
     fn verified_runtime_and_internal_cancel() {
         let (_tmp, env) = fixture();
         let list = env.boxes().unwrap();
@@ -451,6 +574,16 @@ mod tests {
         assert!(resolve(&changed).is_err());
         let site = resolve(&list[0]).unwrap();
         assert_eq!(site.system.managers, ["apt"]);
+        let statuses = env.tools(&site).unwrap();
+        assert_eq!(statuses.len(), SITE_TOOLS.len());
+        assert_eq!(statuses[0].availability, ToolAvailability::Available);
+        assert_eq!(statuses[1].availability, ToolAvailability::Missing);
+        assert_eq!(statuses[2].availability, ToolAvailability::Unknown);
+        let direct = env.resolve(Destination::Direct, None).unwrap();
+        assert_eq!(
+            env.tools(&direct).unwrap()[0].availability,
+            ToolAvailability::Available
+        );
         let runner = process::Bash(env.clone());
         let c = AtomicBool::new(false);
         let s = step(&env, site.clone(), "printf 'inside\\n'");

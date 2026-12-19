@@ -26,6 +26,7 @@ fn save(id: Id, draft: Draft) -> Change {
         expected_head: None,
         draft,
         agent: None,
+        selection: BoxSelection::Preferred,
     }
 }
 fn consent(p: Plan) -> Consent {
@@ -127,6 +128,7 @@ fn offline() {
                 expected_head: Some(r.id),
                 draft: draft("Exemplo", "false"),
                 agent: None,
+                selection: BoxSelection::Preferred,
             },
         )
         .unwrap();
@@ -138,6 +140,7 @@ fn offline() {
             expected_head: Some(new.data.scripts[0].head.id),
             draft: original,
             agent: None,
+            selection: BoxSelection::Preferred,
         },
     )
     .unwrap();
@@ -152,6 +155,20 @@ fn offline() {
     assert!(app.plan(p, &[s]).is_err());
     assert_eq!(app.versions(p, s).unwrap().len(), 3);
     assert_eq!(app.context(p).unwrap().preferences, "SENTINELA");
+}
+
+#[test]
+fn archived_script_cannot_be_reused_as_a_draft() {
+    let dir = tempfile::tempdir().unwrap();
+    let api = connect(dir.path()).unwrap();
+    let p = api.create("local").unwrap().data.profile.id;
+    let id = Id::new_v4();
+    api.apply(p, 0, save(id, draft("bound", "true"))).unwrap();
+    api.apply(p, 1, Change::RemoveScript(id)).unwrap();
+    assert!(
+        api.resolve_draft(p, id, Destination::Direct, &BoxSelection::Keep)
+            .is_err()
+    );
 }
 #[test]
 fn failure_cancel_and_limit() {
@@ -277,6 +294,7 @@ fn validation_and_conflicts() {
         expected_head: Some(head),
         draft,
         agent: None,
+        selection: BoxSelection::Preferred,
     };
     assert!(api.apply(p, 6, edit(base.id, d.clone())).is_err());
     d.target.destination = Destination::Direct;
@@ -338,6 +356,7 @@ fn failed_sqlite_write_does_not_advance_the_git_parent() {
                 expected_head: Some(head.id),
                 agent: None,
                 draft: draft("Versão", code),
+                selection: BoxSelection::Preferred,
             },
         )
     };

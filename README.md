@@ -95,6 +95,8 @@ O InstallApps usa estes dados neste computador e não os envia a serviços de ar
 
 Em Pedir à IA passe por Pedido, Compartilhamento, Conferência e Proposta. Você pode editar o código proposto e comparar as diferenças antes de transferi-lo ao rascunho. Ao voltar, confirme se deseja descartar os textos editados. Para gravar a proposta, use **Usar no editor**, confira o rascunho e salve a versão. A classe de destino escolhida em Pedido só entra nos dados automáticos se você marcar Destino em Compartilhamento. Ela passa ao rascunho junto com a proposta aceita. Confira a seleção e a solicitação integral. Desligar o pré-prompt remove também os campos. No modo manual a cópia pode ficar no histórico da área de transferência. O Ollama opcional precisa estar em 127.0.0.1:11434 com o nome exato do modelo instalado. Não há download automático. A conexão local não comprova processamento offline, por isso a integração recusa o bloco de dados selecionados. Recomponha sem dados ou faça a cópia manual deliberada. Examine também o objetivo, o Bash base e qualquer resposta antes de compartilhar ou salvar.
 
+Os [contratos v1.2](docs/contratos-gui.md) distinguem o sistema onde o aplicativo roda do ambiente onde o script será instalado. Os fatos do destino são temporários. Perfis existentes conservam o pré-prompt salvo.
+
 ## Destino e diagnóstico
 Não há garantia de que um script funcione em toda distribuição. Compare a distribuição, arquitetura e comandos necessários com o alvo da revisão. Em Bazzite evite operações no sistema imutável. Para aplicativos em espaço de usuário avalie uma caixa compatível ou Flatpak de usuário quando disponível. O destino direto permanece onde o aplicativo foi iniciado, mesmo dentro de contêiner.
 

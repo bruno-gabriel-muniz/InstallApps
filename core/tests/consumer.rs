@@ -11,6 +11,7 @@ fn approved_source_and_consumer() {
     shared::<dyn InstallApps>();
     shared::<dyn Store>();
     shared::<dyn Environment>();
+    shared::<dyn BoxCreator>();
     shared::<dyn Runner>();
     shared::<dyn VersionControl>();
     shared::<dyn Archive>();

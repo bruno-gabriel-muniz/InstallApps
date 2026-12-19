@@ -215,6 +215,17 @@ impl Store for Db {
         let tx = db.transaction().map_err(storage)?;
         let p = &w.data.profile;
         if tx.execute("UPDATE profiles SET name=?, normalized=?, catalog=?,generation=generation+1 WHERE id=? AND generation=?",params![p.name,p.name.to_lowercase(),json(&w.data)?,p.id.to_string(),w.expected_generation]).map_err(storage)?!=1{return Err(conflict())}
+        if let Some(ctx) = &w.context_update
+            && tx
+                .execute(
+                    "UPDATE profiles SET context=? WHERE id=?",
+                    params![json(ctx)?, p.id.to_string()],
+                )
+                .map_err(storage)?
+                != 1
+        {
+            return Err(conflict());
+        }
         if let Some(r) = w.revision {
             append(&tx, p.id, &r)?
         }
@@ -310,5 +321,84 @@ mod tests {
         drop(db);
         let db = Db::open(dir.path()).unwrap();
         assert_eq!(db.runs(profile).unwrap()[0].status, Status::Interrupted);
+    }
+
+    #[test]
+    fn legacy_context_without_bindings_opens_empty() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Db::open(dir.path()).unwrap();
+        let profile = Profile {
+            id: Id::new_v4(),
+            name: "legacy".into(),
+        };
+        let bundle = Portable {
+            data: Library {
+                profile: profile.clone(),
+                settings: Settings {
+                    theme: Theme::Graphite,
+                    preamble: String::new(),
+                    use_preamble: false,
+                    default_agent: None,
+                    timeout_secs: 900,
+                },
+                agents: vec![],
+                scripts: vec![],
+                groups: vec![],
+            },
+            versions: vec![],
+        };
+        db.insert(&bundle).unwrap();
+        db.connection.lock().unwrap().execute("UPDATE profiles SET context=? WHERE id=?", params![r#"{"facts":[],"experience":"Unspecified","preferences":"","strategy":"PreferDistrobox","preferred_box":null}"#, profile.id.to_string()]).unwrap();
+        let ctx = db.local_context(profile.id).unwrap().unwrap();
+        assert!(ctx.bindings.is_empty());
+    }
+
+    #[test]
+    fn context_and_catalog_save_roll_back_together() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Db::open(dir.path()).unwrap();
+        let profile = Profile {
+            id: Id::new_v4(),
+            name: "rollback".into(),
+        };
+        let bundle = Portable {
+            data: Library {
+                profile: profile.clone(),
+                settings: Settings {
+                    theme: Theme::Graphite,
+                    preamble: String::new(),
+                    use_preamble: false,
+                    default_agent: None,
+                    timeout_secs: 900,
+                },
+                agents: vec![],
+                scripts: vec![],
+                groups: vec![],
+            },
+            versions: vec![],
+        };
+        db.insert(&bundle).unwrap();
+        let old = db.local_context(profile.id).unwrap();
+        db.connection.lock().unwrap().execute_batch("CREATE TRIGGER reject_context BEFORE UPDATE OF context ON profiles BEGIN SELECT RAISE(ABORT,'fixture'); END;").unwrap();
+        let mut changed = bundle.data.clone();
+        changed.profile.name = "changed".into();
+        let context = LocalContext {
+            facts: vec![],
+            experience: Experience::Unspecified,
+            preferences: "new".into(),
+            strategy: Strategy::Ask,
+            preferred_box: None,
+            bindings: vec![],
+        };
+        let result = db.save(Write {
+            expected_generation: 0,
+            data: changed,
+            revision: None,
+            context_update: Some(context),
+        });
+        assert_eq!(result.unwrap_err().kind, Kind::Storage);
+        assert_eq!(db.load(profile.id).unwrap().generation, 0);
+        assert_eq!(db.load(profile.id).unwrap().data.profile.name, "rollback");
+        assert_eq!(db.local_context(profile.id).unwrap(), old);
     }
 }

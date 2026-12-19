@@ -1,4 +1,8 @@
 //! Casos de uso do InstallApps.
+#[expect(
+    clippy::large_enum_variant,
+    reason = "Change::Save tem representação pública congelada no contrato v1.2"
+)]
 pub mod contracts;
 use contracts::*;
 use sha2::{Digest, Sha256};
@@ -22,9 +26,11 @@ fn hash(bytes: &[u8]) -> String {
 mod prompt;
 mod validation;
 
+mod boxes;
 mod catalog;
 mod plan;
 mod portable;
+mod site;
 use std::{
     collections::HashMap,
     path::Path,
@@ -44,6 +50,7 @@ fn conflict() -> Failure {
 #[derive(Default)]
 struct State {
     plans: HashMap<Id, Plan>,
+    box_plans: HashMap<Id, BoxPlan>,
     active: Option<Id>,
 }
 
@@ -54,11 +61,12 @@ struct Service {
     client: Box<dyn AgentClient>,
     runner: Box<dyn Runner>,
     archive: Box<dyn Archive>,
+    box_creator: Box<dyn BoxCreator>,
     now: fn() -> i64,
     id: fn() -> Id,
     state: Mutex<State>,
 }
-/// Compõe a fachada única com os seis adaptadores da instalação.
+/// Compõe a fachada única com os sete adaptadores da instalação.
 pub fn service(
     db: impl Store + 'static,
     git: impl VersionControl + 'static,
@@ -66,6 +74,7 @@ pub fn service(
     client: impl AgentClient + 'static,
     runner: impl Runner + 'static,
     archive: impl Archive + 'static,
+    box_creator: impl BoxCreator + 'static,
 ) -> impl InstallApps {
     Service {
         db: Box::new(db),
@@ -74,6 +83,7 @@ pub fn service(
         client: Box::new(client),
         runner: Box::new(runner),
         archive: Box::new(archive),
+        box_creator: Box::new(box_creator),
         now: || time::OffsetDateTime::now_utc().unix_timestamp(),
         id: Id::new_v4,
         state: Mutex::default(),
@@ -109,8 +119,10 @@ impl InstallApps for Service {
         Ok(v)
     }
     fn context(&self, id: Id) -> Result<LocalContext> {
-        self.open(id)?;
-        Ok(self.db.local_context(id)?.unwrap_or_else(catalog::defaults))
+        let snap = self.open(id)?;
+        let context = self.db.local_context(id)?.unwrap_or_else(catalog::defaults);
+        boxes::validate_context(&context, &snap.data)?;
+        Ok(context)
     }
     fn collect(&self, fields: &[Field]) -> Result<Vec<Fact>> {
         ensure(
@@ -121,17 +133,17 @@ impl InstallApps for Service {
     }
     fn save_context(&self, id: Id, g: u64, c: Option<LocalContext>) -> Result<Snapshot> {
         let mut state = self.state.lock().unwrap();
-        self.writable(&state, id, g)?;
+        let data = self.writable(&state, id, g)?;
         if let Some(v) = &c {
-            prompt::facts(&v.facts, true)?;
-            validation::text(&v.preferences, 2000)?;
+            boxes::validate_context(v, &data)?;
             ensure(
-                v.preferred_box.as_deref().is_none_or(validation::simple),
-                "Confira o nome da caixa.",
+                self.context(id)?.bindings == v.bindings,
+                "Altere o vínculo no editor do script.",
             )?;
         }
         let snap = self.db.set_context(id, g, c.as_ref())?;
         state.plans.remove(&id);
+        state.box_plans.remove(&id);
         Ok(snap)
     }
     fn boxes(&self) -> Result<Vec<BoxInfo>> {
@@ -145,7 +157,7 @@ impl InstallApps for Service {
     ) -> Result<ExecutionSite> {
         self.open(id)?;
         let selected = if destination == Destination::Distrobox {
-            let chosen = selected.ok_or_else(|| fail(Kind::Missing, "Escolha uma caixa ativa."))?;
+            let chosen = selected.ok_or_else(|| fail(Kind::Missing, "Escolha uma caixa."))?;
             ensure(
                 chosen.running,
                 "A caixa está parada. Inicie-a e verifique novamente.",
@@ -178,6 +190,31 @@ impl InstallApps for Service {
         )?;
         Ok(site)
     }
+    fn resolve_draft(
+        &self,
+        id: Id,
+        script: Id,
+        destination: Destination,
+        selection: &BoxSelection,
+    ) -> Result<ExecutionSite> {
+        self.draft_site(id, script, destination, selection)
+    }
+    fn collect_site(&self, id: Id, site: &ExecutionSite, fields: &[Field]) -> Result<Vec<Fact>> {
+        self.site_facts(id, site, fields)
+    }
+    fn plan_box(&self, profile: Id, spec: BoxSpec) -> Result<BoxPlan> {
+        self.review_box(profile, spec)
+    }
+    fn discard_box_plan(&self, profile: Id, plan: Id) -> Result<()> {
+        let mut state = self.state.lock().unwrap();
+        if state.box_plans.get(&profile).is_some_and(|p| p.id == plan) {
+            state.box_plans.remove(&profile);
+        }
+        Ok(())
+    }
+    fn create_box(&self, consent: BoxConsent, cancel: &AtomicBool) -> Result<BoxInfo> {
+        self.start_box(consent, cancel)
+    }
     fn detect(&self) -> Result<Host> {
         self.env.detect()
     }
@@ -198,10 +235,11 @@ impl InstallApps for Service {
     fn parse(&self, s: &str) -> Result<Proposal> {
         prompt::parse(s)
     }
-    fn inspect(&self, id: Id, d: &Draft) -> Result<Check> {
+    fn inspect(&self, id: Id, script: Id, d: &Draft, selection: &BoxSelection) -> Result<Check> {
         self.open(id)?;
         validation::draft(d)?;
-        self.env.check(&self.site(id, d.target.destination)?, d)
+        let site = self.resolve_draft(id, script, d.target.destination, selection)?;
+        self.env.check(&site, d)
     }
     fn plan(&self, id: Id, s: &[Id]) -> Result<Plan> {
         self.review(id, s)

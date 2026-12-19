@@ -41,6 +41,7 @@ fn private(dir: &Path) -> Result<()> {
     fs::set_permissions(dir, fs::Permissions::from_mode(0o700)).map_err(storage)
 }
 mod archive;
+mod creator;
 mod ollama;
 mod process;
 mod system;
@@ -56,6 +57,7 @@ pub fn connect(dir: &Path) -> Result<impl InstallApps + use<>> {
         ollama::Ollama::default(),
         process::Bash(system::Linux::default()),
         archive::JsonFile,
+        creator::Creator::default(),
     ))
 }
 /// Raiz de dados XDG desta instalação.

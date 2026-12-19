@@ -8,6 +8,7 @@ pub(super) fn defaults() -> LocalContext {
         preferences: String::new(),
         strategy: Strategy::PreferDistrobox,
         preferred_box: None,
+        bindings: vec![],
     }
 }
 pub(super) fn empty(profile: Profile) -> Portable {
@@ -47,6 +48,8 @@ impl Service {
     pub(super) fn edit(&self, id: Id, g: u64, c: Change) -> Result<Snapshot> {
         let mut state = self.state.lock().unwrap();
         let mut data = self.writable(&state, id, g)?;
+        let current_context = self.context(id)?;
+        let mut context_update: Option<LocalContext> = None;
         let mut revision = None;
         match c {
             Change::Rename(n) => {
@@ -77,6 +80,11 @@ impl Service {
             Change::RemoveGroup(i) => remove(&mut data.groups, i, |g| g.id)?,
             Change::RemoveScript(i) => {
                 remove(&mut data.scripts, i, |s| s.id)?;
+                let mut updated = current_context.clone();
+                updated.bindings.retain(|b| b.script != i);
+                if updated != current_context {
+                    context_update = Some(updated);
+                }
                 for group in &mut data.groups {
                     group.scripts.retain(|s| *s != i)
                 }
@@ -86,6 +94,7 @@ impl Service {
                 expected_head,
                 draft: content,
                 agent,
+                selection,
             } => {
                 draft(&content)?;
                 let old = data.scripts.iter().find(|s| s.id == script);
@@ -94,49 +103,67 @@ impl Service {
                 {
                     return Err(conflict());
                 }
-                ensure(
-                    !old.is_some_and(|s| s.head.content == content),
-                    "Conteúdo idêntico. Para alterar só o agente use Trocar agente.",
-                )?;
-                let parent = old.map(|s| s.head.commit.clone());
-                // A verificação de sintaxe é local mesmo se o destino estiver indisponível.
-                let mut syntax = content.clone();
-                syntax.target = Target {
-                    destination: Destination::Direct,
-                    distros: vec![],
-                    arches: vec![],
-                    requires: vec![],
-                };
-                let check = self
-                    .env
-                    .check(&self.env.resolve(Destination::Direct, None)?, &syntax)?;
-                ensure(check.blockers.is_empty(), check.blockers.join("\n"))?;
-                let head = Revision {
-                    id: (self.id)(),
+                ensure(!script.is_nil(), "ID de script inválido.")?;
+                let binding = self.binding(
                     script,
-                    sha256: hash(content.bash.as_bytes()),
-                    content,
-                    commit: String::new(),
-                    created_utc: (self.now)(),
-                };
-                put(
-                    &mut data.scripts,
-                    Script {
-                        id: script,
-                        head,
-                        agent,
-                    },
-                    |s| s.id,
-                );
-                library(&data)?;
-                let r = &mut data
-                    .scripts
-                    .iter_mut()
-                    .find(|s| s.id == script)
-                    .unwrap()
-                    .head;
-                r.commit = self.git.commit(id, script, parent.as_deref(), &r.content)?;
-                revision = Some(r.clone());
+                    content.target.destination,
+                    &selection,
+                    &current_context,
+                )?;
+                let prior = current_context.bindings.iter().find(|b| b.script == script);
+                if prior != binding.as_ref() {
+                    let mut updated = current_context;
+                    updated.bindings.retain(|b| b.script != script);
+                    updated.bindings.extend(binding);
+                    context_update = Some(updated);
+                }
+                if let Some(s) = old.filter(|s| s.head.content == content) {
+                    ensure(context_update.is_some(), "Conteúdo e destino idênticos.")?;
+                    ensure(
+                        s.agent == agent,
+                        "Para alterar só o agente use Trocar agente.",
+                    )?;
+                } else {
+                    let parent = old.map(|s| s.head.commit.clone());
+                    // A verificação de sintaxe é local mesmo se o destino estiver indisponível.
+                    let mut syntax = content.clone();
+                    syntax.target = Target {
+                        destination: Destination::Direct,
+                        distros: vec![],
+                        arches: vec![],
+                        requires: vec![],
+                    };
+                    let check = self
+                        .env
+                        .check(&self.env.resolve(Destination::Direct, None)?, &syntax)?;
+                    ensure(check.blockers.is_empty(), check.blockers.join("\n"))?;
+                    let head = Revision {
+                        id: (self.id)(),
+                        script,
+                        sha256: hash(content.bash.as_bytes()),
+                        content,
+                        commit: String::new(),
+                        created_utc: (self.now)(),
+                    };
+                    put(
+                        &mut data.scripts,
+                        Script {
+                            id: script,
+                            head,
+                            agent,
+                        },
+                        |s| s.id,
+                    );
+                    library(&data)?;
+                    let r = &mut data
+                        .scripts
+                        .iter_mut()
+                        .find(|s| s.id == script)
+                        .unwrap()
+                        .head;
+                    r.commit = self.git.commit(id, script, parent.as_deref(), &r.content)?;
+                    revision = Some(r.clone());
+                }
             }
         }
         library(&data)?;
@@ -144,8 +171,10 @@ impl Service {
             expected_generation: g,
             data,
             revision,
+            context_update,
         })?;
         state.plans.remove(&id);
+        state.box_plans.remove(&id);
         Ok(saved)
     }
     pub(super) fn available(&self, n: &str, except: Option<Id>) -> Result<()> {

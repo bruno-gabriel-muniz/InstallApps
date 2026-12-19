@@ -166,7 +166,12 @@ pub fn scripts(u: &Ui, focus: Option<Id>) {
         by.connect_selected_notify(move |_| f());
         let draft = d.clone();
         u.task(
-            move |a| Ok((a.versions(id, script)?.len(), a.inspect(id, &draft))),
+            move |a| {
+                Ok((
+                    a.versions(id, script)?.len(),
+                    a.inspect(id, script, &draft, &BoxSelection::Keep),
+                ))
+            },
             move |_, (n, r)| {
                 compat.set(if r.as_ref().is_ok_and(|c| c.blockers.is_empty()) {
                     1
@@ -343,6 +348,7 @@ struct Form {
     agent: gtk::DropDown,
     base: Option<Revision>,
     dirty: Rc<Cell<bool>>,
+    script: Id,
 }
 fn draft_author(source: &(String, String), bash: &str) -> String {
     let (author, original) = source;
@@ -555,7 +561,9 @@ pub fn edit(u: &Ui, s: Option<Script>, override_draft: Option<Draft>) {
     save.add_css_class("primary");
     let dirty = u.watch(&save);
     dirty.set(override_draft.is_some());
+    let script = s.as_ref().map_or_else(Id::new_v4, |s| s.id);
     let form = Form {
+        script,
         name,
         description,
         code,
@@ -568,7 +576,6 @@ pub fn edit(u: &Ui, s: Option<Script>, override_draft: Option<Draft>) {
         base,
         dirty,
     };
-    let script = s.as_ref().map_or_else(Id::new_v4, |s| s.id);
     let id = m.profile.id;
     ask.connect_clicked({
         let f = cb!(u,form=>assistant(&u,form.clone()));
@@ -591,7 +598,7 @@ pub fn edit(u: &Ui, s: Option<Script>, override_draft: Option<Draft>) {
             if let Some(d)=form.read(&u){
                 let submitted=d.clone();
                 let f=form.clone();
-                u.task(move|a|Ok(a.inspect(id,&d)),move|u,result|{
+                u.task(move|a|Ok(a.inspect(id,script,&d,&BoxSelection::Keep)),move|u,result|{
                     if f.read(u).as_ref()==Some(&submitted){
                         match result{Ok(c)=>u.say(&checks(&c)),Err(e)=>u.error(e)}
                     }
@@ -631,6 +638,7 @@ fn save_draft(u: &Ui, form: &Form, script: Id, review_after: bool) {
     u.change(
         Change::Save {
             script,
+            selection: BoxSelection::Keep,
             expected_head: form.base.as_ref().map(|r| r.id),
             draft,
             agent,
@@ -762,11 +770,12 @@ fn confer(u: &Ui, f: Form, p: Prompt, dest: Destination, preamble: bool, summary
         let raw=text(&response);let mode=pure.is_active();let f=f.clone();let a=p.agent.clone();let id=u.data().profile.id;
         let Some(mut draft)=f.read(&u) else{return};
         draft.target.destination=dest;
+        let script=f.script;
         u.task(move|api|{
         let mut v=api.parse(&raw)?;
         if mode&&v.bash.is_empty(){
         draft.bash=raw.clone();
-        let c=api.inspect(id,&draft)?;
+        let c=api.inspect(id,script,&draft,&BoxSelection::Keep)?;
         if !c.blockers.is_empty(){return Err(Failure{kind:Kind::Invalid,message:c.blockers.join("\n")})}
         v.bash=raw;v.explanation="Bash puro classificado manualmente.".into();
         }

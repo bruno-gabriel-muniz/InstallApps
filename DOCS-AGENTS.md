@@ -15,16 +15,18 @@ Para verificar no CLI 0.179.0, rode `codex app-server --strict-config --print-st
 
 ## Contratos e integração
 
-- [Arquitetura](DOCS.md#arquitetura) e [contrato vigente](core/src/contracts.rs) v1.1 com as evoluções de `Outcome` e `InstallApps::resolve`. Confira a [referência congelada](core/tests/approved.txt) com `cargo test --locked -p installapps-core --test consumer`.
-- Em caso de lacuna, siga o [procedimento para Bruno](AGENTS.md#architectural-contracts). As [propostas da GUI](docs/contratos-gui.md) para S18/D11, vínculo por script e fatos do destino aguardam aprovação.
+- [Arquitetura](DOCS.md#arquitetura) e [contrato vigente](core/src/contracts.rs) v1.2 com vínculos, criação e fatos do destino. Confira a [referência congelada](core/tests/approved.txt) com `cargo test --locked -p installapps-core --test consumer`.
+- Em caso de lacuna, siga o [procedimento para Bruno](AGENTS.md#architectural-contracts). Consulte as [capacidades da GUI](docs/contratos-gui.md) e as limitações do runtime.
 
 ## Domínio e casos de uso
 
-[Instruções de core](core/AGENTS.md) · [Fachada e seis portas](core/src/lib.rs) · [Testes com espiões](core/src/tests.rs) · `cargo test --locked -p installapps-core`
+[Instruções de core](core/AGENTS.md) · [Fachada e sete portas](core/src/lib.rs) · [Testes com espiões](core/src/tests.rs) · `cargo test --locked -p installapps-core`
 
 | Tarefa | Referência | Em `core/src` | Teste ou filtro |
 |---|---|---|---|
 | Perfis, catálogo e grupos | [Regras da fachada](DOCS.md#regras-da-fachada) | `validation.rs`, `catalog.rs` | `boundaries` |
+| Criação e vínculo | [Destinos](docs/contratos-gui.md) | `boxes.rs`, `catalog.rs`, `plan.rs` | `box_consent`, `private_bindings` |
+| Fatos temporários | [Privacidade](README.md#agentes-e-privacidade) | `site.rs`, `prompt.rs` | `site_facts` |
 | Pedido à IA e privacidade | [Agentes e privacidade](README.md#agentes-e-privacidade) | `prompt.rs`, `preamble.txt` | `prompt`, `only_authorized_fields_and_no_traffic` |
 | Versões, histórico e destino | [Histórico e destino](DOCS.md#histórico-e-destino) | `lib.rs`, `catalog.rs` | `resolve_before_save` |
 | Ordem, revisão e autorização | [Regras da fachada](DOCS.md#regras-da-fachada) | `plan.rs`, `lib.rs` | `keeps_first`, `one_shot_mixed_plan` |
@@ -38,6 +40,7 @@ Para verificar no CLI 0.179.0, rode `codex app-server --strict-config --print-st
 | Store, VersionControl | [Persistência](DOCS.md#persistência), [migração 002](DOCS.md#histórico-e-destino) | `store::Db`, `001.sql`, `store::migrate_history`, `git::Git` | `orphan`, `failed_sqlite`, `legacy_history` |
 | Archive | [Formato portátil](DOCS.md#arquivo-portátil), [exemplo](docs/example.installapps.json) | `archive::JsonFile` e [validação no núcleo](core/src/portable.rs) | `archive`, `independent_copy` |
 | AgentClient | [Ollama](DOCS.md#integração) | `ollama::Ollama` | `isolated_http` |
+| BoxCreator | [Criação](docs/contratos-gui.md) | `creator::Creator`, `creation_` com [runtime simulado](infra/tests/create.sh) |
 | Environment, Runner | [Ambientes e processos](DOCS.md#ambientes-e-processos), [ensaio de caixa](DOCS.md#ensaio-de-caixa) | `system::Linux`, `process::Bash`, `supervisor.sh`, `interrupt.sh` | `verified_runtime_and_internal_cancel` com [runtime simulado](infra/tests/runtime.sh) |
 
 Para as [jornadas de integração](infra/tests/journeys.rs), rode `cargo test --locked -p installapps-infra --test journeys`.
