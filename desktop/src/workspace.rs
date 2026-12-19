@@ -143,7 +143,19 @@ impl Ui {
         let name = label(&text, title);
         name.add_css_class("brand");
         label(&text, subtitle).add_css_class("muted");
-        opener.set_child(Some(&text));
+        let card = row();
+        text.set_hexpand(true);
+        card.append(&text);
+        let arrow = label(&card, "›");
+        arrow.add_css_class("brand");
+        opener.connect_css_classes_notify(move |w| {
+            arrow.set_text(if w.has_css_class("selected") {
+                "✓"
+            } else {
+                "›"
+            });
+        });
+        opener.set_child(Some(&card));
         opener.update_relation(&[gtk::accessible::Relation::LabelledBy(&[name.upcast_ref()])]);
         (opener, page)
     }

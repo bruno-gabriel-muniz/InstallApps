@@ -70,7 +70,11 @@ A cópia é texto sem criptografia e pode incluir segredos escritos no código o
 
 - Para usar uma caixa existente, abra **Minha máquina → Buscar caixas locais**, escolha a preferida e salve a preferência. Ela atende aos scripts com destino Distrobox sem vínculo individual.
 - Para fixar uma caixa em um script, use **Escolher caixa exclusiva** no editor. **Usar preferida** remove o vínculo ao salvar. Alterar apenas o vínculo mantém a versão do código.
-- Para criar uma caixa, use **Criar caixa…** no editor ou em **Minha máquina**. Informe nome e imagem com digest SHA-256. Confira a origem, o download, o espaço e os compartilhamentos antes de aprovar. A autorização vale só para a criação. **Usar no rascunho** ainda exige salvar.
+- Para criar uma caixa, abra **Criar caixa…** no editor com destino Distrobox ou em **Minha máquina**. Dê um nome e procure uma distribuição por nome e versão, por exemplo `Ubuntu 24.04`. Confira a origem e use **Informações avançadas** para copiar a referência.
+
+Uma tag como `:24.04` pode mudar. O seletor distingue imagens da distribuição, variantes Toolbox e imagens da comunidade. Ele ainda não consulta o registro para verificar a arquitetura e fixar o digest. Por isso, as ações de verificação e revisão da tag ficam indisponíveis.
+
+Se tiver o digest publicado pelo fornecedor para a sua arquitetura, use **Inserir referência manual** e informe `registro/repositório@sha256:` seguido dos 64 dígitos hexadecimais minúsculos. Remova a tag antes de acrescentar o digest. Em **Revisar criação**, compare a referência completa, o download, o espaço e os compartilhamentos. A autorização vale só para a criação. **Usar no rascunho** ainda exige salvar.
 
 A caixa nova fica parada. Inicialize-a manualmente com [distrobox enter](https://distrobox.it/usage/distrobox-enter/) e mantenha-a ativa para verificar e executar. Use **Usar ambiente escolhido** no editor para conferir a distribuição e a arquitetura. Em caso de falha, veja o [diagnóstico](troubleshooting.md).
 

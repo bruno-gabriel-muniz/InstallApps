@@ -88,6 +88,17 @@ pub fn label(b: &Panel, s: &str) -> gtk::Label {
     b.append(&l);
     l
 }
+pub fn attribute(parent: &Panel, key: &str, value: &str) -> gtk::Label {
+    let line = row();
+    let field = label(&line, key);
+    field.set_width_chars(12);
+    field.set_valign(gtk::Align::Start);
+    field.add_css_class("muted");
+    let text = label(&line, value);
+    text.add_css_class("value");
+    parent.append(&line);
+    text
+}
 pub fn heading(b: &Panel, s: &str) {
     label(b, s).add_css_class("brand")
 }

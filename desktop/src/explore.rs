@@ -99,42 +99,56 @@ pub(super) fn show(u: &Ui) {
         source.downgrade(),
         available.downgrade(),
     );
-    let update = Rc::new(cb!(u,list=>{
-        let (Some(search),Some(source),Some(available))=(field.upgrade(),origin.upgrade(),availability.upgrade()) else{return};
-        if u.context_panel.is_visible() {
-            u.close_details();
+    let ui = u.clone();
+    navigate(&search, &list);
+    let update = Rc::new(move || {
+        let (Some(search), Some(source), Some(available)) =
+            (field.upgrade(), origin.upgrade(), availability.upgrade())
+        else {
+            return;
+        };
+        if ui.context_panel.is_visible() {
+            ui.close_details();
             search.grab_focus();
         }
         let query = normalize(&search.text());
         let library = source.selected() != 2 && available.selected() != 2;
         let mut matches = vec![];
         for (index, button) in &entries {
-            let rank = index.rank(&query).filter(|_|library);
+            let rank = index.rank(&query).filter(|_| library);
             button.set_visible(rank.is_some());
             if let Some(rank) = rank {
                 matches.push((rank, &index.name, button));
             }
         }
-        matches.sort_by_key(|(rank,name,_)| (*rank,*name));
-        for (_,_,button) in matches.iter().rev() {
-            list.reorder_child_after(*button,Some(&heading));
+        matches.sort_by_key(|(rank, name, _)| (*rank, *name));
+        for (_, _, button) in matches.iter().rev() {
+            list.reorder_child_after(*button, Some(&heading));
         }
         let valid = draft_name(search.text().trim());
-        let free = source.selected()!=1 && available.selected()!=1 &&
-            valid && !query.is_empty() && matches.first().is_none_or(|m|m.0!=0);
+        let free = source.selected() != 1
+            && available.selected() != 1
+            && valid
+            && !query.is_empty()
+            && matches.first().is_none_or(|m| m.0 != 0);
         new.set_visible(free);
         side.identify(search.text().trim());
         heading.set_visible(!matches.is_empty());
         empty.set_visible(matches.is_empty() && (library || !free));
-        empty.set_text(if !valid && !query.is_empty() {"Use um nome de até 80 caracteres sem controles para criar um rascunho."}else if !library && query.is_empty() {"Digite um nome para começar um rascunho."}else{"Nenhum script encontrado com esses filtros."});
-    }));
+        empty.set_text(if !valid && !query.is_empty() {
+            "Use um nome de até 80 caracteres sem controles para criar um rascunho."
+        } else if !library && query.is_empty() {
+            "Digite um nome para começar um rascunho."
+        } else {
+            "Nenhum script encontrado com esses filtros."
+        });
+    });
     update();
     let refresh = update.clone();
     source.connect_selected_notify(move |_| refresh());
     let refresh = update.clone();
     available.connect_selected_notify(move |_| refresh());
     search.connect_changed(move |_| update());
-    navigate(&search, &list);
     search.grab_focus();
 }
 
@@ -231,17 +245,12 @@ fn methods(u: &Ui, side: &workspace::Page, script: Option<&Script>, search: &Ent
             ("Autoria", d.author.clone()),
             ("Versão Git", version),
         ] {
-            let line = row();
-            let field = label(&line, key);
-            field.set_width_chars(12);
-            field.add_css_class("muted");
-            label(&line, &value).add_css_class("value");
-            side.append(&line);
+            attribute(side, key, &value);
         }
     } else {
         label(side, "Pesquisa livre · Nenhum pacote foi identificado.");
     }
-    let destination = label(side, "");
+    let destination = attribute(side, "Destino", "");
     heading(side, "Como deseja instalar?");
     let method = |title: &str, text: &str| {
         let button = gtk::CheckButton::new();
@@ -311,7 +320,7 @@ fn methods(u: &Ui, side: &workspace::Page, script: Option<&Script>, search: &Ent
         let message = message.clone();
         saved.as_ref().unwrap().connect_toggled(move |w| {
             if w.is_active() {
-                destination.set_text(&format!("Destino    {target}"));
+                destination.set_text(&target);
                 message.set_text("Confira o código e o destino antes de autorizar a instalação.");
             }
         });
@@ -330,7 +339,7 @@ fn methods(u: &Ui, side: &workspace::Page, script: Option<&Script>, search: &Ent
         let message = message.clone();
         button.connect_toggled(move |w| {
             if w.is_active() {
-                destination.set_text("Destino    A escolher no novo rascunho");
+                destination.set_text("A escolher no novo rascunho");
                 message.set_text(notice);
             }
         });

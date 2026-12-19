@@ -42,7 +42,17 @@ No organizador, a ordem ocupa a área principal. Selecionar scripts abre a lista
 
 ## Estado e confirmação
 
-S18 abre pelo editor ou por Minha máquina. D11 mantém o foco inicial em Cancelar. O fechamento revoga a prévia. O botão de criação consome a aprovação antes do worker e bloqueia repetições. Ao voltar, o editor recebe apenas a seleção temporária. Minha máquina pode atualizar a lista sem alterar a preferência.
+S18 abre pelo editor ou por Minha máquina. A busca local em `creation::IMAGES` filtra nome, versão, origem e referência. O seletor não entrega tags a `plan_box`. Selecionar outra imagem troca a ficha e editar a busca fecha os detalhes. A entrada manual compartilha o nome da caixa e exige digest. Fechar esse formulário volta ao seletor. Ao concluir a criação, o retorno atravessa os dois quadros até a origem.
+
+As referências abaixo aparecem na [lista de compatibilidade do Distrobox](https://distrobox.it/compatibility/#containers-distros). A procedência documental não confirma disponibilidade, digest ou arquitetura em tempo de execução.
+
+| Categoria | Tags | Publicação |
+|---|---|---|
+| Imagem da distribuição | `docker.io/library/ubuntu:24.04` e `:22.04` | [Canonical no Docker Hub](https://hub.docker.com/_/ubuntu) |
+| Variante para contêineres | `quay.io/toolbx/ubuntu-toolbox:24.04` | [Toolbx para Ubuntu 24.04](https://github.com/containers/toolbox/blob/main/images/ubuntu/24.04/Containerfile) |
+| Comunidade | `quay.io/toolbx-images/debian-toolbox:13` e `:12` | [Imagens comunitárias do projeto toolbx-images](https://github.com/toolbx-images/images#debian) |
+
+D11 mantém o foco inicial em Cancelar. O fechamento revoga a prévia. O botão de criação consome a aprovação antes do worker e bloqueia repetições. Ao voltar, o editor recebe apenas a seleção temporária. Minha máquina pode atualizar a lista sem alterar a preferência.
 
 S04-B começa sem dados marcados e fica entre o pedido e a conferência mesmo com o pré-prompt desligado. Voltar preserva a seleção e editar instruções ou trocar agente ou destino a limpa. O retorno de compose só abre a conferência se os campos ainda coincidirem. A conferência identifica o pré-prompt e os valores selecionados. Antes de copiar ou enviar, o worker recompõe o pedido e confere a igualdade do Prompt e do ExecutionSite com a prévia. Alterações exigem nova revisão. A proposta editada conserva o código recebido como referência de autoria mista. S03 recalcula a autoria exibida com a mesma regra usada ao salvar, inclusive após desfazer uma edição. O pré-prompt revisado é usado em perfis novos e ao restaurar o original. O pedido contém pré-prompt opcional, dados marcados delimitados, objetivo, Bash base se houver e formato. Sem pré-prompt os fatos são ignorados. O modo automático recusa pedidos com o bloco de dados. Perguntas e texto puro permanecem como explicação até classificação humana.
 

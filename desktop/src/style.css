@@ -44,9 +44,11 @@ button.primary:disabled { background: @card; color: @fg; opacity: .65; }
 button.result, checkbutton.method { padding: 12px 16px; background: @bg; border: 2px solid transparent; }
 button.result.selected, checkbutton.method:checked { background: @card; border-color: @accent; }
 button.result:hover, checkbutton.method:hover { background: mix(@surface,@accent,0.16); }
-checkbutton.method check { margin-right: 12px; }
+checkbutton.method radio { margin-right: 12px; border: 2px solid @muted; background: @bg; }
+checkbutton.method radio:checked { border-color: @accent; color: @accent; }
 .value { font-weight: bold; }
 .editor-actions { padding: 10px 24px 11px; min-height: 44px; }
 .panel-actions flowboxchild { padding: 0; }
 .review-actions { padding: 10px 8px 11px 24px; }
 .review-actions button { min-height: 42px; }
+.image-reference { font-family: monospace; background: @bg; padding: 12px; border-radius: 8px; }
