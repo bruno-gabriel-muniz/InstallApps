@@ -42,6 +42,7 @@ pub(super) fn show(u: &Ui) {
     let search = search_field(&page, "Buscar aplicativos");
     search.set_margin_top(12);
     let filters = row();
+    filters.set_margin_top(5);
     page.append(&filters);
     let filter = |title: &str, options: &[&str]| {
         let field = gtk::DropDown::from_strings(options);
@@ -58,6 +59,7 @@ pub(super) fn show(u: &Ui) {
         &["Disponibilidade", "Versão salva", "Novo rascunho"],
     );
     let list = col();
+    list.set_margin_top(20);
     page.append(&list);
     let heading = label(&list, "Na sua biblioteca");
     heading.add_css_class("brand");
@@ -222,10 +224,14 @@ fn methods(u: &Ui, side: &workspace::Page, script: Option<&Script>, search: &Ent
     side.set_margin_top(24);
     side.actions().set_margin_start(12);
     side.actions().set_margin_end(12);
+    let info = col();
+    info.set_spacing(17);
+    info.set_margin_bottom(16);
+    side.append(&info);
     if let Some(s) = script {
         let d = &s.head.content;
         if !d.description.is_empty() {
-            label(side, &d.description);
+            label(&info, &d.description);
         }
         let version = data.revisions.get(&s.head.id).map_or_else(
             || s.head.commit.chars().take(10).collect::<String>(),
@@ -242,12 +248,12 @@ fn methods(u: &Ui, side: &workspace::Page, script: Option<&Script>, search: &Ent
             ("Autoria", d.author.clone()),
             ("Versão Git", version),
         ] {
-            attribute(side, key, &value);
+            attribute(&info, key, &value);
         }
     } else {
-        label(side, "Pesquisa livre · Nenhum pacote foi identificado.");
+        label(&info, "Pesquisa livre · Nenhum pacote foi identificado.");
     }
-    let destination = attribute(side, "Destino", "");
+    let destination = attribute(&info, "Destino", "");
     heading(side, "Como deseja instalar?");
     let method = |title: &str, text: &str| {
         let button = gtk::CheckButton::new();
@@ -283,6 +289,7 @@ fn methods(u: &Ui, side: &workspace::Page, script: Option<&Script>, search: &Ent
         saved.set_group(Some(&ask));
     }
     let message = label(side, "");
+    message.set_margin_top(6);
     message.add_css_class("notice");
     let script_name = script.map(|s| s.head.content.name.clone());
     let id = script.map(|s| s.id);

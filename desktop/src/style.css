@@ -5,10 +5,10 @@ scrolledwindow, viewport { background: transparent; }
 .nav { padding: 12px; }
 .surface, .context-panel { border-radius: 10px; background: @surface; }
 .context-panel { background: @context; }
-.panel-header { min-height: 44px; padding: 18px 24px; border-bottom: 1px solid @line; }
+.panel-header { min-height: 44px; padding: 18px 24px 19px; border-bottom: 1px solid @line; }
 .panel-actions { padding: 10px 12px 11px; border-top: 1px solid @line; }
 .card { border-radius: 10px; padding: 16px; background: @card; }
-.foot { padding: 8px 20px; border-top: 1px solid @line; }
+.foot { padding: 8px 20px 9px; border-top: 1px solid @line; }
 .foot, .muted { color: @muted; }
 .message { padding: 8px 24px; color: @accent; }
 .error { color: @err; }
@@ -43,8 +43,11 @@ button.primary:disabled { background: @card; color: @fg; opacity: .65; }
 .notice { background: @card; padding: 12px; border-left: 4px solid @warn; border-radius: 6px; }
 .nav button.current { box-shadow: inset 4px 0 @on; }
 .welcome { padding: 20px; border-radius: 10px; background: @surface; }
-button.result, checkbutton.method { padding: 12px 16px; background: @bg; border: 2px solid transparent; }
-button.result.selected, checkbutton.method:checked { background: @card; border-color: @accent; }
+entry.catalog-search { min-height: 38px; }
+button.result, checkbutton.method { padding: 16px; background: @card; border: 2px solid transparent; }
+checkbutton.method { padding: 15px 16px; }
+button.result.selected { background: mix(@card,@surface,0.48); border-color: @accent; }
+checkbutton.method:checked { border-color: @accent; }
 button.result:hover, checkbutton.method:hover { background: mix(@surface,@accent,0.16); }
 checkbutton.method radio { margin-right: 12px; border: 2px solid @muted; background: @bg; }
 checkbutton.method radio:checked { border-color: @accent; color: @accent; }
@@ -53,4 +56,5 @@ checkbutton.method radio:checked { border-color: @accent; color: @accent; }
 .panel-actions flowboxchild { padding: 0; }
 .review-actions { padding: 10px 8px 11px 24px; }
 .review-actions button { min-height: 42px; }
-.image-reference { font-family: monospace; background: @bg; padding: 12px; border-radius: 8px; }
+.image-reference { font-family: monospace; background: @bg; padding: 18px 16px; border-radius: 8px; }
+.image-advanced { padding: 10px 12px; border: 1px solid @muted; border-radius: 10px; background: @card; }

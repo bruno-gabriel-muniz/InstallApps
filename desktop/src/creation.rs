@@ -93,15 +93,19 @@ pub(super) fn open(u: &Ui, action: &'static str, done: impl Fn(&Ui, BoxInfo) + '
     let page = u.page("Criar ambiente", "");
     page.set_margin_top(24);
     let name = entry(&page, "Nome da caixa", "");
+    name.set_margin_bottom(16);
     heading(&page, "Distribuição e versão");
     let search = explore::search_field(&page, "Buscar distribuição e versão");
-    search.set_margin_bottom(12);
+    search.set_margin_bottom(24);
     let list = col();
     page.append(&list);
     let mut sections = vec![];
     for (group, images) in IMAGES {
         let title = label(&list, group);
         title.add_css_class("brand");
+        if !sections.is_empty() {
+            title.set_margin_top(24);
+        }
         let mut items = vec![];
         for image in *images {
             let (button, side) = u.result(&list, &image.title(), image.source);
@@ -147,7 +151,7 @@ pub(super) fn open(u: &Ui, action: &'static str, done: impl Fn(&Ui, BoxInfo) + '
 
 fn details(side: &workspace::Page, image: &Image) {
     side.set_margin_top(24);
-    side.set_spacing(16);
+    side.set_spacing(22);
     heading(side, "Imagem selecionada");
     for (name, value) in [
         ("Distribuição", image.name),
@@ -165,6 +169,8 @@ fn details(side: &workspace::Page, image: &Image) {
     side.append(&verify);
     label(side,"Imagem não verificada. Esta versão não consulta o registro OCI para confirmar o digest e a arquitetura. Para revisar, insira manualmente o digest publicado pelo fornecedor.").add_css_class("warning");
     let advanced = gtk::Expander::new(Some("Informações avançadas"));
+    advanced.set_halign(gtk::Align::Start);
+    advanced.add_css_class("image-advanced");
     describe(&advanced, "Informações avançadas");
     let body = col();
     label(&body, reference).set_selectable(true);

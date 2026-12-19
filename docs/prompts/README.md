@@ -48,6 +48,7 @@ O pedido de continuação repete integralmente o [pedido original](gui-v0.3/pedi
 - [Explorar](gui-v0.3/01-explorar.svg) e [Métodos](gui-v0.3/02-metodos.svg) mostram a busca sem e com seleção.
 - [Distribuições](gui-v0.3/03-distribuicoes.svg) mostra S18 após verificação. [Editor](gui-v0.3/04-editor.svg) mostra S03 com o formulário rolado.
 - **Implementado na v1.2** em `9fe834d` (painéis), `b22e3ee` (Explorar), `a38a9af` (editor), `148ff45` (validação local) e `b317e6b` (seletor de distribuições).
+- **Continuação** em `32a9243` (limites de validação), `6b45c0b` (busca compacta) e `4d4f9a3` (ajuda). A [galeria](../development/gallery.md) registra as diferenças dos quatro modelos e como reproduzir as 48 capturas.
 - **Para revisão** em `8ba9bed`. A [proposta v1.3](../development/contracts-v1.3-proposal.md) cobre catálogo AppStream, preparo de Flatpak e verificação de imagens por tag. A aprovação visual não altera os contratos.
 
 [Voltar à documentação](../README.md)

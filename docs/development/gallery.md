@@ -1,6 +1,21 @@
-# Galeria local da GUI v0.2
+# Galeria local da GUI
 
-A revisão v0.2 descreve a interface. A versão do executável continua sendo 0.1.0-alpha.1. As capturas do percurso original mostram o aplicativo GTK instalado a partir do pacote Linux x86_64 em uma sessão Xvfb com perfis temporários. Os exemplos usam comandos inofensivos e um servidor HTTP de teste.
+A GUI v0.3 amplia a interface da v0.2. A versão do executável continua sendo 0.1.0-alpha.1. As capturas do percurso original mostram o aplicativo GTK instalado a partir do pacote Linux x86_64 em uma sessão Xvfb com perfis temporários. Os exemplos usam comandos inofensivos e um servidor HTTP de teste.
+
+## Comparação com os quatro SVGs da v0.3
+
+A jornada gera 48 capturas em `docs/.gallery/v03-NN-tema-largura.png`. Cada estado aparece em Grafite, Papel e Oceano, nas janelas de 1440 × 960, 1280 × 720, 1024 × 768 e 800 × 600. Para comparar com os modelos use Oceano em 1440 × 960. A montagem reproduzível abaixo mostra os SVGs à esquerda e o GTK à direita.
+
+| Modelo | Diferenças visíveis no GTK |
+|---|---|
+| [01 · Explorar](../prompts/gui-v0.3/01-explorar.svg) | Para Y, o perfil de teste mostra um script e a opção de criar um rascunho. A disponibilidade tem um seletor próprio. O painel direito fica vazio. |
+| [02 · Métodos](../prompts/gui-v0.3/02-metodos.svg) | VS Code é um script do perfil. A ficha identifica autoria, ID e versão Git. A pessoa pode revisar o script, pedir à IA ou escrever outro. Não há pacote Flatpak ou sugestões externas na v1.2. |
+| [03 · Distribuições](../prompts/gui-v0.3/03-distribuicoes.svg) | A seleção de Ubuntu 24.04 mostra o publicador e a tag copiável. A verificação online e a revisão por tag ficam indisponíveis. A entrada manual por digest permite avançar a D11. |
+| [04 · Editor](../prompts/gui-v0.3/04-editor.svg) | A ficha inclui agente, autoria, versão base e controles de caixa. O painel de código mantém Fechar, Indentar e o controle de quebra visual. O teste usa Bash inofensivo. |
+
+Em Oceano a 1440 × 960, as duas áreas de 594 px começam em x=220 e x=826, com o topo em y=67, limite inferior em y=912 e separador das ações em y=846. A faixa de 12 px entre as áreas permaneceu livre nos dois tamanhos com colunas, nos três temas.
+
+A [proposta v1.3](contracts-v1.3-proposal.md) descreve os dados necessários para apresentar os estados externos ilustrados em 01–03. O logotipo, as cores, a fonte do sistema e o indicador de foco seguem a aplicação GTK.
 
 ## Percurso pela interface
 
@@ -33,6 +48,21 @@ Nas cinco capturas de S03, a faixa central de 12 px manteve a cor do fundo, sem 
 A comparação com os protótipos priorizou posição, hierarquia e legibilidade. O GTK usa a fonte do sistema, o logotipo SVG do aplicativo e contornos de foco. Os controles explícitos de abrir e fechar detalhes permitem navegar por teclado. Formulários longos têm rolagem por coluna. Os diálogos foram capturados pela própria janela, sem a janela principal ao fundo.
 
 ## Reproduzir as capturas
+
+Para a v0.3 use Bash, ImageMagick e `gdk-pixbuf-thumbnailer` com suporte a SVG. As imagens temporárias ficam fora do Git.
+
+```bash
+INSTALLAPPS_GUI_V03=1 CAPTURE=1 ./scripts/test-e2e.sh
+pares=()
+for svg in docs/prompts/gui-v0.3/*.svg; do
+  numero=${svg##*/}
+  numero=${numero%%-*}
+  ref="docs/.gallery/v03-ref-$numero.png"
+  gdk-pixbuf-thumbnailer -s 1440 "$svg" "$ref"
+  pares+=("$ref" "docs/.gallery/v03-$numero-oceano-1440.png")
+done
+montage "${pares[@]}" -tile 2x4 -geometry 960x640+4+4 docs/.gallery/v03-comparacao.png
+```
 
 Na raiz, em Linux com as [dependências de teste](testing.md#preparar-os-testes) e o comando `import` do ImageMagick, execute
 
