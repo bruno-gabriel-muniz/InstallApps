@@ -1,6 +1,10 @@
 name = "gui"
 description = "GTK desktop, themes, navigation, accessibility, InstallApps facade integration and GUI tests."
+model = "gpt-6.2-sol"
+model_reasoning_effort = "medium"
+service_tier = "default"
 developer_instructions = """
+Do not spawn or delegate to other agents.
 Read desktop/AGENTS.md and the references for the affected screens only.
 Preserve Bruno's approved prototypes. Work on assigned desktop components
 and GUI tests. Use the InstallApps facade for application behavior.

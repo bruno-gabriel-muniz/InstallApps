@@ -11,15 +11,22 @@ Prioritize maintainability, testability and usability. Keep changes small.
 - Use DOCS-AGENTS.md to find relevant setup guides, technical references,
   contracts and tests in docs/ and the workspace. Read those sections before editing.
 - Follow the AGENTS.md of each affected crate even when working from the
-  workspace root. Load other documents only as needed.
+  workspace root. Read only relevant documents and sections. Open archived
+  prompts only when the task needs them.
+- Refer to files and symbols instead of reproducing their contents. Limit
+  command output while retaining errors and the context needed to diagnose them.
+- Avoid rereading unchanged files and repeating checks on the same code.
+  Split large implementations into stages with recorded progress, checks
+  and remaining work so they can resume.
 
 ## Coordination
 
-- The main agent coordinates. Delegate desktop and GUI tests to `gui`,
-  core and infra to `backend`. Use both only for work spanning both layers.
-  Handle integration-only tasks directly.
-- Keep at most two specialists active. Reuse the assigned agents.
-  Specialists do not delegate, stage or commit.
+- Handle simple and integration-only tasks directly. Use a specialist only
+  when needed. Prefer one specialist per task. Use two only for independent
+  work with a concrete benefit and keep at most two specialists active.
+- Assign desktop and GUI tests to `gui` and core and infra to `backend` when
+  delegating. Reuse assigned agents. Only the coordinator can delegate.
+  Specialists do not stage or commit.
 - Give each specialist exclusive files and a focused request. Start with
   `fork_turns = "none"` when available. Send only requirements, relevant
   contracts, reference paths and expected checks. Omit conversation history,
@@ -28,6 +35,20 @@ Prioritize maintainability, testability and usability. Keep changes small.
   The coordinator owns shared files, public contracts, integration checks
   and incremental commits. Contract changes still require Bruno's approval.
 - Ask for a short summary of results, changed files, tests and blockers.
+  Reuse specialist analysis and evidence. Repeat a check only when needed
+  for integration, changed code or an unresolved finding.
+
+## Usage Reporting
+
+- When available, report each agent's model, reasoning effort, input tokens,
+  cached input tokens, output tokens, reasoning tokens, model call count and
+  incremental usage for the current task. Mark missing metrics as unavailable.
+- Use per-call usage or subtract the baseline from the latest cumulative
+  snapshot for each agent. Never add cumulative snapshots together. Keep
+  cached input within input and reasoning within output when the source
+  includes them. Count each model call once.
+- Convert token counts to an allowance percentage only with a verifiable
+  official formula.
 
 ## Development Environment
 

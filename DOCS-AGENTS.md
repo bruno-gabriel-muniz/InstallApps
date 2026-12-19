@@ -9,9 +9,11 @@ Para registrar pedidos, siga [Development Prompt History](AGENTS.md#development-
 
 [Delegação](AGENTS.md#coordination) · [gui](.codex/agents/gui.toml) · [backend](.codex/agents/backend.toml) · [Limite da sessão](.codex/config.toml)
 
-Em uma nova sessão no projeto confiável, os dois especialistas usam a seleção de modelo do Codex. O [limite de dois subagentes](https://developers.openai.com/codex/subagents/) exclui o coordenador. A divisão dos arquivos é uma regra de trabalho e os agentes compartilham as permissões da sessão.
+Em uma nova sessão no projeto confiável, os perfis `gui` e `backend` usam GPT-6.2 Sol com raciocínio Medium e velocidade Standard. No CLI 0.179.0, Standard é definido por `service_tier = "default"` em cada perfil. O limite de dois subagentes exclui o coordenador. Os agentes compartilham as permissões da sessão. [Implementação dos perfis no CLI 0.179.0](https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/src/agent/role.rs#L168-L202)
 
-Para verificar no CLI 0.179.0, rode `codex app-server --strict-config --print-startup-config` e confira localmente em `codex debug prompt-input` se `spawn_agent` oferece `gui` e `backend` em `agent_type`. O contexto indica três vagas contando o coordenador. Não compartilhe a saída integral.
+Para verificar sem iniciar subagentes, rode `codex app-server --strict-config --print-startup-config` e consulte localmente a descrição de `agent_type` em `codex debug prompt-input`. Confira se os dois perfis aparecem com o modelo e o raciocínio esperados. Compartilhe apenas o resultado da verificação.
+
+Para relatar consumo, use a telemetria disponível da própria tarefa. Em registros JSONL locais, delimite os turnos da tarefa por agente e use o delta de `total_token_usage` ou some valores de `last_token_usage` correspondentes a chamadas distintas. Quando for possível identificar cada chamada, conte-a uma vez. Siga as regras de [relato de consumo](AGENTS.md#usage-reporting) e extraia apenas os campos necessários.
 
 ## Contratos e integração
 

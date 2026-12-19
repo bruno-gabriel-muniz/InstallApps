@@ -1,6 +1,10 @@
 name = "backend"
 description = "Core and infra, domain use cases, persistence, Distrobox, script execution, AI providers and integration tests."
+model = "gpt-6.2-sol"
+model_reasoning_effort = "medium"
+service_tier = "default"
 developer_instructions = """
+Do not spawn or delegate to other agents.
 Read the AGENTS.md in each affected crate (core or infra).
 Implement approved contracts in the assigned modules. Test observable
 behavior and integration boundaries. Leave the GUI to the gui agent.

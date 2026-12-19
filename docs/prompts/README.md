@@ -51,4 +51,8 @@ O pedido de continuação repete integralmente o [pedido original](gui-v0.3/pedi
 - **Continuação** em `32a9243` (limites de validação), `6b45c0b` (busca compacta) e `4d4f9a3` (ajuda). A [galeria](../development/gallery.md) registra as diferenças dos quatro modelos e como reproduzir as 48 capturas.
 - **Para revisão** em `8ba9bed`. A [proposta v1.3](../development/contracts-v1.3-proposal.md) cobre catálogo AppStream, preparo de Flatpak e verificação de imagens por tag. A aprovação visual não altera os contratos.
 
+## 2026-12-19 · [Eficiência dos agentes](2026-12-19-agent-efficiency.md)
+
+Pedido integral da conversa, implementado neste commit. Atualiza a seleção de modelo descrita no [pedido de documentação e governança](2026-12-18-documentation-and-governance.md) com perfis explícitos para GUI e Backend, delegação seletiva, gestão de contexto e relato de consumo. As mudanças estão nos [perfis e no guia de coordenação](../../DOCS-AGENTS.md#coordenação-no-codex) e nas [instruções do projeto](../../AGENTS.md#coordination).
+
 [Voltar à documentação](../README.md)
