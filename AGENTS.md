@@ -18,14 +18,26 @@ Prioritize maintainability, testability and usability. Keep changes small.
 - Avoid rereading unchanged files and repeating checks on the same code.
   Split large implementations into stages with recorded progress, checks
   and remaining work so they can resume.
-- If the user reports a low usage limit or the session is about to stop
-  before completion, leave a checkpoint in the workspace before stopping.
-  Reference the archived original prompt and summarize its objective,
-  completed work, local commits, checks run and their results, pending
-  changes, blockers and the next actionable step. Preserve work already in
-  progress and commit only completed, verified changes under the usual rules.
-  Report the checkpoint path. When the remaining allowance is unavailable,
-  ask the user to give notice at about 20%.
+
+## Checkpoints
+
+- Check whether `.codex/checkpoint.md` exists at session start. Read it
+  only for the current task or when the user requests resumption. Verify
+  its claims against Git. A checkpoint grants no authority to resume a
+  different task.
+- Use this ignored, temporary file for extended tasks. Update it after
+  a significant stage with substantial work remaining, before voluntarily
+  interrupting work, when the user reports a low allowance, when an
+  interruption is indicated, or when a blocker prevents progress.
+  Skip updates after individual commands or minor edits.
+- Aim for at most 500 words. Record the objective, archived prompt path,
+  branch and reference HEAD, completed stages, commits, relevant uncommitted
+  work, checks and results, pending work, blockers and the next concrete
+  action. Exclude credentials, personal data, internal reasoning, full logs
+  and complete file copies.
+- Preserve work in progress and other tasks' checkpoints. Commit only
+  completed, verified changes under the usual rules. Report the checkpoint
+  path when pausing. Remove the current task's checkpoint when it is complete.
 
 ## Coordination
 
@@ -43,8 +55,11 @@ Prioritize maintainability, testability and usability. Keep changes small.
   The coordinator owns shared files, public contracts, integration checks
   and incremental commits. Contract changes still require Bruno's approval.
 - Ask for a short summary of results, changed files, tests and blockers.
-  Reuse specialist analysis and evidence. Repeat a check only when needed
-  for integration, changed code or an unresolved finding.
+  Reuse specialist analysis and evidence. Repeat a delegated investigation
+  only to resolve a gap or a finding invalidated by a change.
+- Use targeted tests during development. Run integration and required
+  workspace checks once relevant changes are consolidated. Keep the
+  quality criteria in force regardless of the remaining token allowance.
 
 ## Usage Reporting
 
@@ -57,6 +72,9 @@ Prioritize maintainability, testability and usability. Keep changes small.
   includes them. Count each model call once.
 - Convert token counts to an allowance percentage only with a verifiable
   official formula.
+- Use telemetry that is directly available or simple to obtain. Avoid
+  extensive historical log analysis solely for usage reporting unless
+  requested. Report unavailable metrics concisely.
 
 ## Development Environment
 
@@ -82,7 +100,8 @@ Prioritize maintainability, testability and usability. Keep changes small.
 ## Architectural Contracts
 
 - Preserve approved public interfaces, types, signatures and Rustdoc.
-- Implement the first working release against the supplied contracts.
+- Extend the working application against the latest approved contracts
+  while preserving existing behavior.
 - If blocked, report the exact contract, a minimal example, impact and a
   proposed diff to Bruno. He will take it to the original design chat.
   Wait for an explicitly approved replacement before applying any change
