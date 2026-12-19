@@ -32,6 +32,8 @@ flowboxchild { padding: 3px; }
 entry, textview { border: 1px solid @muted; padding: 4px 8px; }
 entry.error { color: @err; border-color: @err; }
 textview.monospace, textview.monospace text { font-family: monospace; }
+textview.monospace border, .line-numbers { background: @bg; }
+.line-numbers { font-family: monospace; font-size: 10pt; }
 button:focus-visible, checkbutton:focus-visible, dropdown:focus-visible, entry:focus-within, textview:focus-within { outline: 3px solid @accent; outline-offset: 1px; }
 check:checked { color: @on; background: @accent; }
 button.selected { border-color: @accent; color: @accent; }

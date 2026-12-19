@@ -455,6 +455,65 @@ fn fill_target(u: &Ui, f: &Form, probe: &machine::Probe, origin: &gtk::Label) {
         }
     });
 }
+/// Desenha apenas os números das linhas lógicas visíveis. A posição do
+/// primeiro caractere incorpora as quebras visuais e a rolagem do TextView.
+fn line_numbers(view: &gtk::TextView) {
+    let gutter = gtk::DrawingArea::new();
+    gutter.add_css_class("muted");
+    gutter.add_css_class("line-numbers");
+    view.set_gutter(gtk::TextWindowType::Left, Some(&gutter));
+    view.set_pixels_above_lines(4);
+    view.set_pixels_below_lines(4);
+    view.set_top_margin(10);
+    view.set_bottom_margin(10);
+    let weak = view.downgrade();
+    gutter.set_draw_func(move |area, cr, width, height| {
+        let Some(view) = weak.upgrade() else { return };
+        let top = view.visible_rect().y();
+        let first = view.line_at_y(top).0.line();
+        let buffer = view.buffer();
+        let layout = area.create_pango_layout(None);
+        let style = area.style_context();
+        for i in first..buffer.line_count() {
+            let Some(line) = buffer.iter_at_line(i) else {
+                break;
+            };
+            let rect = view.iter_location(&line);
+            let y = rect.y() - top;
+            if y >= height {
+                break;
+            }
+            layout.set_text(&(i + 1).to_string());
+            let (w, h) = layout.pixel_size();
+            gtk::render_layout(
+                &style,
+                cr,
+                (width - w - 16).into(),
+                (y + (rect.height() - h) / 2).into(),
+                &layout,
+            );
+        }
+    });
+    let resize = {
+        let gutter = gutter.clone();
+        move |buffer: &gtk::TextBuffer| {
+            let digits = buffer.line_count().to_string().len().max(2);
+            let (width, _) = gutter
+                .create_pango_layout(Some(&"0".repeat(digits)))
+                .pixel_size();
+            gutter.set_content_width(width + 24);
+            gutter.queue_draw();
+        }
+    };
+    resize(&view.buffer());
+    view.buffer().connect_changed(resize);
+    if let Some(scroll) = view.vadjustment() {
+        let area = gutter.clone();
+        scroll.connect_value_changed(move |_| area.queue_draw());
+        scroll.connect_changed(move |_| gutter.queue_draw());
+    }
+}
+
 pub fn edit(u: &Ui, s: Option<Script>, override_draft: Option<Draft>) {
     editor(u, s, override_draft, None);
 }
@@ -556,29 +615,13 @@ fn editor(u: &Ui, s: Option<Script>, override_draft: Option<Draft>, seed: Option
     status.set_visible(false);
     side.set_spacing(8);
     let code = area(&side, "Escrever código Bash", "", true);
+    line_numbers(&code);
     let r = row();
     r.append(&ask);
     button(&r, "Desfazer", cb!(code=>code.buffer().undo()));
     button(&r, "Refazer", cb!(code=>code.buffer().redo()));
     let tools = wrap_actions(&side, &r);
     side.reorder_child_after(&tools, None::<&gtk::Widget>);
-    let r = row();
-    button(
-        &r,
-        "Indentar",
-        cb!(code=>code.buffer().insert_at_cursor("    ")),
-    );
-    check(&r, "Quebra visual", true).connect_toggled({
-        let code = code.clone();
-        move |w| {
-            code.set_wrap_mode(if w.is_active() {
-                gtk::WrapMode::WordChar
-            } else {
-                gtk::WrapMode::None
-            })
-        }
-    });
-    wrap_actions(&side, &r);
     heading(&b, "Compatibilidade e requisitos");
     label(
         &b,
@@ -622,6 +665,25 @@ fn editor(u: &Ui, s: Option<Script>, override_draft: Option<Draft>, seed: Option
     let save = compact("Salvar versão");
     save.add_css_class("primary");
     let dirty = u.watch(&save);
+    // Quebra visual altera apenas a exibição, sem criar uma versão pendente.
+    label(&side, "Bash · UTF-8").add_css_class("muted");
+    actions(&side, |r| {
+        button(
+            r,
+            "Indentar",
+            cb!(code=>code.buffer().insert_at_cursor("    ")),
+        );
+        check(r, "Quebra visual", true).connect_toggled({
+            let code = code.clone();
+            move |w| {
+                code.set_wrap_mode(if w.is_active() {
+                    gtk::WrapMode::WordChar
+                } else {
+                    gtk::WrapMode::None
+                })
+            }
+        });
+    });
     dirty.set(override_draft.is_some());
     let changed = dirty.clone();
     status.set_wrap(false);
@@ -729,6 +791,17 @@ fn editor(u: &Ui, s: Option<Script>, override_draft: Option<Draft>, seed: Option
         let bash = buf.text(&buf.start_iter(), &buf.end_iter(), true);
         authorship.set_text(&caption(&draft_author(&source.borrow(), &bash)));
     });
+    let notice = label(&b, "");
+    notice.add_css_class("notice");
+    let destination_notice = move |dest: &gtk::DropDown| {
+        notice.set_text(match dest.selected() {
+            1 => "O script será executado no ambiente atual.\nConfira o destino antes de revisar a instalação.",
+            2 => "O script será executado no Distrobox.\nConfira a caixa antes de revisar a instalação.",
+            _ => "Escolha o destino antes de revisar a instalação.",
+        });
+    };
+    destination_notice(&form.dest);
+    form.dest.connect_selected_notify(destination_notice);
     let controls = row();
     controls.append(&save);
     b.actions().add_css_class("editor-actions");

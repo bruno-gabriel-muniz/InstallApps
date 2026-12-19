@@ -51,6 +51,15 @@ def key(name):
 def type_text(value):
     x("type","--delay","2","--",value)
 
+def paste_text(clipboard,sample):
+    clipboard.set(sample)
+    key("ctrl+v")
+    def pasted():
+        while GLib.MainContext.default().iteration(False):
+            pass
+        return focused().queryText().getText(0,-1)==sample
+    wait(pasted)
+
 def launch():
     global app,window
     app=subprocess.Popen([os.environ["INSTALLAPPS_BIN"]],cwd=os.environ["XDG_RUNTIME_DIR"],start_new_session=True)
@@ -284,13 +293,7 @@ def main():
     assert wait(received)==[expected]
     go("Colar ou digitar resposta")
     sample="printf '%s\\n' 'Exemplo concluído'"
-    clipboard.set(sample)
-    key("ctrl+v")
-    def pasted():
-        while GLib.MainContext.default().iteration(False):
-            pass
-        return focused().queryText().getText(0,-1)==sample
-    wait(pasted)
+    paste_text(clipboard,sample)
     key("alt+Left")
     seen("Continuar editando")
     assert not any(w.name=="Salvar" for w in all_nodes())
@@ -1191,6 +1194,12 @@ def matrix(state,theme,control,side=False):
             assert left<=a and a+c<=left+w and c>0 and d>0,(control,(left,w),(a,c))
             if width<860:
                 seen("Menu")
+        if state!="01":
+            area="Área contextual" if side else "Área principal"
+            _,top,_,height_px=bounds(area)
+            _,y,_,button_height=bounds(control,"push button")
+            assert top<=y and y+button_height<=top+height_px,(area,control,width,height,y)
+            assert top+height_px-y-button_height<24,(area,control,width,height,y)
         if os.getenv("CAPTURE"):
             time.sleep(.2)
             capture(window,f"v03-{state}-{theme}-{width}")
@@ -1212,6 +1221,7 @@ def compact_search(field,query,result):
 
 def gui_v03():
     launch()
+    clipboard=Gdk.Display.open(os.environ["DISPLAY"]).get_clipboard()
     seen("Criar perfil")
     type_text("Bruno")
     press("Criar perfil")
@@ -1298,10 +1308,34 @@ def gui_v03():
         key("alt+2")
         press("Editar")
         seen("Arquivar…")
+        seen("Bash · UTF-8")
+        contains("O script será executado no ambiente atual.")
+        if theme=="grafite":
+            mark("Quebra visual")
+            key("ctrl+Return")
+            wait(lambda:any(w.name in {"Salvar e revisar","Confirmar instalação…"} for w in all_nodes()))
+            assert not any(w.name=="Salvar e revisar" for w in all_nodes())
+            seen("Confirmar instalação…")
+            key("alt+Left")
+            seen("Arquivar…")
+            mark("Quebra visual")
+        code=go("Escrever código Bash")
+        key("ctrl+a")
+        sample=("#!/usr/bin/env bash\nset -euo pipefail\n\n"
+                "# Conferir o ambiente\n"
+                "if command -v bash >/dev/null; then\n"
+                "    printf '%s\\n' 'Bash disponível'\n"
+                "else\n"
+                "    exit 1\n"
+                "fi\n\n"
+                "# Exemplo de revisão\n"
+                "printf '%s\\n' 'Concluído'")
+        paste_text(clipboard,sample)
         go("Comandos necessários")
         type_text("bash")
         seen("Rascunho alterado")
         editor_navigation("Editar script")
+        assert code.queryText().getText(0,-1)==sample
         go("Comandos necessários")
         matrix("04",theme,"Salvar versão")
         size(640,480)
@@ -1328,6 +1362,7 @@ def gui_v03():
         go("Nome")
         type_text("Pendente")
         select("Destino de execução",2)
+        contains("O script será executado no Distrobox.")
         go("Escrever código Bash")
         type_text("echo teste")
         press("Criar caixa…")

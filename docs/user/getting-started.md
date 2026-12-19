@@ -23,6 +23,8 @@ Vamos salvar uma versão, conferir o comando que será executado e encontrar a s
 
 No editor, **Voltar** fica no topo. **Salvar versão** permanece ao pé do formulário e **Revisar instalação** ao pé do código, mesmo ao rolar. Se houver alterações, confirme o salvamento para revisar a nova versão. Ao editar um item salvo, **Arquivar…** pede confirmação e conserva o histórico.
 
+Os números à esquerda do código acompanham as linhas do script e ficam fora do texto copiado. **Quebra visual** permite ler linhas longas sem alterar o conteúdo. Se apenas essa opção mudar, **Ctrl+Enter** ainda abre a revisão da versão salva sem pedir outra gravação.
+
 Em uma janela estreita, **Ctrl+Shift+P** alterna entre o formulário e o painel de código. **F1** abre a ajuda. Veja também a [lista de atalhos](../development/interfaces.md#atalhos).
 
 ## Revisar e executar
