@@ -38,19 +38,22 @@ Em uma janela estreita, **Ctrl+Shift+P** alterna entre o formulário e o painel 
 
 ## Explorar aplicativos
 
-Abra **Explorar** com **Alt+8** e digite parte do nome, da descrição ou do ID de um script do perfil. A busca funciona sem rede, desde a primeira letra e mesmo sem acentos. Use os filtros de origem e disponibilidade para separar versões salvas de novos rascunhos. Com **Ctrl+F**, volte à busca. Use as setas e **Enter** para abrir os detalhes. **Esc** fecha os detalhes e depois limpa a pesquisa.
+Abra **Explorar** com **Alt+8**. Digite parte do nome, descrição ou ID para buscar no catálogo Flatpak local e na biblioteca do perfil. A busca é incremental, funciona sem rede e ignora acentos. Use os filtros de origem e disponibilidade. A lista distingue aplicativos encontrados, alternativas e scripts da biblioteca. Com **Ctrl+F**, volte à busca. Use as setas e **Enter** para abrir os detalhes. **Esc** fecha a ficha e depois limpa a pesquisa.
 
-Em janela estreita, a ficha ocupa o lugar dos resultados. Use **Esc** para voltar ao item selecionado. Ao alterar a busca ou os filtros, a ficha anterior fecha mesmo que esteja oculta. Essa regra também vale para a busca de distribuições.
+**Atualizar catálogo** consulta os remotos Flatpak de usuário elegíveis. Você pode cancelar a consulta e tentar novamente. A tela mostra a idade dos metadados e indica quando estão desatualizados. Se a atualização estiver indisponível, use o índice local que ainda estiver válido. A busca na biblioteca continua disponível mesmo sem Flatpak ou metadados.
+
+Em janela estreita, a ficha ocupa o lugar dos resultados. Use **Esc** para voltar ao item selecionado. Mudar a busca ou os filtros fecha a ficha anterior.
 
 Em **Como deseja instalar?**, escolha um método e clique em **Preparar instalação**.
 
-- **Script da biblioteca** abre a revisão da versão salva do item selecionado. Confira o destino e o código antes de autorizar.
-- **Escrever um script** abre um rascunho com o nome preenchido. Se já existe um script com esse nome, escolha outro nome para a nova entrada ou edite o original em Scripts.
-- **Pedir à IA** abre um objetivo editável. Você ainda escolhe o agente e os dados que deseja compartilhar.
+- **Flatpak de usuário** confere o remoto e a referência do pacote e abre um rascunho Bash editável para o **Ambiente atual**. A configuração do remoto pode mudar após o preparo. Confira-a na revisão antes de autorizar. Salvar e executar são ações independentes.
+- **Script da biblioteca** abre a revisão da versão salva do script selecionado.
+- **Escrever um script** abre um rascunho com o nome preenchido.
+- **Pedir à IA** abre um objetivo editável. Você escolhe o agente e os dados que deseja compartilhar.
 
-Se o nome não estiver na biblioteca, use **Criar a partir da pesquisa**. A pesquisa livre serve para começar um rascunho. Mesmo com Flatpak detectado, esta versão ainda não consulta os catálogos de pacotes. Preparar mantém o controle com você sobre o que salvar, enviar e executar.
+Use **Criar a partir da pesquisa** para iniciar um rascunho livre.
 
-Em **F1**, abra **Buscar aplicativos** e siga **Leia também · Preparar instalação** para consultar os métodos. Para criar uma caixa, abra **Buscar distribuição e versão** e siga o link para **Inserir referência manual**.
+Em **F1**, abra **Buscar aplicativos** e siga **Leia também · Preparar instalação** para consultar os métodos.
 
 ## Operações dos novos scripts
 
@@ -93,9 +96,11 @@ A cópia é texto sem criptografia e pode incluir segredos escritos no código o
 - Para fixar uma caixa em um script, use **Escolher caixa exclusiva** no editor. **Usar preferida** remove o vínculo ao salvar. Alterar apenas o vínculo mantém a versão do código.
 - Para criar uma caixa, abra **Criar caixa…** no editor com destino Distrobox ou em **Minha máquina**. Dê um nome e procure uma distribuição por nome e versão, por exemplo `Ubuntu 24.04`. Confira a origem e use **Informações avançadas** para copiar a referência.
 
-Uma tag como `:24.04` pode mudar. O seletor distingue imagens da distribuição, variantes Toolbox e imagens da comunidade. Ele ainda não consulta o registro para verificar a arquitetura e fixar o digest. Por isso, as ações de verificação e revisão da tag ficam indisponíveis.
+O seletor oferece Ubuntu 24.04 e 22.04, Ubuntu Toolbox 24.04 e Debian Toolbox 13 e 12. Escolha a distribuição e a versão e selecione **Verificar imagem**. A consulta verifica metadados para a arquitetura local. Use **Informações avançadas** para conferir a referência e o digest. Você pode cancelar a consulta ou selecionar outra imagem.
 
-Se tiver o digest publicado pelo fornecedor para a sua arquitetura, use **Inserir referência manual** e informe `registro/repositório@sha256:` seguido dos 64 dígitos hexadecimais minúsculos. Remova a tag antes de acrescentar o digest. Em **Revisar criação**, compare a referência completa, o download, o espaço e os compartilhamentos. A autorização vale só para a criação. **Usar no rascunho** ainda exige salvar.
+Se já tiver o digest publicado pelo fornecedor para sua arquitetura, use **Inserir referência manual** e informe `registro/repositório@sha256:` seguido dos 64 dígitos hexadecimais minúsculos. Em **Revisar criação**, confira a referência fixada pelo digest, o download, o espaço e os compartilhamentos. A criação só ocorre após autorização explícita. **Usar no rascunho** ainda exige salvar.
+
+Em **F1**, abra **Buscar distribuição e versão** para consultar a verificação e a entrada manual.
 
 A caixa nova fica parada. Inicialize-a manualmente com [distrobox enter](https://distrobox.it/usage/distrobox-enter/) e mantenha-a ativa para verificar e executar. Use **Usar ambiente escolhido** no editor para conferir a distribuição e a arquitetura. Em caso de falha, veja o [diagnóstico](troubleshooting.md).
 

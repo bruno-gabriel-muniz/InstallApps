@@ -1,5 +1,5 @@
-//! Busca exclusivamente nos dados já abertos pela fachada. Uma consulta
-//! livre é uma intenção de escrita, nunca um pacote ou um vínculo inferido.
+//! Busca local no catálogo e na biblioteca do perfil. A consulta livre
+//! inicia escrita sem inferir um pacote ou vínculo com scripts.
 use super::*;
 
 pub(super) fn normalize(text: &str) -> String {
@@ -37,6 +37,120 @@ fn draft_name(name: &str) -> bool {
     !name.is_empty() && name.chars().count() <= 80 && !name.chars().any(char::is_control)
 }
 
+struct CatalogIndex {
+    catalog: AppCatalog,
+    names: Vec<Index>,
+    aliases: Vec<Vec<String>>,
+    keys: std::collections::HashMap<String, usize>,
+}
+
+impl CatalogIndex {
+    fn new(catalog: AppCatalog) -> Self {
+        let mut names = vec![];
+        let mut aliases = vec![];
+        let mut keys = std::collections::HashMap::new();
+        for (i, app) in catalog.entries.iter().enumerate() {
+            keys.insert(app.key.clone(), i);
+            names.push(Index {
+                name: normalize(&app.name),
+                id: app
+                    .package
+                    .as_ref()
+                    .map_or_else(|| normalize(&app.key), |r| normalize(&r.app_id)),
+                description: normalize(&app.summary),
+            });
+            aliases.push(app.aliases.iter().map(|a| normalize(a)).collect());
+        }
+        Self {
+            catalog,
+            names,
+            aliases,
+            keys,
+        }
+    }
+    fn matches(&self, query: &str) -> Vec<(u8, usize)> {
+        let mut ranked = std::collections::HashMap::new();
+        if query.is_empty() {
+            return vec![];
+        }
+        for (i, name) in self.names.iter().enumerate() {
+            let alias = self.aliases[i]
+                .iter()
+                .filter_map(|a| {
+                    if a == query {
+                        Some(0)
+                    } else if a.starts_with(query) {
+                        Some(1)
+                    } else if a.contains(query) {
+                        Some(2)
+                    } else {
+                        None
+                    }
+                })
+                .min();
+            if let Some(rank) = name.rank(query).into_iter().chain(alias).min() {
+                ranked.insert(i, rank);
+                if rank <= 1 {
+                    for key in &self.catalog.entries[i].related {
+                        if let Some(index) = self.keys.get(key) {
+                            ranked.entry(*index).or_insert(4);
+                        }
+                    }
+                }
+            }
+        }
+        let mut found = ranked
+            .into_iter()
+            .map(|(i, rank)| (rank, i))
+            .collect::<Vec<_>>();
+        found.sort_unstable_by_key(|(rank, i)| {
+            (*rank, &self.names[*i].name, &self.catalog.entries[*i].key)
+        });
+        found
+    }
+}
+
+fn catalog_status(state: &CatalogState) -> &'static str {
+    match state {
+        CatalogState::Ready => "Catálogo de pacotes local disponível.",
+        CatalogState::NoFlatpak => {
+            "Catálogo de pacotes indisponível. Flatpak não encontrado neste ambiente."
+        }
+        CatalogState::NoUserRemote => {
+            "Nenhum remoto Flatpak de usuário elegível. Configure um remoto no Flatpak para consultar aplicativos."
+        }
+        CatalogState::NoMetadata => {
+            "O catálogo de pacotes não tem metadados locais. Atualize o catálogo para obter os dados."
+        }
+        CatalogState::Offline => {
+            "Atualização indisponível · modo offline. A pesquisa usa os metadados locais disponíveis."
+        }
+    }
+}
+
+fn metadata_age(catalog: &AppCatalog, now: i64) -> String {
+    if !matches!(catalog.state, CatalogState::Ready | CatalogState::Offline) {
+        return String::new();
+    }
+    match catalog
+        .updated_utc
+        .and_then(|date| now.checked_sub(date))
+        .filter(|age| *age >= 0)
+    {
+        Some(age) => {
+            let freshness = if age > 86_400 {
+                " · dados desatualizados"
+            } else {
+                ""
+            };
+            format!("Metadados há {} h{}.", age / 3_600, freshness)
+        }
+        None => "Idade dos metadados desconhecida · dados possivelmente desatualizados.".into(),
+    }
+}
+
+const RESULT_PAGE: usize = 40;
+
 pub(super) fn show(u: &Ui) {
     let page = u.page("Explorar aplicativos", "");
     let search = search_field(&page, "Buscar aplicativos");
@@ -52,17 +166,31 @@ pub(super) fn show(u: &Ui) {
     };
     let source = filter(
         "Origem",
-        &["Todas as fontes", "Biblioteca", "Pesquisa livre"],
+        &[
+            "Todas as fontes",
+            "Biblioteca",
+            "Pesquisa livre",
+            "Catálogo de aplicativos",
+        ],
     );
     let available = filter(
         "Disponibilidade",
-        &["Disponibilidade", "Versão salva", "Novo rascunho"],
+        &[
+            "Disponibilidade",
+            "Versão salva",
+            "Novo rascunho",
+            "Pacote Flatpak",
+        ],
     );
     let list = col();
     list.set_margin_top(20);
     page.append(&list);
-    let heading = label(&list, "Na sua biblioteca");
-    heading.add_css_class("brand");
+    let apps_title = label(&list, "Aplicativos");
+    apps_title.add_css_class("brand");
+    let alternatives = label(&list, "Alternativas relacionadas");
+    alternatives.add_css_class("brand");
+    let library_title = label(&list, "Na sua biblioteca");
+    library_title.add_css_class("brand");
     let mut entries = vec![];
     for script in &u.data().scripts {
         let d = &script.head.content;
@@ -71,7 +199,7 @@ pub(super) fn show(u: &Ui) {
             &d.name,
             &format!("Script local · {}", target(d.target.destination)),
         );
-        methods(u, &side, Some(script), &search);
+        methods(u, &side, &item, Some(script), None, &search);
         let index = Index {
             name: normalize(&d.name),
             id: script.id.to_string(),
@@ -79,75 +207,268 @@ pub(super) fn show(u: &Ui) {
         };
         entries.push((index, item));
     }
-    let empty = label(&list, "Nenhum script encontrado com esses filtros.");
     let (new, side) = u.result(
         &list,
         "Criar a partir da pesquisa",
         "Escolha entre escrita manual e pedido à IA.",
     );
-    methods(u, &side, None, &search);
-    let flatpak = if u.data().host.managers.iter().any(|m| m == "flatpak") {
-        "Flatpak detectado. O catálogo de pacotes está indisponível nesta versão."
-    } else {
-        "Flatpak não detectado neste ambiente. O catálogo de pacotes está indisponível nesta versão."
-    };
-    label(
-        &page,
-        &format!("{flatpak} A busca na biblioteca funciona sem rede."),
-    )
-    .add_css_class("muted");
-    let (field, origin, availability) = (
-        search.downgrade(),
-        source.downgrade(),
-        available.downgrade(),
-    );
-    let ui = u.clone();
+    methods(u, &side, &new, None, None, &search);
+    let empty = label(&page, "");
+    let more = compact("Mostrar mais aplicativos");
+    page.append(&more);
+    let status = label(page.actions(), "");
+    status.add_css_class("muted");
+    let age = label(page.actions(), "");
+    age.add_css_class("muted");
+    age.set_visible(false);
+    let refresh = compact("Atualizar catálogo");
+    let retry = compact("Tentar leitura local novamente");
+    let cancel = compact("Cancelar consulta do catálogo");
+    for control in [&refresh, &retry, &cancel] {
+        page.actions().append(control);
+    }
+    let index = Rc::new(RefCell::new(None::<CatalogIndex>));
+    let app_buttons = Rc::new(RefCell::new(Vec::<Button>::new()));
+    let limit = Rc::new(Cell::new(RESULT_PAGE));
     navigate(&search, &list);
-    let update = Rc::new(move || {
-        let (Some(search), Some(source), Some(available)) =
-            (field.upgrade(), origin.upgrade(), availability.upgrade())
-        else {
-            return;
-        };
-        ui.clear_selection();
-        let query = normalize(&search.text());
-        let library = source.selected() != 2 && available.selected() != 2;
-        let mut matches = vec![];
-        for (index, button) in &entries {
-            let rank = index.rank(&query).filter(|_| library);
-            button.set_visible(rank.is_some());
-            if let Some(rank) = rank {
-                matches.push((rank, &index.name, button));
+    let update = Rc::new({
+        let (field, origin, availability, more) = (
+            search.downgrade(),
+            source.downgrade(),
+            available.downgrade(),
+            more.downgrade(),
+        );
+        let (ui, index, limit) = (u.clone(), index.clone(), limit.clone());
+        move || {
+            let (Some(search), Some(source), Some(available), Some(more)) = (
+                field.upgrade(),
+                origin.upgrade(),
+                availability.upgrade(),
+                more.upgrade(),
+            ) else {
+                return;
+            };
+            ui.remove_results(&list, &app_buttons.take());
+            let query = normalize(&search.text());
+            let library = source.selected() < 2 && available.selected() < 2;
+            let mut scripts = vec![];
+            for (index, button) in &entries {
+                let rank = index.rank(&query).filter(|_| library);
+                button.set_visible(rank.is_some());
+                if let Some(rank) = rank {
+                    scripts.push((rank, &index.name, button));
+                }
             }
+            scripts.sort_by_key(|(rank, name, _)| (*rank, *name));
+            for (_, _, button) in scripts.iter().rev() {
+                list.reorder_child_after(*button, Some(&library_title));
+            }
+            let mut app_count = 0;
+            let mut direct = false;
+            let mut related = false;
+            let mut exact = scripts.first().is_some_and(|m| m.0 == 0);
+            if let Some(index) = index.borrow().as_ref()
+                && matches!(source.selected(), 0 | 3)
+                && available.selected() != 1
+            {
+                let mut last_app = apps_title.clone().upcast::<gtk::Widget>();
+                let mut last_related = alternatives.clone().upcast::<gtk::Widget>();
+                for (rank, i) in index.matches(&query) {
+                    let app = &index.catalog.entries[i];
+                    if available.selected() == 3 && app.package.is_none() {
+                        continue;
+                    }
+                    app_count += 1;
+                    exact |= rank == 0;
+                    if app_count > limit.get() {
+                        continue;
+                    }
+                    let source = app.package.as_ref().map_or_else(
+                        || app.source.clone(),
+                        |r| format!("Flatpak · {} · {} / {}", r.remote.name, r.arch, r.branch),
+                    );
+                    let (button, side) = ui.result(&list, &app.name, &source);
+                    methods(&ui, &side, &button, None, Some(app), &search);
+                    let last = if rank == 4 {
+                        related = true;
+                        &mut last_related
+                    } else {
+                        direct = true;
+                        &mut last_app
+                    };
+                    list.reorder_child_after(&button, Some(&*last));
+                    *last = button.clone().upcast();
+                    app_buttons.borrow_mut().push(button);
+                }
+            }
+            let valid = draft_name(search.text().trim());
+            let free = matches!(source.selected(), 0 | 2)
+                && matches!(available.selected(), 0 | 2)
+                && valid
+                && !query.is_empty()
+                && !exact;
+            new.set_visible(free);
+            side.identify(search.text().trim());
+            library_title.set_visible(!scripts.is_empty());
+            apps_title.set_visible(direct);
+            alternatives.set_visible(related);
+            more.set_visible(app_count > limit.get());
+            empty.set_visible(app_count == 0 && scripts.is_empty() && (!free || library));
+            empty.set_text(if !valid && !query.is_empty() {
+                "Use um nome de até 80 caracteres sem controles para criar um rascunho."
+            } else if query.is_empty() {
+                "Digite para pesquisar aplicativos ou scripts."
+            } else if source.selected() == 1 {
+                "Nenhum script encontrado com esses filtros."
+            } else {
+                "Nenhum resultado encontrado com esses filtros."
+            });
         }
-        matches.sort_by_key(|(rank, name, _)| (*rank, *name));
-        for (_, _, button) in matches.iter().rev() {
-            list.reorder_child_after(*button, Some(&heading));
-        }
-        let valid = draft_name(search.text().trim());
-        let free = source.selected() != 1
-            && available.selected() != 1
-            && valid
-            && !query.is_empty()
-            && matches.first().is_none_or(|m| m.0 != 0);
-        new.set_visible(free);
-        side.identify(search.text().trim());
-        heading.set_visible(!matches.is_empty());
-        empty.set_visible(matches.is_empty() && (library || !free));
-        empty.set_text(if !valid && !query.is_empty() {
-            "Use um nome de até 80 caracteres sem controles para criar um rascunho."
-        } else if !library && query.is_empty() {
-            "Digite um nome para começar um rascunho."
-        } else {
-            "Nenhum script encontrado com esses filtros."
-        });
     });
     update();
-    let refresh = update.clone();
-    source.connect_selected_notify(move |_| refresh());
-    let refresh = update.clone();
-    available.connect_selected_notify(move |_| refresh());
-    search.connect_changed(move |_| update());
+    let filter = Rc::new({
+        let (u, update, limit) = (u.clone(), update.clone(), limit.clone());
+        move || {
+            u.clear_selection();
+            limit.set(RESULT_PAGE);
+            update();
+        }
+    });
+    source.connect_selected_notify({
+        let filter = filter.clone();
+        move |_| filter()
+    });
+    available.connect_selected_notify({
+        let filter = filter.clone();
+        move |_| filter()
+    });
+    search.connect_changed(move |_| filter());
+    more.connect_clicked({
+        let update = update.clone();
+        move |_| {
+            limit.set(limit.get().saturating_add(RESULT_PAGE));
+            update();
+        }
+    });
+
+    let query = Query::default();
+    let waiting = Rc::new({
+        let refresh = refresh.downgrade();
+        let retry = retry.downgrade();
+        let cancel = cancel.downgrade();
+        move |pending: bool, local_retry: bool| {
+            if let (Some(refresh), Some(retry), Some(cancel)) =
+                (refresh.upgrade(), retry.upgrade(), cancel.upgrade())
+            {
+                let focus = refresh.has_focus() || retry.has_focus() || cancel.has_focus();
+                refresh.set_sensitive(!pending);
+                retry.set_visible(!pending && local_retry);
+                cancel.set_visible(pending);
+                if focus {
+                    if pending {
+                        cancel.grab_focus();
+                    } else {
+                        refresh.grab_focus();
+                    }
+                }
+            }
+        }
+    });
+    let stopped = Rc::new({
+        let (status, index, query, waiting) = (
+            status.clone(),
+            index.clone(),
+            query.clone(),
+            waiting.clone(),
+        );
+        move |message: &str| {
+            query.cancel();
+            waiting(false, index.borrow().is_none());
+            status.set_text(message);
+        }
+    });
+    page.root.connect_map({
+        let (query, stopped) = (query.clone(), stopped.clone());
+        move |_| {
+            if query.interrupted() {
+                stopped("Consulta do catálogo interrompida. Os resultados locais continuam disponíveis.");
+            }
+        }
+    });
+    cancel.connect_clicked({
+        let refresh = refresh.downgrade();
+        move |_| {
+            stopped("Consulta do catálogo cancelada. Os resultados locais continuam disponíveis.");
+            if let Some(refresh) = refresh.upgrade() {
+                refresh.grab_focus();
+            }
+        }
+    });
+    let profile = u.data().profile.id;
+    let read = Rc::new({
+        let u = u.clone();
+        move |mode| {
+            let token = query.start(&u);
+            let worker = token.clone();
+            waiting(true, false);
+            status.set_text(match mode {
+                CatalogMode::Local => "Lendo catálogo de pacotes local…",
+                CatalogMode::Refresh => {
+                    "Atualizando catálogo de pacotes… A pesquisa local continua disponível."
+                }
+            });
+            let (query, index, update, status, age, waiting) = (
+                query.clone(),
+                index.clone(),
+                update.clone(),
+                status.clone(),
+                age.clone(),
+                waiting.clone(),
+            );
+            u.task(
+                move |api| Ok(api.apps(profile, mode, &worker).map(CatalogIndex::new)),
+                move |_, value| {
+                    if !query.finish(&token) {
+                        return;
+                    }
+                    match value {
+                        Ok(value) => {
+                            let now = glib::DateTime::now_utc().map_or(0, |t| t.to_unix());
+                            status.set_text(catalog_status(&value.catalog.state));
+                            let metadata = metadata_age(&value.catalog, now);
+                            age.set_text(&metadata);
+                            age.set_visible(!metadata.is_empty());
+                            let changed = index
+                                .borrow()
+                                .as_ref()
+                                .is_none_or(|old| old.catalog.entries != value.catalog.entries);
+                            index.replace(Some(value));
+                            if changed {
+                                update();
+                            }
+                            waiting(false, false);
+                        }
+                        Err(e) => {
+                            status.set_text(&format!(
+                                "Falha no catálogo de pacotes. {} Tente novamente.",
+                                e.message
+                            ));
+                            waiting(false, mode == CatalogMode::Local);
+                        }
+                    }
+                },
+            );
+        }
+    });
+    refresh.connect_clicked({
+        let read = read.clone();
+        move |_| read(CatalogMode::Refresh)
+    });
+    retry.connect_clicked({
+        let read = read.clone();
+        move |_| read(CatalogMode::Local)
+    });
+    read(CatalogMode::Local);
     search.grab_focus();
 }
 
@@ -219,7 +540,14 @@ pub(super) fn navigate(search: &Entry, list: &Panel) {
     }
 }
 
-fn methods(u: &Ui, side: &workspace::Page, script: Option<&Script>, search: &Entry) {
+fn methods(
+    u: &Ui,
+    side: &workspace::Page,
+    item: &Button,
+    script: Option<&Script>,
+    app: Option<&AppEntry>,
+    search: &Entry,
+) {
     let data = u.data();
     side.set_margin_top(24);
     side.actions().set_margin_start(12);
@@ -250,6 +578,26 @@ fn methods(u: &Ui, side: &workspace::Page, script: Option<&Script>, search: &Ent
         ] {
             attribute(&info, key, &value);
         }
+    } else if let Some(app) = app {
+        if !app.summary.is_empty() {
+            label(&info, &app.summary);
+        }
+        attribute(&info, "Fonte", &app.source);
+        if let Some(package) = &app.package {
+            attribute(&info, "ID Flatpak", &package.app_id);
+            attribute(&info, "Remoto", &package.remote.name);
+            attribute(
+                &info,
+                "Arquitetura / ramo",
+                &format!("{} / {}", package.arch, package.branch),
+            );
+        }
+        if let Some(maintainer) = &app.maintainer {
+            attribute(&info, "Mantenedor", maintainer);
+        }
+        if let Some(version) = &app.version {
+            attribute(&info, "Versão", version);
+        }
     } else {
         label(&info, "Pesquisa livre · Nenhum pacote foi identificado.");
     }
@@ -276,6 +624,13 @@ fn methods(u: &Ui, side: &workspace::Page, script: Option<&Script>, search: &Ent
             &format!("Revisar a versão salva de {}.", s.head.content.name),
         )
     });
+    let package = app.and_then(|a| a.package.clone());
+    let flatpak = package.as_ref().map(|_| {
+        method(
+            "Flatpak de usuário",
+            "Preparar um script Bash para o ambiente atual.",
+        )
+    });
     let ask = method(
         "Pedir à IA",
         "Revisar o pedido antes de compartilhar dados.",
@@ -291,21 +646,130 @@ fn methods(u: &Ui, side: &workspace::Page, script: Option<&Script>, search: &Ent
     let message = label(side, "");
     message.set_margin_top(6);
     message.add_css_class("notice");
-    let script_name = script.map(|s| s.head.content.name.clone());
+    let result_name = script
+        .map(|s| s.head.content.name.clone())
+        .or_else(|| app.map(|a| a.name.chars().take(80).collect()));
     let id = script.map(|s| s.id);
     let search = search.downgrade();
-    primary(
-        side.actions(),
-        "Preparar instalação",
-        cb!(u,saved,ask=>{
-            if let Some(id)=id && saved.as_ref().is_some_and(|w|w.is_active()){
-                review::plan(&u,vec![id]);
-            }else if let Some(search)=search.upgrade(){
-                let name=script_name.clone().unwrap_or_else(||search.text().trim().to_owned());
-                editor::prepare(&u,&name,ask.is_active());
+    let prepare = compact("Preparar instalação");
+    prepare.add_css_class("primary");
+    side.actions().append(&prepare);
+    let cancel = compact("Cancelar preparo Flatpak");
+    cancel.set_visible(false);
+    side.actions().append(&cancel);
+    let feedback = label(side, "");
+    feedback.set_visible(false);
+    feedback.add_css_class("notice");
+    let query = Query::default();
+    let idle = Rc::new({
+        let (prepare, cancel, feedback) =
+            (prepare.downgrade(), cancel.downgrade(), feedback.clone());
+        let query = query.clone();
+        move |text: &str| {
+            query.cancel();
+            feedback.set_text(text);
+            feedback.set_visible(!text.is_empty());
+            if let Some(cancel) = cancel.upgrade() {
+                cancel.set_visible(false);
             }
-        }),
-    );
+            if let Some(prepare) = prepare.upgrade() {
+                prepare.set_sensitive(true);
+            }
+        }
+    });
+    cancel.connect_clicked({
+        let (idle, prepare) = (idle.clone(), prepare.downgrade());
+        move |_| {
+            idle("Preparo Flatpak cancelado.");
+            if let Some(prepare) = prepare.upgrade() {
+                prepare.grab_focus();
+            }
+        }
+    });
+    item.connect_css_classes_notify({
+        let idle = idle.clone();
+        move |w| {
+            if !w.has_css_class("selected") {
+                idle("");
+            }
+        }
+    });
+    side.root.connect_map({
+        let (idle, query) = (idle.clone(), query.clone());
+        move |_| {
+            if query.interrupted() {
+                idle("Preparo interrompido. Tente novamente.");
+            }
+        }
+    });
+    let profile = data.profile.id;
+    prepare.connect_clicked({
+        let (u, ask, saved, flatpak, idle) = (
+            u.clone(),
+            ask.clone(),
+            saved.clone(),
+            flatpak.clone(),
+            idle.clone(),
+        );
+        let cancel = cancel.downgrade();
+        move |prepare| {
+            if let Some(id) = id
+                && saved.as_ref().is_some_and(|w| w.is_active())
+            {
+                review::plan(&u, vec![id]);
+            } else if let Some(package) = package.clone()
+                && flatpak.as_ref().is_some_and(|w| w.is_active())
+            {
+                let token = query.start(&u);
+                let worker = token.clone();
+                prepare.set_sensitive(false);
+                feedback.set_text("Conferindo remoto e referência Flatpak…");
+                feedback.set_visible(true);
+                if let Some(cancel) = cancel.upgrade() {
+                    cancel.set_visible(true);
+                    cancel.grab_focus();
+                }
+                let (query, idle, prepare) = (query.clone(), idle.clone(), prepare.downgrade());
+                u.task(
+                    move |api| Ok(api.prepare_flatpak(profile, &package, &worker)),
+                    move |u, result| {
+                        if !query.finish(&token) {
+                            return;
+                        }
+                        idle("");
+                        if let Some(prepare) = prepare.upgrade() {
+                            prepare.grab_focus();
+                        }
+                        match result {
+                            Ok(draft) => editor::edit(u, None, Some(draft)),
+                            Err(e) => idle(&format!(
+                                "Falha ao preparar Flatpak. {} Tente novamente.",
+                                e.message
+                            )),
+                        }
+                    },
+                );
+            } else if let Some(search) = search.upgrade() {
+                let name = result_name
+                    .clone()
+                    .unwrap_or_else(|| search.text().trim().to_owned());
+                editor::prepare(&u, &name, ask.is_active());
+            }
+        }
+    });
+    if let Some(flatpak) = &flatpak {
+        flatpak.set_group(Some(&ask));
+        let target = format!("Ambiente atual · {} · Flatpak de usuário", data.host.distro);
+        let (destination, message) = (destination.clone(), message.clone());
+        flatpak.connect_toggled(move |w| {
+            if w.is_active() {
+                destination.set_text(&target);
+                message.set_text("A origem é conferida no preparo. O remoto pode mudar antes da execução. Revise o Bash e o remoto antes de instalar.");
+            } else {
+                idle("");
+            }
+        });
+    }
     if let Some(s) = script {
         let target = match s.head.content.target.destination {
             Destination::Direct => format!("Ambiente atual · {}", data.host.distro),
@@ -348,7 +812,11 @@ fn methods(u: &Ui, side: &workspace::Page, script: Option<&Script>, search: &Ent
             }
         });
     }
-    saved.as_ref().unwrap_or(&manual).set_active(true);
+    saved
+        .as_ref()
+        .or(flatpak.as_ref())
+        .unwrap_or(&manual)
+        .set_active(true);
 }
 
 #[test]

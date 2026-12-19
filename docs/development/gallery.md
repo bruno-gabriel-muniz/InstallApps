@@ -9,13 +9,13 @@ A jornada gera 48 capturas em `docs/.gallery/v03-NN-tema-largura.png`. Cada esta
 | Modelo | Diferenças visíveis no GTK |
 |---|---|
 | [01 · Explorar](../prompts/gui-v0.3/01-explorar.svg) | Para Y, o perfil de teste mostra um script e a opção de criar um rascunho. A disponibilidade tem um seletor próprio. O painel direito fica vazio. |
-| [02 · Métodos](../prompts/gui-v0.3/02-metodos.svg) | VS Code é um script do perfil. A ficha identifica autoria, ID e versão Git. A pessoa pode revisar o script, pedir à IA ou escrever outro. Não há pacote Flatpak ou sugestões externas na v1.2. |
-| [03 · Distribuições](../prompts/gui-v0.3/03-distribuicoes.svg) | A seleção de Ubuntu 24.04 mostra o publicador e a tag copiável. A verificação online e a revisão por tag ficam indisponíveis. A entrada manual por digest permite avançar a D11. |
+| [02 · Métodos](../prompts/gui-v0.3/02-metodos.svg) | VS Code é um script do perfil na jornada principal da galeria. A ficha identifica autoria, ID e versão Git. O ensaio com catálogo simulado também mostra a ficha de um aplicativo externo com Flatpak, IA e escrita manual. |
+| [03 · Distribuições](../prompts/gui-v0.3/03-distribuicoes.svg) | A seleção de Ubuntu 24.04 mostra o publicador e a tag copiável antes da verificação. O ensaio simulado verifica metadados, apresenta o digest e confere a mesma referência na revisão D11. A entrada manual por digest continua disponível. |
 | [04 · Editor](../prompts/gui-v0.3/04-editor.svg) | A ficha inclui agente, autoria, versão base e controles de caixa. O painel de código mantém Fechar, Indentar e o controle de quebra visual. O teste usa Bash inofensivo. |
 
 Em Oceano a 1440 × 960, as duas áreas de 594 px começam em x=220 e x=826, com o topo em y=67, limite inferior em y=912 e separador das ações em y=846. A faixa de 12 px entre as áreas permaneceu livre nos dois tamanhos com colunas, nos três temas.
 
-A [proposta v1.3](contracts-v1.3-proposal.md) descreve os dados necessários para apresentar os estados externos ilustrados em 01–03. O logotipo, as cores, a fonte do sistema e o indicador de foco seguem a aplicação GTK.
+Os dados externos ilustrados em 01–03 vêm das operações [aprovadas na v1.3](contracts.md#explorar-s03-e-s18--operações-disponíveis). O logotipo, as cores, a fonte do sistema e o indicador de foco seguem a aplicação GTK.
 
 Na retomada de 19 de dezembro, a jornada conferiu as dimensões das 48 capturas e comparou os quatro estados em Oceano com os SVGs. A regressão de teclado abre uma ficha em Explorar e outra em S18, encolhe a janela para 800 × 600 com a busca em foco e confere que Esc preserva a consulta, fecha a ficha oculta e devolve o foco ao resultado.
 
@@ -55,16 +55,21 @@ Para a v0.3 use Bash, ImageMagick e `gdk-pixbuf-thumbnailer` com suporte a SVG. 
 
 ```bash
 INSTALLAPPS_GUI_V03=1 CAPTURE=1 ./scripts/test-e2e.sh
+CAPTURE=1 ./scripts/test-boxes.sh
 pares=()
 for svg in docs/prompts/gui-v0.3/*.svg; do
   numero=${svg##*/}
   numero=${numero%%-*}
   ref="docs/.gallery/v03-ref-$numero.png"
   gdk-pixbuf-thumbnailer -s 1440 "$svg" "$ref"
-  pares+=("$ref" "docs/.gallery/v03-$numero-oceano-1440.png")
+  prefixo=v03-fixture
+  if [[ $numero == 04 ]]; then prefixo=v03; fi
+  pares+=("$ref" "docs/.gallery/$prefixo-$numero-oceano-1440.png")
 done
 montage "${pares[@]}" -tile 2x4 -geometry 960x640+4+4 docs/.gallery/v03-comparacao.png
 ```
+
+A jornada simulada gera mais 36 capturas em `docs/.gallery/v03-fixture-*.png`. Ela usa o catálogo local da fixture em 01 e 02 e mostra a imagem com digest verificado em 03. A montagem usa o editor da jornada sem simulador em 04.
 
 Na raiz, em Linux com as [dependências de teste](testing.md#preparar-os-testes) e o comando `import` do ImageMagick, execute
 

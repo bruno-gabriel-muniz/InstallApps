@@ -37,7 +37,7 @@ A seleção de `--check` e `--uninstall` pela biblioteca exige incluir a operaç
 | S03 | `prepare_flatpak(profile, &selected, cancel)` | `Draft` editável para o destino direto e o Flatpak de usuário. |
 | S18 | `verify_image(profile, reference, cancel)` | `VerifiedImage` para o Linux da arquitetura local, com a referência completa em `pinned`. |
 
-Os workers devem descartar respostas de requisições canceladas ou substituídas. A fachada confere a geração do perfil depois das consultas bloqueantes. A ligação dessas ações aos controles da GUI fica para a etapa seguinte.
+Os workers devem descartar respostas de requisições canceladas ou substituídas. A fachada confere a geração do perfil depois das consultas bloqueantes. Os controles da GUI cancelam ou descartam operações substituídas quando a seleção ou a tela muda.
 
 ### Catálogo e preparo Flatpak
 

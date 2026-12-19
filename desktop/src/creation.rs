@@ -109,7 +109,7 @@ pub(super) fn open(u: &Ui, action: &'static str, done: impl Fn(&Ui, BoxInfo) + '
         let mut items = vec![];
         for image in *images {
             let (button, side) = u.result(&list, &image.title(), image.source);
-            details(&side, image);
+            details(u, &side, &button, &name, image, action, done.clone());
             items.push((button, image));
         }
         sections.push((title, items));
@@ -149,7 +149,15 @@ pub(super) fn open(u: &Ui, action: &'static str, done: impl Fn(&Ui, BoxInfo) + '
     name.grab_focus();
 }
 
-fn details(side: &workspace::Page, image: &Image) {
+fn details(
+    u: &Ui,
+    side: &workspace::Page,
+    selected: &Button,
+    name: &Entry,
+    image: &Image,
+    action: &'static str,
+    done: ReturnTo,
+) {
     side.set_margin_top(24);
     side.set_spacing(22);
     heading(side, "Imagem selecionada");
@@ -165,17 +173,26 @@ fn details(side: &workspace::Page, image: &Image) {
     let reference = image.reference;
     label(side, reference).add_css_class("image-reference");
     let verify = compact("Verificar imagem");
-    verify.set_sensitive(false);
     side.append(&verify);
-    label(side,"Imagem não verificada. Esta versão não consulta o registro OCI para confirmar o digest e a arquitetura. Para revisar, insira manualmente o digest publicado pelo fornecedor.").add_css_class("warning");
+    let feedback = label(side, "Imagem não verificada.");
+    feedback.add_css_class("notice");
     let advanced = gtk::Expander::new(Some("Informações avançadas"));
     advanced.set_halign(gtk::Align::Start);
     advanced.add_css_class("image-advanced");
     describe(&advanced, "Informações avançadas");
     let body = col();
-    label(&body, reference).set_selectable(true);
-    button(&body, "Copiar referência", move || copy(reference));
-    advanced.set_child(Some(&body));
+    let full_reference = label(&body, reference);
+    full_reference.set_selectable(true);
+    button(
+        &body,
+        "Copiar referência",
+        cb!(full_reference=>copy(&full_reference.text())),
+    );
+    advanced.connect_expanded_notify(move |advanced| {
+        // A navegação por Tab do GTK pode atravessar o filho sem GtkRoot
+        // quando o expansor está fechado.
+        advanced.set_child(advanced.is_expanded().then_some(&body));
+    });
     side.append(&advanced);
     label(
         side,
@@ -187,6 +204,190 @@ fn details(side: &workspace::Page, image: &Image) {
     review.set_sensitive(false);
     side.actions().set_margin_start(12);
     side.actions().append(&review);
+    let cancel = compact("Cancelar consulta da imagem");
+    cancel.set_visible(false);
+    side.actions().append(&cancel);
+    let form = Form {
+        name: name.clone(),
+        image: Entry::new(),
+        review: review.downgrade(),
+        cancel: compact("Cancelar criação"),
+        result: col(),
+        feedback,
+        action,
+        done,
+        return_steps: 1,
+        lock_during_creation: [
+            u.frames
+                .borrow()
+                .last()
+                .unwrap()
+                .root
+                .clone()
+                .upcast::<gtk::Widget>(),
+            side.header.clone().upcast(),
+            verify.clone().upcast(),
+        ]
+        .iter()
+        .map(gtk::Widget::downgrade)
+        .collect(),
+    };
+    form.cancel.set_visible(false);
+    side.actions().append(&form.cancel);
+    side.actions().append(&form.result);
+    form.connect_cancel(u);
+    let query = Query::default();
+    let reset = Rc::new({
+        let (verify, cancel, review) = (verify.downgrade(), cancel.downgrade(), review.downgrade());
+        let feedback = form.feedback.clone();
+        let pinned = form.image.clone();
+        let full_reference = full_reference.clone();
+        let query = query.clone();
+        move |message: &str| {
+            query.cancel();
+            pinned.set_text("");
+            full_reference.set_text(reference);
+            feedback.set_text(message);
+            if let (Some(verify), Some(cancel), Some(review)) =
+                (verify.upgrade(), cancel.upgrade(), review.upgrade())
+            {
+                verify.set_label("Verificar imagem");
+                verify.set_sensitive(true);
+                cancel.set_visible(false);
+                review.set_sensitive(false);
+            }
+        }
+    });
+    selected.connect_css_classes_notify({
+        let reset = reset.clone();
+        move |w| {
+            if !w.has_css_class("selected") {
+                reset("Imagem não verificada.");
+            }
+        }
+    });
+    name.connect_changed({
+        let reset = reset.clone();
+        move |_| reset("Imagem não verificada.")
+    });
+    side.root.connect_map({
+        let reset = reset.clone();
+        let query = query.clone();
+        move |_| {
+            if query.interrupted() {
+                reset("Consulta interrompida. Verifique novamente.");
+            }
+        }
+    });
+    cancel.connect_clicked({
+        let reset = reset.clone();
+        let verify = verify.downgrade();
+        move |_| {
+            reset("Consulta cancelada. Verifique novamente.");
+            if let Some(verify) = verify.upgrade() {
+                verify.grab_focus();
+            }
+        }
+    });
+    let profile = u.data().profile.id;
+    verify.connect_clicked({
+        let u = u.clone();
+        let query = query.clone();
+        let feedback = form.feedback.clone();
+        let pinned = form.image.clone();
+        let review = review.downgrade();
+        let cancel = cancel.downgrade();
+        move |verify| {
+            let token = query.start(&u);
+            let worker = token.clone();
+            pinned.set_text("");
+            full_reference.set_text(reference);
+            feedback.set_text("Verificando digest e arquitetura…");
+            verify.set_sensitive(false);
+            if let Some(review) = review.upgrade() {
+                review.set_sensitive(false);
+            }
+            if let Some(cancel) = cancel.upgrade() {
+                cancel.set_visible(true);
+                cancel.grab_focus();
+            }
+            let verify = verify.downgrade();
+            let (query, feedback, pinned, full_reference, review, cancel) = (
+                query.clone(),
+                feedback.clone(),
+                pinned.clone(),
+                full_reference.clone(),
+                review.clone(),
+                cancel.clone(),
+            );
+            u.task(
+                move |api| Ok(api.verify_image(profile, reference, &worker)),
+                move |_, result| {
+                    if !query.finish(&token) {
+                        return;
+                    }
+                    if let Some(cancel) = cancel.upgrade() {
+                        cancel.set_visible(false);
+                    }
+                    if let Some(verify) = verify.upgrade() {
+                        verify.set_sensitive(true);
+                        verify.grab_focus();
+                    }
+                    match result {
+                        Ok(image) => {
+                            pinned.set_text(&image.pinned);
+                            full_reference.set_text(&image.pinned);
+                            feedback
+                                .set_text(&format!("Imagem verificada · Linux / {}", image.arch));
+                            if let Some(verify) = verify.upgrade() {
+                                verify.set_label("Verificar novamente");
+                            }
+                            if let Some(review) = review.upgrade() {
+                                review.set_sensitive(true);
+                            }
+                        }
+                        Err(e) => feedback.set_text(&format!(
+                            "Falha ao verificar imagem. {} Tente novamente.",
+                            e.message
+                        )),
+                    }
+                },
+            );
+        }
+    });
+    review.connect_clicked({
+        let u = u.clone();
+        move |review| {
+            if form.image.text().is_empty() {
+                return;
+            }
+            let token = query.start(&u);
+            review.set_sensitive(false);
+            let form = form.clone();
+            let query = query.clone();
+            let verify = verify.downgrade();
+            if let Some(verify) = verify.upgrade() {
+                verify.set_sensitive(false);
+            }
+            let worker = token.clone();
+            form.clone().plan(&u, profile, worker, move |u, pending| {
+                if !query.finish(&token) {
+                    return;
+                }
+                if let Some(verify) = verify.upgrade() {
+                    verify.set_sensitive(true);
+                }
+                if let Some(review) = form.review.upgrade() {
+                    review.set_sensitive(true);
+                    review.grab_focus();
+                }
+                match pending {
+                    Ok(p) => form.confirm(u, p),
+                    Err(e) => form.feedback.set_text(&e.message),
+                }
+            });
+        }
+    });
 }
 
 fn manual(u: &Ui, original: &Entry, action: &'static str, done: ReturnTo) {
@@ -224,21 +425,15 @@ fn manual(u: &Ui, original: &Entry, action: &'static str, done: ReturnTo) {
         ),
         action,
         done,
+        return_steps: 2,
+        lock_during_creation: vec![],
     };
     review.add_css_class("primary");
     page.actions().append(&review);
     form.cancel.set_visible(false);
     page.actions().append(&form.cancel);
     page.actions().append(&form.result);
-    form.cancel.connect_clicked({
-        let u = u.clone();
-        move |_| {
-            if let Some(c) = u.cancel.borrow().as_ref() {
-                c.store(true, Ordering::Release);
-                u.say("Cancelando. Aguarde a verificação do estado local.")
-            }
-        }
-    });
+    form.connect_cancel(u);
     for entry in [&form.name, &form.image] {
         let (name, image, feedback) = (
             form.name.downgrade(),
@@ -266,8 +461,21 @@ struct Form {
     feedback: gtk::Label,
     action: &'static str,
     done: ReturnTo,
+    return_steps: usize,
+    lock_during_creation: Vec<glib::WeakRef<gtk::Widget>>,
 }
 impl Form {
+    fn connect_cancel(&self, u: &Ui) {
+        self.cancel.connect_clicked({
+            let u = u.clone();
+            move |_| {
+                if let Some(c) = u.cancel.borrow().as_ref() {
+                    c.store(true, Ordering::Release);
+                    u.say("Cancelando. Aguarde a verificação do estado local.")
+                }
+            }
+        });
+    }
     fn editable(&self, enabled: bool) {
         self.name.set_sensitive(enabled);
         self.image.set_sensitive(enabled);
@@ -279,33 +487,51 @@ impl Form {
         }
     }
     fn review(&self, u: &Ui, profile: Id) {
+        self.editable(false);
+        let form = self.clone();
+        let token = Query::default().start(u);
+        self.plan(u, profile, token, move |u, pending| {
+            form.editable(true);
+            match pending {
+                Ok(p) => form.confirm(u, p),
+                Err(e) => {
+                    form.feedback
+                        .set_text("Criação bloqueada. Confira os dados e revise novamente.");
+                    u.error(e);
+                    form.name.grab_focus();
+                }
+            }
+        });
+    }
+    fn plan(
+        &self,
+        u: &Ui,
+        profile: Id,
+        token: Arc<AtomicBool>,
+        done: impl FnOnce(&Ui, Result<Pending>) + 'static,
+    ) {
+        static BOX_PLANS: std::sync::Mutex<()> = std::sync::Mutex::new(());
         let spec = BoxSpec {
             name: self.name.text().into(),
             image: self.image.text().into(),
             runtime: "podman".into(),
         };
-        self.editable(false);
-        let form = self.clone();
         u.task(
             move |api| {
+                let _order = BOX_PLANS.lock().unwrap();
+                if token.load(Ordering::Acquire) {
+                    return Ok(Err(Failure {
+                        kind: Kind::Cancelled,
+                        message: "Revisão cancelada.".into(),
+                    }));
+                }
                 Ok(api.plan_box(profile, spec).map(|plan| Pending {
                     api,
                     plan,
                     consumed: Cell::new(false),
                 }))
             },
-            move |u, pending| {
-                form.editable(true);
-                match pending {
-                    Ok(p) => form.confirm(u, p),
-                    Err(e) => {
-                        form.feedback
-                            .set_text("Criação bloqueada. Confira os dados e revise novamente.");
-                        u.error(e);
-                        form.name.grab_focus();
-                    }
-                }
-            },
+            done,
         );
     }
     fn confirm(&self, u: &Ui, pending: Pending) {
@@ -327,7 +553,6 @@ impl Form {
             space,
             plan.check.warnings.join("\n")
         );
-        self.feedback.set_text(&summary);
         let (dialog, panel) = u.dialog("Confirmar criação de caixa");
         label(&panel, &summary);
         let form = self.clone();
@@ -347,6 +572,13 @@ impl Form {
     }
     fn create(&self, u: &Ui, consent: BoxConsent) {
         self.editable(false);
+        for control in self
+            .lock_during_creation
+            .iter()
+            .filter_map(glib::WeakRef::upgrade)
+        {
+            control.set_sensitive(false);
+        }
         self.cancel.set_visible(true);
         self.cancel.grab_focus();
         let token = Arc::new(AtomicBool::new(false));
@@ -358,6 +590,9 @@ impl Form {
             form.cancel.set_visible(false);
             match response{
                 Err(e)=>{
+                    for control in form.lock_during_creation.iter().filter_map(glib::WeakRef::upgrade) {
+                        control.set_sensitive(true);
+                    }
                     form.editable(true);
                     form.feedback.set_text(&e.message);
                     u.error(e);
@@ -368,7 +603,8 @@ impl Form {
                     form.feedback.set_text(&message);
                     u.say(&message);
                     let done=form.done;
-                    primary(&form.result,form.action,cb!(u=>{u.pop();u.pop();done(&u,info.clone())})).grab_focus();
+                    let steps = form.return_steps;
+                    primary(&form.result,form.action,cb!(u=>{for _ in 0..steps {u.pop()} done(&u,info.clone())})).grab_focus();
                 }
             }
         });

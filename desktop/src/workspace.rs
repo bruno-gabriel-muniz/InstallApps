@@ -107,6 +107,17 @@ impl Details {
 }
 
 impl Ui {
+    pub(super) fn remove_results(&self, parent: &Panel, results: &[Button]) {
+        if results.iter().any(|w| w.has_css_class("selected")) {
+            self.clear_selection();
+        }
+        let mut frames = self.frames.borrow_mut();
+        let details = &mut frames.last_mut().unwrap().details;
+        details.pages.truncate(details.pages.len() - results.len());
+        for item in results {
+            parent.remove(item);
+        }
+    }
     pub(super) fn layout(&self, width: i32, open_panel: bool) {
         let active = self.model.borrow().is_some();
         // Ao reduzir a janela, mantenha o lado em edição. A outra coluna
@@ -317,7 +328,10 @@ impl Ui {
             let Some(pair) = d.pages.get(index).cloned() else {
                 return;
             };
-            if let Some((w, _)) = d.pages.get(d.selected) {
+            if d.open
+                && d.selected != index
+                && let Some((w, _)) = d.pages.get(d.selected)
+            {
                 highlight(w, false);
             }
             d.open = true;

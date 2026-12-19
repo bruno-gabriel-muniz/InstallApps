@@ -49,7 +49,7 @@ O pedido de continuação repete integralmente o [pedido original](gui-v0.3/pedi
 - [Distribuições](gui-v0.3/03-distribuicoes.svg) mostra S18 após verificação. [Editor](gui-v0.3/04-editor.svg) mostra S03 com o formulário rolado.
 - **Implementado na v1.2** em `9fe834d` (painéis), `b22e3ee` (Explorar), `a38a9af` (editor), `148ff45` (validação local) e `b317e6b` (seletor de distribuições).
 - **Continuação** em `32a9243` (limites de validação), `6b45c0b` (busca compacta) e `4d4f9a3` (ajuda). A [galeria](../development/gallery.md) registra as diferenças dos quatro modelos e como reproduzir as 48 capturas.
-- **Para revisão** em `8ba9bed`. A [proposta v1.3](../development/contracts-v1.3-proposal.md) cobre catálogo AppStream, preparo de Flatpak e verificação de imagens por tag. A aprovação visual não altera os contratos.
+- **Proposta** em `8ba9bed`. A [proposta v1.3](../development/contracts-v1.3-proposal.md) cobre catálogo AppStream, preparo de Flatpak e verificação de imagens por tag. O [pacote aprovado](contratos-v1.3/CODEX.md) sucede a proposta.
 
 ## 2026-12-19 · [Eficiência dos agentes](2026-12-19-agent-efficiency.md)
 
@@ -63,12 +63,12 @@ Pedido integral da conversa. Retoma o [pacote v0.3 aprovado](gui-v0.3/CODEX.md) 
 
 ## 2026-12-19 · [Implementação dos contratos v1.3](contratos-v1.3/pedido.md)
 
-Pedido integral da conversa e pacote aprovado após `5955574`. Prompt e pacote arquivados em `566ddf3`. Backend implementado em `930ea1f`. Consulte o [contrato vigente](../development/contracts.md) e a [validação local](../development/testing.md#evidência-local-dos-contratos-v13). Veja as [instruções](contratos-v1.3/CODEX.md), a [referência Rust](contratos-v1.3/contracts-v1.3.rs), o [patch](contratos-v1.3/contracts-v1.3.patch) e os exemplos privados de [Core](contratos-v1.3/core-discovery.rs) e [OCI](contratos-v1.3/infra-oci.rs). Esta aprovação sucede a [proposta v1.3](../development/contracts-v1.3-proposal.md). A integração visual fica para uma etapa posterior.
+Pedido integral da conversa e pacote aprovado após `5955574`. Prompt e pacote arquivados em `566ddf3`. Backend implementado em `930ea1f`. Consulte o [contrato vigente](../development/contracts.md) e a [validação local](../development/testing.md#evidência-local-dos-contratos-v13). Veja as [instruções](contratos-v1.3/CODEX.md), a [referência Rust](contratos-v1.3/contracts-v1.3.rs), o [patch](contratos-v1.3/contracts-v1.3.patch) e os exemplos privados de [Core](contratos-v1.3/core-discovery.rs) e [OCI](contratos-v1.3/infra-oci.rs). Esta aprovação sucede a [proposta v1.3](../development/contracts-v1.3-proposal.md).
 
 
 ## 2026-12-19 · [Integração v1.3 e ciclo de vida dos scripts](2026-12-19-v1.3-integration-and-script-lifecycle.md)
 
-Pedido integral da conversa após `60179eb`. Integra a GUI v0.3 ao catálogo, preparo Flatpak e verificação OCI aprovados. Define as operações dos novos scripts e pede análise dos contratos para executá-las pela biblioteca. Implementação em andamento.
+Pedido integral da conversa após `60179eb`. O [guia da interface](../development/interfaces.md) descreve a integração da GUI v0.3 ao catálogo, preparo Flatpak e verificação OCI. As operações dos novos scripts estão no pré-prompt (`333c27d`) e no gerador Flatpak (`aff0081`). A seleção de operações pela biblioteca aguarda revisão da [proposta v1.4](../development/contracts-v1.4-proposal.md) em `0f43677`.
 
 
 ## 2026-12-19 · [Continuidade com limite de uso](2026-12-19-usage-limit-checkpoint.md)

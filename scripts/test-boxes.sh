@@ -37,6 +37,17 @@ sed -i -e "s|binary: \"podman\".into()|binary: \"$root/podman\".into()|" \
        -e 's/installed: || command_available("distrobox"),/installed: || true,/' "$root/infra/src/system.rs"
 grep -Fq "$root/podman" "$root/infra/src/system.rs"
 grep -Fq "$root/distrobox-create" "$root/infra/src/system.rs"
+# A fachada e as validações permanecem no caminho normal. Só as consultas
+# externas são substituídas no checkout temporário usado neste ensaio.
+cp scripts/discovery-fixture.rs "$root/infra/src/discovery_fixture.rs"
+printf '\nmod discovery_fixture;\n' >> "$root/infra/src/lib.rs"
+sed -i -e 's/super::flatpak::apps(mode, cancel)/{ let _ = cancel; super::discovery_fixture::apps(mode) }/' \
+       -e 's/super::flatpak::check(selected, cancel)/{ let _ = cancel; super::discovery_fixture::check(selected) }/' \
+       -e 's/container: container(),/container: false,/' \
+       -e 's/managers: managers(),/managers: [managers(), vec!["flatpak".into()]].concat(),/' \
+       "$root/infra/src/system.rs"
+sed -i 's/super::oci::verify(reference, arch, cancel)/{ let _ = cancel; super::discovery_fixture::verify(reference, arch) }/' \
+    "$root/infra/src/creator.rs"
 # Evita que a aplicação ou o instalador reutilizem o executável de teste.
 export CARGO_TARGET_DIR="$PWD/target/box-journey"
 cargo build --manifest-path "$root/Cargo.toml" -p installapps --locked

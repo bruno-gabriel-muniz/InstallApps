@@ -130,6 +130,7 @@ struct Shell {
     closing: Cell<bool>,
     invite: Cell<bool>,
     cancel: RefCell<Option<Arc<AtomicBool>>>,
+    queries: RefCell<Vec<std::sync::Weak<AtomicBool>>>,
 }
 #[derive(Clone)]
 struct Ui(Rc<Shell>);
@@ -224,6 +225,7 @@ fn main() {
             closing: Cell::default(),
             invite: Cell::new(true),
             cancel: RefCell::default(),
+            queries: RefCell::default(),
         }));
         u.setup(b.object("help").unwrap());
         u.win.present();
@@ -435,6 +437,9 @@ impl Ui {
     fn invalidate(&self) {
         if let Some(c) = self.cancel.take() {
             c.store(true, Ordering::Release)
+        }
+        for token in self.queries.take().into_iter().filter_map(|c| c.upgrade()) {
+            token.store(true, Ordering::Release);
         }
         self.epoch.fetch_add(1, Ordering::Release);
         self.pending.set(0);
@@ -708,6 +713,49 @@ impl Ui {
             primary(r, verb, cb!(d=>{d.close();f()}));
         });
         d.present()
+    }
+}
+
+#[derive(Clone, Default)]
+struct Query(Rc<RefCell<Option<Arc<AtomicBool>>>>);
+
+impl Query {
+    fn start(&self, u: &Ui) -> Arc<AtomicBool> {
+        let token = self.replace();
+        let mut queries = u.queries.borrow_mut();
+        queries.retain(|c| c.strong_count() > 0);
+        queries.push(Arc::downgrade(&token));
+        token
+    }
+    fn replace(&self) -> Arc<AtomicBool> {
+        self.cancel();
+        let token = Arc::new(AtomicBool::new(false));
+        self.0.replace(Some(token.clone()));
+        token
+    }
+    fn cancel(&self) {
+        if let Some(token) = self.0.take() {
+            token.store(true, Ordering::Release);
+        }
+    }
+    fn finish(&self, token: &Arc<AtomicBool>) -> bool {
+        if self
+            .0
+            .borrow()
+            .as_ref()
+            .is_some_and(|c| Arc::ptr_eq(c, token))
+        {
+            self.0.take();
+            !token.load(Ordering::Acquire)
+        } else {
+            false
+        }
+    }
+    fn interrupted(&self) -> bool {
+        self.0
+            .borrow()
+            .as_ref()
+            .is_some_and(|c| c.load(Ordering::Acquire))
     }
 }
 fn find(w: &gtk::Widget, name: &str) -> Option<gtk::Widget> {

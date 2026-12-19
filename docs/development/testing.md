@@ -31,7 +31,7 @@ O [índice técnico](../../DOCS-AGENTS.md) relaciona cada área aos testes espec
 
 ## Ensaio de caixa
 
-A jornada GTK `./scripts/test-boxes.sh` usa uma cópia temporária das crates com caminhos de executáveis simulados no construtor de Linux. O binário fica em `target/box-journey`. O simulador exige o comando de criação esperado e registra as chamadas. O teste cobre revisão, cancelamento, tentativa inválida, criação parada, retorno ao rascunho, reabertura, troca para execução direta e a conferência dos dados nos três temas. O fluxo de CI inclui essa jornada separadamente da cobertura.
+A jornada GTK `./scripts/test-boxes.sh` usa uma cópia temporária das crates com runtime simulado e respostas locais de catálogo Flatpak e metadados OCI. O binário fica em `target/box-journey`. A fachada, as validações e a navegação percorrem o caminho normal. O teste confere busca, métodos, cancelamento, rascunho Flatpak e a referência fixada das cinco imagens até D11. O simulador exige o comando de criação esperado e registra as chamadas. A jornada também cobre tentativa inválida, criação parada, retorno ao rascunho, reabertura, troca para execução direta e a conferência dos dados nos três temas. A CI executa essa jornada separadamente da cobertura com o binário de produção instrumentado.
 
 O teste automático substitui o executável do runtime por fixture que exige ID completo e usuário, responde às sondagens e executa o supervisor localmente com saída e espera inofensivas. Não simula isolamento real. Para ensaio opcional em máquina fora de contêiner, somente com caixa rootless de teste autorizada e já ativa, rode `INSTALLAPPS_TEST_BOX=nome cargo test --locked -p installapps-infra existing_box -- --ignored`. O corpo só imprime ok.
 

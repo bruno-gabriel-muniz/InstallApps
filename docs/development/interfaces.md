@@ -29,7 +29,7 @@ A navegação de 208 px inclui a seção ativa e a identificação do sistema e 
 
 |Área|Detalhes sob demanda|
 |---|---|
-|Explorar|O índice normaliza caixa e acentos no perfil aberto. Ordena por igualdade, prefixo, trecho do nome e termos, sem inferir vínculos. A área contextual vazia recebe os métodos somente ao selecionar um resultado. Ctrl+F foca a busca, ↑ e ↓ movem o foco, Enter abre a ficha e Esc fecha a ficha antes de limpar. O catálogo externo, o preparo Flatpak e o verificador OCI estão disponíveis na [fachada v1.3](contracts.md#explorar-s03-e-s18--operações-disponíveis) para ligação aos controles em uma etapa posterior.|
+|Explorar|Busca incremental por igualdade, prefixo, trecho e termos no catálogo local e na biblioteca do perfil. A ficha mostra métodos da seleção. A atualização é explícita, com estados, idade dos metadados e cancelamento. O preparo Flatpak abre S03 em modo editável no ambiente atual. Ctrl+F foca a busca, ↑ e ↓ movem o foco, Enter abre a ficha e Esc fecha a ficha antes de limpar.|
 |S01|Gerenciadores e informações do ambiente, com acesso à ajuda|
 |S02–S05|A busca e os filtros ficam no centro de S02. A ficha da direita mostra agente, versão, requisitos e verificação. A seleção de lote é independente dos filtros. Em S03, o destino, Usar ambiente escolhido, Verificar e os três requisitos empilhados ficam à esquerda. Salvar versão e Arquivar ficam na base, com Arquivar somente nas versões existentes. O Editor Bash reúne pedido à IA, desfazer, refazer e revisão à direita. D08 protege alterações antes de D02. Revisar uma edição pendente exige confirmar o salvamento primeiro. S05 lista o histórico sem ocupar a direita. S05-D mostra uma revisão imutável com Git e SHA-256 no centro, código e diferenças na direita.|
 |S06–S07|Ordem, requisitos dos membros e tempo por passo. A fila editável no centro antecipa duplicatas antes do plano.|
@@ -46,7 +46,7 @@ No organizador, a ordem ocupa a área principal. Selecionar scripts abre a lista
 
 Em Explorar e S18, a seleção pertence ao quadro. Ao editar a consulta ou mudar os filtros, `Ui::clear_selection` desmonta a ficha inclusive se a coluna estiver oculta pelo modo compacto. O foco permanece no controle em edição. Fechar explicitamente a ficha devolve o foco ao item.
 
-S18 abre pelo editor ou por Minha máquina. A busca local em `creation::IMAGES` filtra nome, versão, origem e referência. O seletor não entrega tags a `plan_box`. Selecionar outra imagem troca a ficha e editar a busca fecha os detalhes. A entrada manual compartilha o nome da caixa e exige digest. Fechar esse formulário volta ao seletor. Ao concluir a criação, o retorno atravessa os dois quadros até a origem.
+S18 abre pelo editor ou por Minha máquina. A busca local em `creation::IMAGES` filtra nome, versão, origem e referência. A consulta explícita a `verify_image` fixa a imagem para a arquitetura local. A revisão encaminha `VerifiedImage.pinned` a `plan_box`. Mudanças na seleção invalidam consultas e prévias. As referências e os digests aparecem em Informações avançadas. Selecionar outra imagem troca a ficha e editar a busca fecha os detalhes. A entrada manual compartilha o nome da caixa e exige digest. Fechar esse formulário volta ao seletor. Ao concluir a criação, o retorno atravessa os dois quadros até a origem.
 
 As referências abaixo aparecem na [lista de compatibilidade do Distrobox](https://distrobox.it/compatibility/#containers-distros). A procedência documental não confirma disponibilidade, digest ou arquitetura em tempo de execução.
 

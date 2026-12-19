@@ -483,9 +483,11 @@ def refocus():
 def contains(fragment):
     return wait(lambda:next((w for w in all_nodes() if fragment in w.name),None))
 
-def select(name,steps):
+def select(name,steps,from_start=False):
     go(name)
     key("space")
+    if from_start:
+        key("Home")
     for _ in range(abs(steps)):
         key("Down" if steps>0 else "Up")
     key("Return")
@@ -1180,7 +1182,7 @@ def size(width,height):
     except AssertionError as err:
         raise AssertionError(((width,height),current())) from err
 
-def matrix(state,theme,control,side=False):
+def matrix(state,theme,control,side=False,prefix="v03"):
     for width,height in [(1440,960),(1280,720),(1024,768),(800,600)]:
         size(width,height)
         if width>=1040:
@@ -1202,7 +1204,7 @@ def matrix(state,theme,control,side=False):
             assert top+height_px-y-button_height<24,(area,control,width,height,y)
         if os.getenv("CAPTURE"):
             time.sleep(.2)
-            capture(window,f"v03-{state}-{theme}-{width}")
+            capture(window,f"{prefix}-{state}-{theme}-{width}")
     size(1440,960)
 
 def compact_search(field,selected,query,result):
@@ -1245,7 +1247,7 @@ def gui_v03():
     size(1440,960)
     key("alt+8")
     wait(lambda:focused().name=="Buscar aplicativos")
-    contains("catálogo de pacotes")
+    wait(lambda:any("catálogo de pacotes" in w.name.casefold() for w in all_nodes()))
     type_text("a"*81)
     contains("até 80 caracteres")
     assert not any(w.name=="Criar a partir da pesquisa" for w in all_nodes())
@@ -1309,7 +1311,8 @@ def gui_v03():
             assert go("Escrever código Bash").queryText().characterCount==0
             key("alt+Left")
             wait(lambda:focused().name=="Preparar instalação")
-            go("Escrever um script")
+            key("shift+Tab")
+            wait(lambda:focused().name=="Escrever um script")
             key("Up")
             wait(lambda:focused().name=="Pedir à IA")
             press("Preparar instalação")
@@ -1392,8 +1395,8 @@ def gui_v03():
         key("Return")
         seen("docker.io/library/ubuntu:24.04")
         contains("Imagem não verificada.")
-        for action in ["Verificar imagem","Revisar criação"]:
-            assert not seen(action).getState().contains(at.STATE_SENSITIVE)
+        assert seen("Verificar imagem").getState().contains(at.STATE_SENSITIVE)
+        assert not seen("Revisar criação").getState().contains(at.STATE_SENSITIVE)
         matrix("03",theme,"Revisar criação",True)
         if theme=="grafite":
             compact_search("Buscar distribuição e versão","Ubuntu 24.04 LTS","ubuntu","Ubuntu 24.04 LTS")
@@ -1404,7 +1407,7 @@ def gui_v03():
         key("Down")
         key("Return")
         seen("docker.io/library/ubuntu:22.04")
-        key("Return")
+        press("Informações avançadas")
         press("Copiar referência")
         key("ctrl+f")
         key("ctrl+a")
@@ -1473,11 +1476,114 @@ def box_journey():
         go("Escrever código Bash")
         type_text("true")
 
-    def image_form():
-        go("Nome da caixa")
-        type_text("nova")
+    def image_form(existing_name=False):
+        if not existing_name:
+            go("Nome da caixa")
+            type_text("nova")
         go("Imagem fixada por digest")
         type_text("quay.io/example/base@sha256:"+"4".zfill(64))
+
+    key("alt+8")
+    go("Buscar aplicativos")
+    type_text("audio")
+    seen("Reprodutor Livre")
+    seen("Alternativas relacionadas")
+    seen("Editor de Som")
+    select("Disponibilidade",2)
+    seen("Editor de Som")
+    select("Novo rascunho",3,from_start=True)
+    seen("Editor de Som")
+    wait(lambda:all(w.name!="Reprodutor Livre" for w in all_nodes()))
+    select("Pacote Flatpak",0,from_start=True)
+    seen("Reprodutor Livre")
+    contains("dados desatualizados")
+    assert not (root/"catalog-refreshed").exists()
+    (root/"catalog-delay").touch()
+    press("Atualizar catálogo")
+    wait(lambda:(root/"catalog-started").exists())
+    seen("Reprodutor Livre")
+    press("Cancelar consulta do catálogo")
+    contains("Consulta do catálogo cancelada")
+    (root/"catalog-delay").unlink()
+    press("Atualizar catálogo")
+    contains("Atualização indisponível")
+    seen("Editor de Som")
+    key("ctrl+f")
+    key("Down")
+    key("Down")
+    wait(lambda:focused().name=="Editor de Som")
+    key("Return")
+    seen("Flatpak de usuário")
+    contains("org.example.Sound")
+    (root/"flatpak-delay").touch()
+    press("Preparar instalação")
+    wait(lambda:(root/"flatpak-started").exists())
+    press("Cancelar preparo Flatpak")
+    contains("Preparo Flatpak cancelado")
+    (root/"flatpak-delay").unlink()
+    press("Preparar instalação")
+    seen("Salvar versão")
+    assert (root/"flatpak-checked").exists()
+    assert seen("Ambiente atual")
+    bash=go("Escrever código Bash").queryText().getText(0,-1)
+    assert "app/org.example.Sound/" in bash and "--user" in bash
+    key("alt+Left")
+    press("Descartar")
+    refocus()
+    seen("Preparar instalação")
+    key("alt+2")
+    seen("Novo script")
+    assert not any("org.example.Sound" in w.name for w in all_nodes())
+
+    draft("Verificação")
+    press("Criar caixa…")
+    go("Nome da caixa")
+    type_text("verificacao")
+    images=[
+        ("Ubuntu 24.04 LTS","docker.io/library/ubuntu"),
+        ("Ubuntu 22.04 LTS","docker.io/library/ubuntu"),
+        ("Ubuntu Toolbox 24.04","quay.io/toolbx/ubuntu-toolbox"),
+        ("Debian Toolbox 13","quay.io/toolbx-images/debian-toolbox"),
+        ("Debian Toolbox 12","quay.io/toolbx-images/debian-toolbox"),
+    ]
+    def select_image(index):
+        key("ctrl+f")
+        for _ in range(index+1):
+            key("Down")
+        wait(lambda:focused().name==images[index][0])
+        key("Return")
+
+    select_image(0)
+    (root/"oci-delay").touch()
+    press("Verificar imagem")
+    wait(lambda:(root/"oci-started").exists())
+    press("Cancelar consulta da imagem")
+    contains("Consulta cancelada")
+    assert not seen("Revisar criação").getState().contains(at.STATE_SENSITIVE)
+    (root/"oci-delay").unlink()
+    for i,(_,repository) in enumerate(images,1):
+        select_image(i-1)
+        assert not seen("Revisar criação").getState().contains(at.STATE_SENSITIVE)
+        press("Verificar imagem")
+        contains("Imagem verificada")
+        if i==1:
+            press("Verificar novamente")
+            contains("Imagem verificada")
+        press("Revisar criação")
+        seen("Confirmar criação de caixa")
+        # O manifesto exato da plataforma é exibido na revisão D11.
+        pinned=repository+"@sha256:"+format(i,"064x")
+        assert any(pinned in w.queryText().getText(0,-1)
+                   for w in all_nodes() if w.getRoleName()=="label" and repository in w.name)
+        key("Escape")
+        refocus()
+        contains("Imagem verificada")
+        assert not (root/"created").exists() and not (root/"local").exists()
+    key("alt+Left")
+    assert go("Escrever código Bash").queryText().getText(0,-1)=="true"
+    key("alt+2")
+    press("Descartar")
+    refocus()
 
     draft("Alfa")
     press("Escolher caixa exclusiva")
@@ -1493,6 +1599,16 @@ def box_journey():
             key("Down")
             key("ctrl+s")
             seen("Preferências salvas.")
+        if os.getenv("CAPTURE"):
+            key("alt+8")
+            go("Buscar aplicativos")
+            type_text("audio")
+            seen("Reprodutor Livre")
+            assert seen("Área contextual").childCount==0
+            matrix("01",theme,"Reprodutor Livre",prefix="v03-fixture")
+            press("Editor de Som")
+            seen("Flatpak de usuário")
+            matrix("02",theme,"Preparar instalação",True,prefix="v03-fixture")
         key("alt+1")
         press("Minha máquina")
         press("Buscar caixas locais")
@@ -1501,8 +1617,19 @@ def box_journey():
         contains("desconhecidos=curl")
         screen("v12-S17-"+theme)
         press("Criar caixa…")
+        if os.getenv("CAPTURE"):
+            go("Nome da caixa")
+            type_text("nova")
+            go("Buscar distribuição e versão")
+            type_text("Ubuntu")
+            key("Return")
+            press("Verificar imagem")
+            contains("Imagem verificada")
+            matrix("03",theme,"Revisar criação",True,prefix="v03-fixture")
+            key("Escape")
+            wait(lambda:focused().name=="Ubuntu 24.04 LTS")
         press("Inserir referência manual")
-        image_form()
+        image_form(existing_name=bool(os.getenv("CAPTURE")))
         screen("v12-S18-"+theme)
         press("Revisar criação")
         contains("quay.io/example/base@sha256:"+"4".zfill(64))
@@ -1601,7 +1728,10 @@ def box_journey():
     contains("Preferida do perfil · pendente")
     press("Escolher caixa exclusiva")
     seen("nova · Ativa")
-    print("Vínculos, privacidade e criação OK",flush=True)
+    key("ctrl+q")
+    press("Descartar")
+    assert app.wait(5)==0
+    print("Catálogo, OCI, vínculos, privacidade e criação OK",flush=True)
 
 if __name__=="__main__":
     try:

@@ -14,7 +14,7 @@ Criei o InstallApps para organizar esse trabalho. Ele reúne scripts Bash, peque
 
 ## O que dá para fazer na alpha
 
-- **Organizar scripts por perfil.** Separe, por exemplo, os aplicativos de trabalho dos que você está testando. Em [Explorar](docs/user/getting-started.md#explorar-aplicativos), procure por nome, descrição ou ID e escolha se quer revisar um script salvo, escrever outro ou pedir ajuda à IA. Em Scripts, filtre por compatibilidade.
+- **Organizar scripts por perfil.** Separe, por exemplo, os aplicativos de trabalho dos que você está testando. Em [Explorar](docs/user/getting-started.md#explorar-aplicativos), busque aplicativos Flatpak e scripts salvos. Você pode preparar um rascunho Flatpak, revisar um script da biblioteca, escrever outro ou pedir ajuda à IA. Em Scripts, filtre por compatibilidade.
 - **Comparar versões.** Se mudou os comandos de instalação de um editor de texto, abra o histórico do script para ver a diferença. Você pode recuperar uma versão anterior e editá-la sem perder as demais.
 - **Montar grupos.** Reúna o editor, o terminal e outras ferramentas em um grupo chamado *Desenvolvimento*. Ajuste a ordem e revise a fila. Se dois grupos incluírem o mesmo script, só a primeira ocorrência entra no plano.
 - **Conferir o que aconteceu.** O histórico de execuções mostra a versão usada, o destino e a saída de cada passo. Isso ajuda a investigar uma falha, mas não comprova que o aplicativo continua instalado.
@@ -26,7 +26,7 @@ Para experimentar, siga o [exemplo que só imprime uma mensagem](docs/user/getti
 
 **Ambiente atual** é onde o InstallApps foi aberto. Se você iniciou o programa dentro de um contêiner de desenvolvimento, os comandos também rodam ali. Para usar o sistema principal como destino direto, abra a instalação nativa.
 
-A integração experimental com **Distrobox** permite usar uma caixa, um contêiner com ferramentas de outra distribuição Linux. Você pode escolher uma caixa preferida para o perfil ou vincular uma caixa específica a um script. A criação exige autorização separada e deixa a caixa parada. Veja [como escolher e preparar o destino](docs/user/getting-started.md#escolher-onde-executar).
+A integração experimental com **Distrobox** permite usar uma caixa, um contêiner com ferramentas de outra distribuição Linux. Você pode escolher uma caixa preferida para o perfil ou vincular uma caixa específica a um script. Você pode verificar a imagem para a arquitetura local ou informar um digest. A criação exige autorização separada e deixa a caixa parada. Veja [como escolher e preparar o destino](docs/user/getting-started.md#escolher-onde-executar).
 
 > **Antes de executar**, confira o código inteiro e o destino de cada passo. Scripts podem alterar arquivos e acessar a rede. Uma caixa pode compartilhar sua pasta pessoal. O InstallApps não desfaz alterações, mesmo se você interromper a execução.
 

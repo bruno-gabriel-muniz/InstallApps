@@ -7,15 +7,15 @@ const HELP: &[(&str, &str)] = &[
     ("Atalhos", shortcuts::GUIDE),
     (
         "Buscar aplicativos",
-        "Alt+8 abre Explorar. Procure por nome, descrição ou ID nos scripts do perfil. Use as setas e Enter para escolher. Esc fecha a ficha e outro Esc limpa a busca. Se o nome for novo, escolha Criar a partir da pesquisa. O catálogo Flatpak ainda está indisponível.",
+        "Alt+8 abre Explorar. Procure por nome, alias, descrição ou ID no catálogo local e na biblioteca do perfil. Atualizar catálogo consulta os remotos Flatpak de usuário. Use as setas e Enter para escolher. Esc fecha a ficha e outro Esc limpa a busca. Se o nome for novo, escolha Criar a partir da pesquisa.",
     ),
     (
         "Preparar instalação",
-        "Escolha um script para revisar a versão salva ou comece outro com escrita manual ou ajuda da IA. Preparar não salva, envia dados ou executa comandos.",
+        "Escolha um script para revisar a versão salva ou comece outro com Flatpak de usuário, escrita manual ou ajuda da IA. O preparo Flatpak confere a origem e abre o Bash do rascunho. O remoto pode mudar antes da execução.",
     ),
     (
         "Buscar distribuição e versão",
-        "Busque pelo nome e pela versão, como Ubuntu 24.04. Confira quem publicou a imagem. A tag pode mudar e esta versão não consulta o registro para verificar a imagem.",
+        "Busque pelo nome e pela versão, como Ubuntu 24.04. Confira quem publicou a imagem. Verificar imagem consulta o registro para conferir o digest e a arquitetura sem baixar a imagem. Revisar criação usa essa referência fixada.",
     ),
     (
         "Inserir referência manual",
