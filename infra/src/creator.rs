@@ -288,8 +288,12 @@ mod tests {
     fn fixture() -> (tempfile::TempDir, Creator, BoxSpec) {
         let dir = tempfile::tempdir().unwrap();
         let bin = dir.path().join("podman");
-        fs::write(&bin, include_str!("../tests/create.sh")).unwrap();
-        fs::set_permissions(&bin, fs::Permissions::from_mode(0o700)).unwrap();
+        // Reuse the read-only fixture to avoid ETXTBSY during concurrent exec.
+        std::os::unix::fs::symlink(
+            concat!(env!("CARGO_MANIFEST_DIR"), "/tests/create.sh"),
+            &bin,
+        )
+        .unwrap();
         let linux = Linux {
             binary: bin.display().to_string(),
             creator: bin.display().to_string(),

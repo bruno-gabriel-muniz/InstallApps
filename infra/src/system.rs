@@ -502,8 +502,11 @@ mod tests {
     fn fixture() -> (tempfile::TempDir, Linux) {
         let tmp = tempfile::tempdir().unwrap();
         let path = tmp.path().join("runtime");
-        fs::write(&path, include_str!("../tests/runtime.sh")).unwrap();
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o700)).unwrap();
+        std::os::unix::fs::symlink(
+            concat!(env!("CARGO_MANIFEST_DIR"), "/tests/runtime.sh"),
+            &path,
+        )
+        .unwrap();
         (
             tmp,
             Linux {

@@ -117,6 +117,10 @@ O relatório final reúne os perfis LLVM das jornadas principal e v0.3. Uma tent
 | Desktop | 4874 / 5387 | 90,48% |
 | Workspace | 9881 / 10756 | 91,87% |
 
+### Estabilidade da fixture do Podman
+
+Sob quatro execuções concorrentes, 16 de 100 repetições dos quatro testes de criação falharam antes da correção. O diagnóstico registrou `ETXTBSY` no primeiro `--version`: outro processo podia herdar por instantes um descritor de escrita para a fixture. Os testes agora criam um link em cada diretório temporário para a fixture executável versionada. O arquivo executado permanece estável e os efeitos do Podman simulado continuam isolados. As mesmas 100 repetições passaram após a correção, com as asserções originais.
+
 ## Evidência local da alpha.1
 
 Ubuntu 24.04 x86_64 em contêiner, GTK 4.14.5, Git CLI, Rust 1.100.1 e cargo-llvm-cov 0.9.4. A execução local da GUI v0.2 com contratos v1.2 teve 41 testes Rust aprovados e um ensaio optativo com Distrobox real ignorado. Passaram compilação de release, Clippy, rustfmt, Rustdoc, instalação em prefixo temporário e validação do lançador com GIO. O ensaio AT-SPI com Xvfb também passou com o pacote extraído, incluindo reabertura do histórico arquivado e remoção com preservação dos dados. A sessão virtual avisou que DRI3 não estava disponível e registrou avisos transitórios do cache AT-SPI. O driver concluiu com renderização Cairo. Esses resultados locais foram registrados em `ee4c9d2` e não atestam a execução da CI remota.
