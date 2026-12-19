@@ -1,9 +1,94 @@
 //! Painéis pertencem ao quadro. Apenas o painel aberto é montado na janela.
 use super::*;
 
+/// Cada coluna tem uma única área rolável entre título e ações.
+/// Os controles de navegação pertencem ao quadro, assim como o formulário.
+#[derive(Clone)]
+pub(super) struct Page {
+    pub root: Panel,
+    pub header: Panel,
+    actions: Panel,
+    content: Panel,
+    item: gtk::Label,
+}
+impl std::ops::Deref for Page {
+    type Target = Panel;
+    fn deref(&self) -> &Panel {
+        &self.content
+    }
+}
+impl Page {
+    pub fn new(title: &str) -> Self {
+        let root = col();
+        root.set_spacing(0);
+        let header = row();
+        header.add_css_class("panel-header");
+        let headings = col();
+        headings.set_spacing(2);
+        headings.set_hexpand(true);
+        header.append(&headings);
+        let text = label(&headings, title);
+        text.add_css_class("title");
+        text.set_lines(2);
+        text.set_ellipsize(gtk::pango::EllipsizeMode::End);
+        text.set_tooltip_text(Some(title));
+        let item = label(&headings, "");
+        item.add_css_class("muted");
+        item.set_wrap(false);
+        item.set_ellipsize(gtk::pango::EllipsizeMode::End);
+        item.set_visible(false);
+        root.append(&header);
+        let content = col();
+        for (edge, size) in [
+            ("margin-start", 24),
+            ("margin-end", 24),
+            ("margin-top", 12),
+            ("margin-bottom", 12),
+        ] {
+            content.set_property(edge, size);
+        }
+        let scroll = gtk::ScrolledWindow::builder()
+            .hscrollbar_policy(gtk::PolicyType::External)
+            .vexpand(true)
+            .child(&content)
+            .build();
+        root.append(&scroll);
+        let actions = col();
+        actions.set_spacing(4);
+        actions.set_visible(false);
+        actions.add_css_class("panel-actions");
+        root.append(&actions);
+        Self {
+            root,
+            header,
+            content,
+            actions,
+            item,
+        }
+    }
+    pub fn actions(&self) -> &Panel {
+        self.actions.set_visible(true);
+        &self.actions
+    }
+    pub fn identify(&self, name: &str) {
+        self.item.set_text(name);
+        self.item.set_tooltip_text(Some(name));
+        self.item.set_visible(!name.is_empty());
+    }
+    pub fn identify_entry(&self, entry: &Entry) {
+        self.identify(&entry.text());
+        let item = self.item.clone();
+        entry.connect_changed(move |e| {
+            item.set_text(&e.text());
+            item.set_tooltip_text(Some(&e.text()));
+            item.set_visible(!e.text().is_empty());
+        });
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Details {
-    pages: Vec<(Button, gtk::ScrolledWindow)>,
+    pages: Vec<(Button, Page)>,
     selected: usize,
     open: bool,
     pub(super) form: bool,
@@ -11,11 +96,11 @@ pub(super) struct Details {
 impl Details {
     pub(super) fn control(&self, name: &str) -> Option<gtk::Widget> {
         let (_, page) = self.pages.get(self.selected)?;
-        find(page.upcast_ref(), name)
+        find(page.root.upcast_ref(), name)
     }
     pub(super) fn watch(&self, dirty: &Rc<Cell<bool>>) {
         for (_, page) in &self.pages {
-            watch(page.upcast_ref(), dirty);
+            watch(page.root.upcast_ref(), dirty);
         }
     }
 }
@@ -45,33 +130,26 @@ impl Ui {
     }
 
     /// Mantém os campos editáveis e a rolagem inclusive na volta de outra página.
-    pub(super) fn details(&self, parent: &Panel, title: &str) -> Panel {
+    pub(super) fn details(&self, parent: &Panel, title: &str) -> Page {
         let u = self;
         let index = self.frames.borrow().last().unwrap().details.pages.len();
         let opener = button(parent, title, cb!(u=>u.open_details(index)));
         opener.set_tooltip_text(Some(&format!("{title} · Ctrl+Shift+P alterna o painel")));
-        let content = col();
-        for edge in ["margin-start", "margin-end", "margin-top", "margin-bottom"] {
-            content.set_property(edge, 20i32);
-        }
-        let page = gtk::ScrolledWindow::builder()
-            .hscrollbar_policy(gtk::PolicyType::External)
-            .vexpand(true)
-            .child(&content)
-            .build();
+        let page = Page::new(title);
+        button(&page.header, "Fechar", cb!(u=>u.close_details()));
         self.frames
             .borrow_mut()
             .last_mut()
             .unwrap()
             .details
             .pages
-            .push((opener, page));
-        content
+            .push((opener, page.clone()));
+        page
     }
 
     /// Área complementar montada de início no desktop. Em janela estreita o
     /// mesmo botão alterna a página sem reconstruir o formulário.
-    pub(super) fn split(&self, parent: &Panel, title: &str) -> Panel {
+    pub(super) fn split(&self, parent: &Panel, title: &str) -> Page {
         let panel = self.details(parent, title);
         if self.win.width() >= 1040 {
             let index = self.frames.borrow().last().unwrap().details.pages.len() - 1;
@@ -80,7 +158,7 @@ impl Ui {
         panel
     }
     /// O quadro temporário compartilha a lista de origem, sem editar seus dados.
-    pub(super) fn context_form(&self, title: &str, subtitle: &str) -> Panel {
+    pub(super) fn context_form(&self, title: &str, subtitle: &str) -> Page {
         if self.model.borrow().is_none() {
             let page = self.page(title, subtitle);
             page.set_halign(gtk::Align::Center);
@@ -179,7 +257,7 @@ impl Ui {
             .last()
             .and_then(|f| f.details.open.then_some(f.details.selected));
         if let Some(i) = index {
-            self.open_details(i);
+            self.mount_details(i, false);
         }
     }
     pub(super) fn show_first_detail(&self) {
@@ -207,22 +285,14 @@ impl Ui {
             d.selected = index;
             pair
         };
-        let u = self;
         let panel = &self.context_panel;
         clear(panel);
         highlight(&trigger, true);
-        let header = row();
-        header.add_css_class("panel-header");
-        let title = label(&header, &trigger.label().unwrap_or_default());
-        title.add_css_class("title");
-        title.set_hexpand(true);
-        let close = button(&header, "Fechar", cb!(u=>u.close_details()));
-        panel.append(&header);
-        panel.append(&page);
+        panel.append(&page.root);
         panel.set_visible(true);
-        self.layout(self.win.width(), true);
-        if focus && !page.child_focus(gtk::DirectionType::TabForward) {
-            close.grab_focus();
+        self.layout(self.win.width(), focus);
+        if focus && !page.content.child_focus(gtk::DirectionType::TabForward) {
+            page.header.child_focus(gtk::DirectionType::TabForward);
         }
     }
 }

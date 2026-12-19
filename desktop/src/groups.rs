@@ -50,7 +50,7 @@ fn draw(u: &Ui, b: &Panel, q: &Queue, groups: bool, dirty: &Rc<Cell<bool>>) {
                 if groups && offset == 0 { &c } else { &r },
                 name,
                 cb!(u,q,dirty=>{
-                if groups && offset==0 && let Some(mark)=find(&u.body.clone().upcast(),&format!("group-{current}")).and_downcast::<gtk::CheckButton>() {mark.set_active(false);return}
+                if groups && offset==0 && let Some(mark)=find(&u.body.clone().upcast(),&format!("group-{current}")).and_downcast::<gtk::CheckButton>() {mark.grab_focus();mark.set_active(false);return}
                 if offset==0{
                     let mark=u.frames.borrow().last().and_then(|f|f.details.control(&format!("member-{current}"))).and_downcast::<gtk::CheckButton>();
                     if let Some(mark)=mark{mark.set_active(false);}else{return;}
@@ -117,7 +117,7 @@ pub fn groups(u: &Ui) {
         "Grupos",
         "Marque um ou mais grupos. A fila segue a ordem de seleção.",
     );
-    Command::New.bind(primary(&b, "Novo grupo", cb!(u=>edit(&u,None))));
+    Command::New.bind(primary(&b.header, "Novo grupo", cb!(u=>edit(&u,None))));
     let search = entry(&b, "Pesquisar", "");
     search.set_widget_name("search");
     let q: Queue = Rc::default();
@@ -158,7 +158,7 @@ pub fn groups(u: &Ui) {
         ));
         let side = u.details(&r, "Detalhes do grupo");
         wrap_actions(&c, &r);
-        heading(&side, &g.name);
+        side.identify(&g.name);
         label(
             &side,
             &format!(
@@ -174,7 +174,7 @@ pub fn groups(u: &Ui) {
                 );
             }
         }
-        actions(&side, |r| {
+        actions(side.actions(), |r| {
             button(r, "Editar ordem", cb!(u,g=>edit(&u,Some(g.clone()))));
             button(
                 r,
@@ -199,7 +199,7 @@ pub fn groups(u: &Ui) {
     b.append(&queue);
     draw(u, &queue, &q, true, &flag);
     Command::Review.bind(button(
-        &b,
+        b.actions(),
         "Revisar instalação",
         cb!(u=>{
         let ids=q.borrow().iter().flat_map(|id|m.groups.iter().find(|g|g.id==*id).unwrap().scripts.clone()).collect();
@@ -214,10 +214,12 @@ pub fn edit(u: &Ui, g: Option<Group>) {
     );
     let n = entry(&b, "Nome do grupo", g.as_ref().map_or("", |g| &g.name));
     n.grab_focus();
+    b.identify_entry(&n);
     let id = g.as_ref().map_or_else(Id::new_v4, |g| g.id);
     let q = Rc::new(RefCell::new(g.map_or_else(Vec::new, |g| g.scripts)));
+    let commands = row();
     let save = primary(
-        &b,
+        &commands,
         "Salvar grupo",
         cb!(u,q=>u.change(Change::PutGroup(Group{id,name:n.text().into(),scripts:q.borrow().clone()}),|u|u.reset(2))),
     );
@@ -257,7 +259,8 @@ pub fn edit(u: &Ui, g: Option<Group>) {
             member.set_visible(name.to_lowercase().contains(&e.text().to_lowercase()))
         });
     }
-    button(&b, "Cancelar", cb!(u=>u.back()));
+    button(&commands, "Cancelar", cb!(u=>u.back()));
+    wrap_actions(b.actions(), &commands);
 }
 pub fn add(u: &Ui, ids: Vec<Id>) {
     if ids.is_empty() {
@@ -274,9 +277,10 @@ pub fn add(u: &Ui, ids: Vec<Id>) {
     let pick = choice(&b, "Grupo", &names, 0);
     let name = entry(&b, "Nome do novo grupo", "");
     name.grab_focus();
-    button(&b, "Cancelar", cb!(u=>u.back()));
+    let commands = row();
+    button(&commands, "Cancelar", cb!(u=>u.back()));
     primary(
-        &b,
+        &commands,
         "Adicionar ao fim",
         cb!(u=>{
         let mut group=m.groups.get((pick.selected() as usize).wrapping_sub(1)).cloned().unwrap_or_else(||Group{id:Id::new_v4(),name:name.text().into(),scripts:vec![]});
@@ -286,6 +290,7 @@ pub fn add(u: &Ui, ids: Vec<Id>) {
         u.change(Change::PutGroup(group),move|u|{u.reset(2);u.say(&format!("{n} adicionados · {skipped} duplicados."))})
         }),
     );
+    wrap_actions(b.actions(), &commands);
 }
 /// O arraste não transporta nomes nem caminhos. Aceita apenas itens da fila.
 fn drag(c: &Panel, b: &Panel, u: &Ui, q: &Queue, groups: bool, dirty: &Rc<Cell<bool>>, i: usize) {

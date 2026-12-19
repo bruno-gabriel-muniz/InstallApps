@@ -25,6 +25,7 @@ pub(super) fn open(u: &Ui, action: &'static str, done: impl Fn(&Ui, BoxInfo) + '
     let profile = u.data().profile.id;
     let page=u.page("Criar Distrobox","Crie uma caixa dedicada ou reutilize uma existente. Você decide depois se quer vinculá-la.");
     let name = entry(&page, "Nome da caixa", "");
+    page.identify_entry(&name);
     let image = entry(&page, "Imagem fixada por digest", "");
     label(
         &page,
@@ -51,10 +52,10 @@ pub(super) fn open(u: &Ui, action: &'static str, done: impl Fn(&Ui, BoxInfo) + '
         done,
     };
     review.add_css_class("primary");
-    page.append(&review);
+    page.actions().append(&review);
     form.cancel.set_visible(false);
-    page.append(&form.cancel);
-    page.append(&form.result);
+    page.actions().append(&form.cancel);
+    page.actions().append(&form.result);
     form.cancel.connect_clicked({
         let u = u.clone();
         move |_| {
@@ -97,7 +98,7 @@ impl Form {
         self.name.set_sensitive(enabled);
         self.image.set_sensitive(enabled);
         if let Some(review) = self.review.upgrade() {
-            review.set_sensitive(enabled);
+            review.set_visible(enabled);
             if enabled {
                 review.grab_focus();
             }

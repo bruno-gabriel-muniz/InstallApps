@@ -48,6 +48,8 @@ INSTALLAPPS_PACKAGE="$PWD/target/installapps-linux-$(uname -m).tar.gz" ./scripts
 
 Em S07 e na fila de S06, Alt+↑ e Alt+↓ funcionam com foco em um controle da linha. O teste de regressão reproduziu a ausência de movimento e verifica os títulos numerados antes de confirmar o plano deduplicado. A mudança preserva o foco no item. As paletas possuem teste de luminância relativa sRGB com razão mínima 4,5 para os pares de texto definidos.
 
+Em S03, `editor_navigation` reduz a janela para 1040 × 540. O driver rola as colunas, exige deslocamento do conteúdo e compara os retângulos AT-SPI das ações e dos títulos antes e depois. Os controles fixos precisam continuar dentro da respectiva coluna.
+
 O driver compara a largura de quatro letras estreitas e quatro largas em GtkTextView com o CSS do aplicativo. A regressão reproduziu 16 e 60 px, respectivamente, quando a regra global de fonte prevalecia sobre a classe monospace.
 
 Em Scripts, Grupos, Histórico e Ajuda, ao ocultar o cartão da seleção o filtro fecha o detalhe correspondente. A busca mantém o foco e os itens marcados para operações em lote continuam selecionados. Esc em um detalhe visível devolve o foco à ação de origem.

@@ -146,6 +146,33 @@ def code_font():
     Gtk.StyleContext.remove_provider_for_display(view.get_display(),css)
     assert narrow==wide and narrow>0,(narrow,wide)
 
+def bounds(name,role=None,root=desktop):
+    w=wait(lambda:next((w for w in nodes(root) if w.name==name and
+                       (not role or w.getRoleName()==role)),None))
+    return tuple(w.queryComponent().getExtents(at.WINDOW_COORDS))
+
+def scroll_column(area,moving,fixed):
+    left,top,width,height=bounds(area)
+    initial={name:bounds(name,role,seen(area)) for name,role in fixed}
+    before=bounds(moving)[1]
+    # A borda livre evita capturar a roda em um GtkTextView interno.
+    x("mousemove","--window",window,str(left+8),str(top+height//2))
+    x("click","--repeat","8","--delay","30","5")
+    wait(lambda:bounds(moving)[1]<before-20)
+    for name,role in fixed:
+        current=bounds(name,role,seen(area))
+        assert initial[name]==current,(name,initial[name],current)
+        a,b,w,h=current
+        assert w>0 and h>0 and left<=a and a+w<=left+width and top<=b and b+h<=top+height,(area,name,current)
+
+def editor_navigation(title):
+    x("windowsize",window,"1040","540")
+    wait(lambda:columns()[0][2]==394 and columns()[0][3]<430)
+    scroll_column("Área principal","Nome",[(title,"label"),("Voltar","push button"),("Pedir à IA","push button")])
+    scroll_column("Área contextual","Escrever código Bash",[("Editor Bash","label"),("Fechar","push button"),("Salvar versão","push button"),("Revisar instalação","push button")])
+    x("windowsize",window,"1440","960")
+    wait(lambda:columns()[0][2]==594)
+
 def main():
     launch()
     code_font()
@@ -162,6 +189,11 @@ def main():
     x("windowsize",window,"1440","960")
     wait(lambda:columns()[0][2]==594)
     screen("inicio")
+    key("ctrl+n")
+    seen("Escrever código Bash")
+    editor_navigation("Criar script")
+    key("alt+Left")
+    seen("Criar script")
     preferences_preview()
     key("alt+6")
     press("Minha máquina")
@@ -602,6 +634,7 @@ def theme_editor(name):
     press("Editar")
     in_column("Escrever código Bash",1,"text")
     screen("theme-"+name)
+    editor_navigation("Editar script")
     key("alt+7")
     seen("Salvar preferências")
 

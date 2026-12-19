@@ -347,7 +347,7 @@ fn form(u: &Ui, editor: Option<gtk::DropDown>) {
         })
         }),
     );
-    wrap_actions(&b, &buttons);
+    wrap_actions(b.actions(), &buttons);
     u.watch(&save);
 }
 fn collect(u: &Ui, inputs: Vec<Input>) {
@@ -366,18 +366,20 @@ fn collect(u: &Ui, inputs: Vec<Input>) {
     let side = u.split(&b, "Prévia da detecção");
     label(&side, NOTICE).add_css_class("notice");
     let results = col();
+    let accept = side.actions().clone();
     let status = label(&side, "Marque os campos e use Detectar seleção.");
     side.append(&results);
     let requests = Requests::default();
     for mark in &marks {
-        let reset = cb!(requests,results,status=>{
+        let reset = cb!(requests,results,status,accept=>{
             let _=requests.next();
             clear(&results);
+            clear(&accept);
             status.set_text("Seleção alterada. Use Detectar seleção para atualizar a prévia.");
         });
         mark.connect_toggled(move |_| reset());
     }
-    actions(&b, |r| {
+    actions(b.actions(), |r| {
         button(r, "Cancelar", cb!(u=>u.pop()));
         primary(
             r,
@@ -390,8 +392,10 @@ fn collect(u: &Ui, inputs: Vec<Input>) {
                 }
                 u.say("");
                 clear(&results);
+            clear(&accept);
                 status.set_text("Consultando os campos selecionados…");
                 u.open_details(0);
+                let accept=accept.clone();
                 let current=requests.next();
                 let (out,info,inputs)=(results.clone(),status.clone(),inputs.clone());
                 u.task(move|a|Ok((a.collect(&fields),fields)),move|u,(facts,fields)|{
@@ -399,7 +403,7 @@ fn collect(u: &Ui, inputs: Vec<Input>) {
                     match facts {
                         Ok(facts)=>{
                             info.set_text("Marque os valores que deseja levar ao formulário. Salve em Minha máquina para persistir.");
-                            preview(u,&out,&inputs,&fields,&facts);
+                            preview(u,&out,&accept,&inputs,&fields,&facts);
                         }
                         Err(e)=>{info.set_text(&e.message);u.error(e);}
                     }
@@ -408,7 +412,7 @@ fn collect(u: &Ui, inputs: Vec<Input>) {
         );
     });
 }
-fn preview(u: &Ui, b: &Panel, inputs: &[Input], fields: &[Field], facts: &[Fact]) {
+fn preview(u: &Ui, b: &Panel, accept: &Panel, inputs: &[Input], fields: &[Field], facts: &[Fact]) {
     let mut values = vec![];
     for input in inputs.iter().filter(|i| fields.contains(&i.field)) {
         let (_, title, source) = FIELDS.iter().find(|v| v.0 == input.field).unwrap();
@@ -444,7 +448,7 @@ fn preview(u: &Ui, b: &Panel, inputs: &[Input], fields: &[Field], facts: &[Fact]
         return;
     }
     primary(
-        b,
+        accept,
         "Usar selecionados no formulário",
         cb!(u=>{
             if !values.iter().any(|(_,w,_,_)|w.is_active()){
@@ -543,6 +547,7 @@ pub(super) fn share(
         "2 de 4 · Compartilhamento",
         "Escolha o que incluir só neste pedido. Ao conferir, o aplicativo consulta apenas os campos do destino que você marcar.",
     );
+    b.identify(&request.agent.name);
     let side = u.split(&b, "Resumo da seleção");
     heading(
         &side,
@@ -667,7 +672,7 @@ pub(super) fn share(
         }
         advance();
     });
-    wrap_actions(&b, &actions);
+    wrap_actions(b.actions(), &actions);
 }
 fn summarize(label: &gtk::Label, chosen: &[Fact]) {
     label.set_text(&description(chosen));

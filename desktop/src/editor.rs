@@ -56,7 +56,11 @@ pub fn scripts(u: &Ui, focus: Option<Id>) {
         "Scripts",
         "Marque scripts para agrupá-los ou revisar uma instalação.",
     );
-    Command::New.bind(primary(&b, "Novo script", cb!(u=>edit(&u,None,None))));
+    Command::New.bind(primary(
+        &b.header,
+        "Novo script",
+        cb!(u=>edit(&u,None,None)),
+    ));
     let search = entry(&b, "Buscar por nome ou descrição", "");
     search.set_widget_name("search");
     let m = u.data();
@@ -96,7 +100,7 @@ pub fn scripts(u: &Ui, focus: Option<Id>) {
     let list = col();
     b.append(&list);
     let selection = Rc::new(RefCell::new(Vec::new()));
-    let count = label(&b, "0 selecionados");
+    let count = label(b.actions(), "0 selecionados");
     let mut marks = vec![];
     let visible = Rc::new(Cell::new(m.scripts.len()));
     let empty = label(&b, "Nenhum script corresponde à busca.");
@@ -194,7 +198,7 @@ pub fn scripts(u: &Ui, focus: Option<Id>) {
         ));
         let side = u.details(&r, "Detalhes do script");
         wrap_actions(&c, &r);
-        heading(&side, &d.name);
+        side.identify(&d.name);
         label(&side, &format!("Agente · {}", agents[agent]));
         side.append(&detail_result);
         label(&side, &details(d));
@@ -209,14 +213,17 @@ pub fn scripts(u: &Ui, focus: Option<Id>) {
         let r = row();
         primary(&r, "Editar script", cb!(u,s=>edit(&u,Some(s.clone()),None)));
         button(&r, "Versões", cb!(u=>versions(&u,script,None)));
+        wrap_actions(side.actions(), &r);
+        let r = row();
         button(
             &r,
             "Trocar agente",
             cb!(u,s=>{
             let (dialog,b)=u.dialog("Trocar agente");label(&b,"Somente pedidos futuros mudam. A autoria é preservada.");
             let m=u.data();let w=agents_list(&b,&m,s.agent);
-            button(&b,"Cancelar",cb!(dialog=>dialog.close()));
-            primary(&b,"Aplicar",cb!(u,dialog=>{dialog.close();u.change(Change::Assign{script,agent:profiles::selected(&m,&w).map(|a|a.id)},|u|u.reset(1))}));
+            dialog_actions(&dialog,&b,"Cancelar", |r|{
+                primary(r,"Aplicar",cb!(u,dialog=>{dialog.close();u.change(Change::Assign{script,agent:profiles::selected(&m,&w).map(|a|a.id)},|u|u.reset(1))}));
+            });
             dialog.present()
             }),
         );
@@ -225,7 +232,7 @@ pub fn scripts(u: &Ui, focus: Option<Id>) {
             "Arquivar",
             cb!(u=>u.confirm(&format!("Arquivar {} e remover dos grupos? O histórico permanece.",s.head.content.name),"Arquivar script",cb!(u=>u.change(Change::RemoveScript(script),|u|u.reset(1))))),
         );
-        wrap_actions(&side, &r);
+        wrap_actions(side.actions(), &r);
     }
     let r = row();
 
@@ -244,7 +251,7 @@ pub fn scripts(u: &Ui, focus: Option<Id>) {
             w.set_active(false)
         }
     });
-    wrap_actions(&b, &r);
+    wrap_actions(b.actions(), &r);
 }
 pub fn historical_version(u: &Ui, script: Id, revision: Id) {
     versions(u, script, Some(revision))
@@ -267,6 +274,9 @@ fn versions(u: &Ui, script: Id, selected: Option<Id>) {
                 "Versões",
                 "Da mais recente à mais antiga. Restaurar cria outra versão.",
             );
+            if let Some(head) = revs.first() {
+                b.identify(&head.content.name);
+            }
             if revs.is_empty() {
                 label(&b, "Nenhuma versão disponível.");
             }
@@ -311,7 +321,11 @@ fn version(u: &Ui, revs: &[Revision], i: usize) {
     button(&b, "Copiar hash", cb!(hash=>copy(&hash)));
     let side = u.split(&b, "Código da versão");
     area(&side, "Código", &r.content.bash, false);
-    button(&side, "Copiar código", cb!(r=>copy(&r.content.bash)));
+    button(
+        side.actions(),
+        "Copiar código",
+        cb!(r=>copy(&r.content.bash)),
+    );
     if i != 0 {
         area(
             &side,
@@ -323,10 +337,10 @@ fn version(u: &Ui, revs: &[Revision], i: usize) {
     if let Some(s) = u.data().scripts.iter().find(|s| s.id == r.script) {
         let restore = cb!(u,s,r=>edit(&u,Some(s.clone()),Some(r.content.clone())));
         if i == 0 {
-            primary(&b, "Editar como nova versão", restore);
+            primary(b.actions(), "Editar como nova versão", restore);
         } else {
             primary(
-                &b,
+                b.actions(),
                 "Restaurar como nova versão",
                 cb!(u,r=>u.confirm(&format!("Abrir {} no editor para restaurar? A atual permanece no histórico.",r.content.name),"Restaurar",restore.clone())),
             );
@@ -477,14 +491,13 @@ pub fn edit(u: &Ui, s: Option<Script>, override_draft: Option<Draft>) {
     );
     let ask = compact("Pedir à IA");
     Command::Ask.bind(ask.clone());
-    actions(&b, |r| {
-        r.append(&ask);
-        button(
-            r,
-            "Escolher caixa em Minha máquina",
-            cb!(u,dest=>machine::from_editor(&u,&dest)),
-        );
-    });
+    let links = row();
+    links.append(&ask);
+    button(
+        &b,
+        "Escolher caixa em Minha máquina",
+        cb!(u,dest=>machine::from_editor(&u,&dest)),
+    );
     ask.add_css_class("primary");
     let origin = label(&b, "");
     origin.set_widget_name("target-origin");
@@ -510,7 +523,10 @@ pub fn edit(u: &Ui, s: Option<Script>, override_draft: Option<Draft>) {
     dest.connect_selected_notify(move |_| redraw());
     let redraw = update.clone();
     b.connect_map(move |_| redraw());
-    let side = u.split(&b, "Editor Bash");
+    let side = u.split(&links, "Editor Bash");
+    wrap_actions(b.actions(), &links);
+    b.identify_entry(&name);
+    side.identify_entry(&name);
     side.set_spacing(8);
     let code = area(&side, "Escrever código Bash", "", true);
     let r = row();
@@ -533,6 +549,7 @@ pub fn edit(u: &Ui, s: Option<Script>, override_draft: Option<Draft>) {
         }
     });
     wrap_actions(&side, &r);
+
     heading(&side, "Compatibilidade e requisitos");
     label(
         &side,
@@ -689,7 +706,7 @@ pub fn edit(u: &Ui, s: Option<Script>, override_draft: Option<Draft>) {
         let u = u.clone();
         move |_| save_draft(&u, &form, script, false)
     });
-    wrap_actions(&side, &commands);
+    wrap_actions(side.actions(), &commands);
 }
 
 fn save_draft(u: &Ui, form: &Form, script: Id, review_after: bool) {
@@ -717,6 +734,7 @@ fn assistant(u: &Ui, f: Form) {
     let Some(d) = f.read(u) else { return };
     let m = u.data();
     let b=u.page("1 de 4 · Pedido","Na próxima etapa você escolhe se quer informar o destino ao agente. O nome da caixa fica neste computador.");
+    b.identify(&d.name);
     let goal = area(&b, "O que deseja instalar ou mudar?", "", true);
     u.watch_text(&goal);
     let agents = agents_list(&b, &m, selected(&m, &f.agent).map(|a| a.id));
@@ -757,7 +775,7 @@ fn assistant(u: &Ui, f: Form) {
     pre.buffer().connect_changed(move |_| clear());
     u.watch_text(&pre);
     primary(
-        &b,
+        b.actions(),
         "Preparar solicitação",
         cb!(u=>{
         let Some(agent)=selected(&u.data(),&agents)else{u.say("Escolha ou cadastre um agente.");return};
@@ -782,6 +800,7 @@ fn confer(u: &Ui, f: Form, preview: machine::PreviewText, summary: String) {
             target(dest)
         ),
     );
+    b.identify(&f.name.text());
     label(
         &b,
         if preamble {
@@ -809,8 +828,9 @@ fn confer(u: &Ui, f: Form, preview: machine::PreviewText, summary: String) {
     if matches!(p.agent.provider, Provider::Ollama { .. }) && p.text.contains("<<<DADOS") {
         label(&b,"Processamento local não comprovado. Remova os dados para enviar ao modelo ou use a cópia manual.").add_css_class("warning");
     } else if matches!(p.agent.provider, Provider::Ollama { .. }) {
+        let controls = row();
         primary(
-            &b,
+            &controls,
             "Enviar ao modelo",
             cb!(u,p,f,preview=>{
             u.invalidate();
@@ -821,16 +841,18 @@ fn confer(u: &Ui, f: Form, preview: machine::PreviewText, summary: String) {
             }),
         );
         button(
-            &b,
+            &controls,
             "Cancelar pedido",
             cb!(u=>{u.invalidate();u.say("Pedido cancelado. O serviço pode continuar processando.")}),
         );
+        wrap_actions(b.actions(), &controls);
     }
     let response = area(&b, "Colar ou digitar resposta", "", true);
     u.watch_text(&response);
     let pure = check(&b, "Tratar como Bash puro", false);
+    let commands = row();
     primary(
-        &b,
+        &commands,
         "Analisar resposta",
         cb!(u=>{
         let raw=text(&response);let mode=pure.is_active();let f=f.clone();let a=p.agent.clone();let id=u.data().profile.id;
@@ -849,7 +871,8 @@ fn confer(u: &Ui, f: Form, preview: machine::PreviewText, summary: String) {
         },move|u,v|proposal(u,f,a,v,dest))
         }),
     );
-    button(&b, "Ajustar pedido", cb!(u=>u.back_steps(2)));
+    button(&commands, "Ajustar pedido", cb!(u=>u.back_steps(2)));
+    wrap_actions(b.actions(), &commands);
 }
 fn proposal(u: &Ui, f: Form, a: Agent, v: Proposal, dest: Destination) {
     if v.bash.is_empty() {
@@ -865,6 +888,7 @@ fn proposal(u: &Ui, f: Form, a: Agent, v: Proposal, dest: Destination) {
             a.name
         ),
     );
+    b.identify(&f.name.text());
     label(&b, &v.explanation);
     let side = u.split(&b, "Revisar código");
     let code = area(&side, "Código completo", &v.bash, true);
@@ -877,7 +901,11 @@ fn proposal(u: &Ui, f: Form, a: Agent, v: Proposal, dest: Destination) {
             &buf.text(&buf.start_iter(), &buf.end_iter(), true),
         ));
     });
-    button(&side, "Copiar código", cb!(code=>copy(&text(&code))));
+    button(
+        side.actions(),
+        "Copiar código",
+        cb!(code=>copy(&text(&code))),
+    );
     label(
         &b,
         &format!(
@@ -885,8 +913,9 @@ fn proposal(u: &Ui, f: Form, a: Agent, v: Proposal, dest: Destination) {
             target(dest)
         ),
     );
+    let commands = row();
     primary(
-        &b,
+        &commands,
         "Usar no editor",
         cb!(u=>{
         f.dest.set_selected(if dest==Destination::Direct{1}else{2});
@@ -897,7 +926,8 @@ fn proposal(u: &Ui, f: Form, a: Agent, v: Proposal, dest: Destination) {
         u.pop();u.pop();u.pop();u.pop();if !u.context_panel.is_visible(){u.toggle_details()}f.code.grab_focus();u.say("Proposta no editor. Confira antes de salvar.")
         }),
     );
-    button(&b, "Ajustar pedido", cb!(u=>u.back_steps(3)));
+    button(&commands, "Ajustar pedido", cb!(u=>u.back_steps(3)));
+    wrap_actions(b.actions(), &commands);
     button(
         &b,
         "Descartar proposta",

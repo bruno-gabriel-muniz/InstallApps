@@ -29,7 +29,7 @@ pub fn actions(parent: &Panel, build: impl FnOnce(&Panel)) {
 /// GtkBox mantém a ordem de Tab mesmo quando só a ação de retorno está habilitada.
 pub fn dialog_actions(
     dialog: &gtk::Window,
-    parent: &Panel,
+    parent: &workspace::Page,
     cancel: &str,
     build: impl FnOnce(&Panel),
 ) {
@@ -46,7 +46,7 @@ pub fn dialog_actions(
         }
         child = w.next_sibling();
     }
-    parent.append(&items);
+    parent.actions().append(&items);
     back.grab_focus();
 }
 pub fn wrap_actions(parent: &Panel, items: &Panel) -> gtk::FlowBox {

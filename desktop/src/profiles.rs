@@ -6,18 +6,19 @@ pub fn welcome(u: &Ui, available: Vec<Profile>) {
         "Onde você quer começar?",
         "Seu perfil fica neste computador. Você pode levá-lo em um arquivo.",
     );
-    b.set_halign(gtk::Align::Center);
-    b.set_valign(gtk::Align::Center);
-    b.add_css_class("welcome");
-    b.set_size_request(440, -1);
+    b.root.set_halign(gtk::Align::Center);
+    b.root.add_css_class("welcome");
+    b.root.set_size_request(440, -1);
     let n = entry(&b, "Nome do perfil", "");
     n.grab_focus();
+    let commands = row();
     primary(
-        &b,
+        &commands,
         "Criar perfil",
         cb!(u=>{let name=n.text().to_string();u.update(move|a|a.create(&name),|u|u.reset(0))}),
     );
-    button(&b, "Importar arquivo", cb!(u=>import(&u)));
+    button(&commands, "Importar arquivo", cb!(u=>import(&u)));
+    wrap_actions(b.actions(), &commands);
     for p in available {
         button(
             &b,
@@ -42,7 +43,7 @@ pub fn home(u: &Ui) {
         "Crie uma versão, organize a sequência e confira cada passo antes de executar.",
     );
     Command::New.bind(primary(
-        &b,
+        b.actions(),
         "Criar script",
         cb!(u=>editor::edit(&u,None,None)),
     ));
@@ -160,6 +161,7 @@ pub fn name(u: &Ui, p: Option<Profile>) {
     );
     let e = entry(&b, "Nome do perfil", p.as_ref().map_or("", |p| &p.name));
     e.grab_focus();
+    b.identify_entry(&e);
     let commands = row();
     button(&commands, "Cancelar", cb!(u=>u.back()));
     let save = primary(
@@ -171,7 +173,7 @@ pub fn name(u: &Ui, p: Option<Profile>) {
             u.update(move|a|match id{Some(id)=>a.apply(id,a.open(id)?.generation,Change::Rename(n)),None=>a.create(&n)},|u|u.reset(0));
         }),
     );
-    wrap_actions(&b, &commands);
+    wrap_actions(b.actions(), &commands);
     u.watch(&save);
 }
 pub fn profiles(u: &Ui) {
@@ -192,13 +194,13 @@ pub fn profiles(u: &Ui) {
     ));
     let side = u.details(&controls, "Detalhes do perfil");
     wrap_actions(&active, &controls);
-    actions(&b, |r| {
+    actions(b.actions(), |r| {
         Command::New.bind(primary(r, "Criar perfil", cb!(u=>name(&u,None))));
         button(r, "Importar", cb!(u=>import(&u)));
         button(r, "Exportar perfil ativo", cb!(u=>export(&u)));
     });
     button(&b, "Minha máquina", cb!(u=>machine::show(&u)));
-    heading(&side, &m.profile.name);
+    side.identify(&m.profile.name);
     label(
         &side,
         &format!(
@@ -272,7 +274,7 @@ fn choose(u: &Ui, b: &Panel, save: bool) -> Entry {
 fn export(u: &Ui) {
     let b=u.context_form("Exportar perfil ativo","A cópia não é criptografada. Revise segredos em texto livre e Bash. Use um novo nome .installapps.json.");
     let m = u.data();
-    heading(&b, &m.profile.name);
+    b.identify(&m.profile.name);
     label(
         &b,
         &format!(
@@ -295,7 +297,7 @@ fn export(u: &Ui) {
         u.task(move|a|{a.export(id,&p)?;Ok(p)},|u,p|{u.pop();u.say(&format!("Cópia salva em {}",p.display()))})
         }),
     );
-    wrap_actions(&b, &commands);
+    wrap_actions(b.actions(), &commands);
 }
 fn import(u: &Ui) {
     let b = u.context_form(
@@ -305,11 +307,16 @@ fn import(u: &Ui) {
     let path = choose(u, &b, false);
     path.grab_focus();
     let details = col();
+    let commands = row();
+    button(&commands, "Cancelar", cb!(u=>u.back()));
+    let confirm = col();
     let preview = button(
-        &b,
+        &commands,
         "Conferir arquivo",
-        cb!(u,path,details=>{
+        cb!(u,path,details,confirm=>{
         clear(&details);
+        clear(&confirm);
+        let confirm=confirm.clone();
         let p=PathBuf::from(path.text().as_str());
         let out=details.clone();let current=path.clone();
         u.task(move|a|Ok((a.preview(&p)?,p,a.profiles()?)),move|u,(v,p,profiles)|{
@@ -318,7 +325,7 @@ fn import(u: &Ui) {
         let mut i=1;
         let n=loop{let n=format!("{} (cópia {i})",v.name.chars().take(65).collect::<String>());if !profiles.iter().any(|p|p.name.to_lowercase()==n.to_lowercase()){break n}i+=1};
         let name=entry(&out,"Nome da cópia",&n);
-        primary(&out,"Importar como novo perfil",cb!(u=>{
+        primary(&confirm,"Importar como novo perfil",cb!(u=>{
         let n=name.text().to_string();let p=p.clone();let h=v.sha256.clone();
         u.update(move|a|a.import(&p,&h,&n),|u|{u.reset(0);u.say("Cópia criada. Revise os scripts e escolha o destino local.")})
         }));
@@ -327,18 +334,23 @@ fn import(u: &Ui) {
     );
     path.connect_changed({
         let out = details.clone();
-        move |_| clear(&out)
+        let confirm = confirm.clone();
+        move |_| {
+            clear(&out);
+            clear(&confirm);
+        }
     });
     path.connect_activate(move |_| preview.emit_clicked());
     b.append(&details);
-    button(&b, "Cancelar", cb!(u=>u.back()));
+    wrap_actions(b.actions(), &commands);
+    b.actions().append(&confirm);
 }
 pub fn agents(u: &Ui) {
     let b = u.page(
         "Agentes",
         "No modo manual, copie a solicitação e cole a resposta. O Ollama é opcional.",
     );
-    Command::New.bind(primary(&b, "Novo agente", cb!(u=>agent(&u,None))));
+    Command::New.bind(primary(&b.header, "Novo agente", cb!(u=>agent(&u,None))));
     let m = u.data();
     for a in m.agents.clone() {
         let c = card(&b);
@@ -418,6 +430,7 @@ pub fn agent(u: &Ui, a: Option<Agent>) {
     let id = a.as_ref().map_or_else(Id::new_v4, |a| a.id);
     let n = entry(&b, "Nome do agente", a.as_ref().map_or("", |a| &a.name));
     n.grab_focus();
+    b.identify_entry(&n);
     let model = match a.as_ref().map(|a| &a.provider) {
         Some(Provider::Ollama { model }) => model.as_str(),
         _ => "",
@@ -457,7 +470,7 @@ pub fn agent(u: &Ui, a: Option<Agent>) {
         m.settings.default_agent == Some(id),
     );
     let save = primary(
-        &b,
+        b.actions(),
         "Salvar agente",
         cb!(u=>{
         let a=get();let id=m.profile.id;let g=m.snap.generation;let make=default.is_active();
@@ -581,6 +594,6 @@ pub fn preferences(u: &Ui) {
         u.change(Change::Preferences(settings),move|u|{finish(u);u.say("Preferências salvas.")})
         }),
     );
-    wrap_actions(&b, &commands);
+    wrap_actions(b.actions(), &commands);
     u.watch(&save);
 }

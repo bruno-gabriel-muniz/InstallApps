@@ -5,7 +5,8 @@ scrolledwindow, viewport { background: transparent; }
 .nav { padding: 12px; }
 .surface, .context-panel { border-radius: 10px; background: @surface; }
 .context-panel { background: @context; }
-.panel-header { padding: 18px 20px 0; }
+.panel-header { min-height: 44px; padding: 18px 24px; border-bottom: 1px solid @line; }
+.panel-actions { padding: 10px 24px 11px; border-top: 1px solid @line; }
 .card { border-radius: 10px; padding: 16px; background: @card; }
 .foot { padding: 8px 20px; border-top: 1px solid @line; }
 .foot, .muted { color: @muted; }

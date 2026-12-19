@@ -60,7 +60,7 @@ Para conferir o desenho aprovado por Bruno, consulte a tela em `screens/` e a im
 | S18, D11 | `creation`, `editor`, `machine` | plan_box, discard_box_plan, create_box | `./scripts/test-boxes.sh` |
 | S16–17, S17-DETECT | `help`, `machine` | collect, resolve, collect_site, save_context | `latest_destination_wins` |
 
-- [Painéis e foco](docs/development/interfaces.md#organização-da-interface) em `shell.ui` e `workspace.rs`. Quadros, tarefas e proteção D08 em `main.rs` (`Ui::guard`, `Ui::back_steps`).
+- [Painéis e foco](docs/development/interfaces.md#organização-da-interface) em `shell.ui` e `workspace.rs` (cabeçalho, rolagem e ações de `Page`). Quadros, tarefas e proteção D08 em `main.rs` (`Ui::guard`, `Ui::back_steps`).
 - [Temas](docs/development/gallery.md#medidas-e-comparação-visual) e controles em `style.css` e `widgets.rs`. [Atalhos](docs/development/interfaces.md#atalhos) em `shortcuts.rs` e `widgets::find_text`.
 - [Acessibilidade](docs/development/testing.md#acessibilidade-e-validação) em [scripts/accessibility.py](scripts/accessibility.py). Rode `./scripts/test-e2e.sh` como usuário comum. Para medidas procure `columns`, `in_column` e `same_line`. Para gerar os PNGs locais siga a [reprodução da galeria](docs/development/gallery.md#reproduzir-as-capturas).
 

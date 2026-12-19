@@ -94,7 +94,7 @@ fn load(api: &Api, snap: Snapshot) -> Result<Model> {
 struct Frame {
     details: workspace::Details,
     request: Option<Rc<RefCell<Vec<Fact>>>>,
-    root: gtk::ScrolledWindow,
+    root: Panel,
     focus: Option<gtk::Widget>,
     dirty: Rc<Cell<bool>>,
     save: Option<Button>,
@@ -531,28 +531,21 @@ impl Ui {
             self.body.child_focus(gtk::DirectionType::TabForward);
         }
     }
-    fn page(&self, title: &str, subtitle: &str) -> Panel {
+    fn page(&self, title: &str, subtitle: &str) -> workspace::Page {
         self.invalidate();
         self.say("");
         let u = self;
         let focus = gtk::prelude::GtkWindowExt::focus(&self.win);
         clear(&self.body);
         self.detach_details();
-        let root = gtk::ScrolledWindow::builder()
-            .hscrollbar_policy(gtk::PolicyType::External)
-            .vexpand(true)
-            .build();
-        let b = col();
-        b.set_margin_top(24);
-        b.set_margin_bottom(24);
-        b.set_margin_start(24);
-        b.set_margin_end(24);
-        root.set_child(Some(&b));
+        let b = workspace::Page::new(title);
+        let root = b.root.clone();
         self.body.append(&root);
         if !self.frames.borrow().is_empty() {
-            button(&b, "Voltar", cb!(u=>u.back())).grab_focus();
+            let back = button(&b.header, "Voltar", cb!(u=>u.back()));
+            b.header.reorder_child_after(&back, None::<&gtk::Widget>);
+            back.grab_focus();
         }
-        label(&b, title).add_css_class("title");
         if !subtitle.is_empty() {
             label(&b, subtitle).add_css_class("muted");
         }
@@ -567,7 +560,7 @@ impl Ui {
         });
         self.win.set_title(Some(&format!("{title} · InstallApps")));
         let window = self.win.clone();
-        let page = b.clone();
+        let page = b.root.clone();
         glib::idle_add_local_once(move || {
             if page.is_mapped() && gtk::prelude::GtkWindowExt::focus(&window).is_none() {
                 page.child_focus(gtk::DirectionType::TabForward);
@@ -660,10 +653,13 @@ impl Ui {
         drop(frames);
         self.restore_details();
         if let Some(w) = f.focus {
+            if w.is_ancestor(&self.context_panel) {
+                self.layout(self.win.width(), true);
+            }
             w.grab_focus();
         }
     }
-    fn dialog(&self, title: &str) -> (gtk::Window, Panel) {
+    fn dialog(&self, title: &str) -> (gtk::Window, workspace::Page) {
         let d = gtk::Window::builder()
             .transient_for(&self.win)
             .modal(true)
@@ -672,16 +668,8 @@ impl Ui {
             .default_height(360)
             .destroy_with_parent(true)
             .build();
-        let b = col();
-        for side in ["margin-start", "margin-end", "margin-top", "margin-bottom"] {
-            b.set_property(side, 20i32)
-        }
-        let scroll = gtk::ScrolledWindow::builder()
-            .hscrollbar_policy(gtk::PolicyType::External)
-            .child(&b)
-            .build();
-        d.set_child(Some(&scroll));
-        heading(&b, title);
+        let b = workspace::Page::new(title);
+        d.set_child(Some(&b.root));
         let keys = gtk::EventControllerKey::new();
         keys.connect_key_pressed(|c, key, _, _| {
             if key == gtk::gdk::Key::Escape {

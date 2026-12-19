@@ -1,6 +1,6 @@
 # Interface GTK
 
-A GUI v0.2 corresponde à revisão visual da alpha. Os códigos S identificam telas e os códigos D identificam diálogos. Consulte as [medidas e capturas](gallery.md) e a [integração com os contratos](contracts.md).
+A GUI v0.3 estende a revisão visual da alpha com [ações persistentes](../prompts/gui-v0.3/CODEX.md). Os códigos S identificam telas e os códigos D identificam diálogos. Consulte as [medidas e capturas](gallery.md) e a [integração com os contratos](contracts.md).
 
 ## Jornadas GTK
 
@@ -24,7 +24,7 @@ O despacho GTK usa um pool GLib limitado a quatro workers para leituras e altera
 
 ## Organização da interface
 
-A navegação de 208 px inclui a seção ativa e a identificação do sistema e da versão. O perfil fica no cabeçalho. O GtkBox homogêneo de shell.ui divide o restante igualmente após descontar margens de 12 e 20 px e intervalo de 12 px. A célula contextual fica reservada mesmo vazia no desktop. Em 1440 px, ambas medem 594 px. Cada coluna tem rolagem própria. Cada quadro mantém os campos, o disparador e a rolagem de cada painel. Fechar devolve o foco ao botão. Abaixo de 1040 px aparece uma área por vez. Ao encolher com foco no formulário, a área contextual fica montada e oculta até abrir o painel ou ampliar a janela. Abaixo de 860 px o Menu substitui a navegação. As medidas são lógicas. Botões de ação têm largura natural e grupos usam GtkFlowBox. Em S07, Subir, Descer e Retirar ficam numa linha GtkBox para preservar Tab inclusive quando a primeira ação está desabilitada. Na fila de S06 a ação mais longa de remoção fica abaixo. Em S13 o perfil ativo precede as ações de arquivo. Navegação mantém o realce em toda a linha.
+A navegação de 208 px inclui a seção ativa e a identificação do sistema e da versão. O perfil fica no cabeçalho. O GtkBox homogêneo de shell.ui divide o restante igualmente após descontar margens de 12 e 20 px e intervalo de 12 px. A célula contextual fica reservada mesmo vazia no desktop. Em 1440 px, ambas medem 594 px. Em cada coluna e nos diálogos, `workspace::Page` coloca o cabeçalho e as ações fora do GtkScrolledWindow expansível. Voltar ou Fechar fica no topo. A barra inferior só aparece nos quadros com ações. O conteúdo tem margens laterais de 24 px e rolagem própria. Cada quadro mantém os campos, o disparador e a rolagem de cada painel. Fechar devolve o foco ao botão. Abaixo de 1040 px aparece uma área por vez. Ao encolher com foco no formulário, a área contextual fica montada e oculta até abrir o painel ou ampliar a janela. Abaixo de 860 px o Menu substitui a navegação. As medidas são lógicas. Botões de ação têm largura natural e grupos usam GtkFlowBox. Em S07, Subir, Descer e Retirar ficam numa linha GtkBox para preservar Tab inclusive quando a primeira ação está desabilitada. Na fila de S06 a ação mais longa de remoção fica abaixo. Em S13 o perfil ativo precede as ações de arquivo. Navegação mantém o realce em toda a linha.
 
 |Área|Detalhes sob demanda|
 |---|---|

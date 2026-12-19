@@ -5,6 +5,8 @@ pub struct Progress {
     cancel: Arc<AtomicBool>,
     panel: Panel,
     output: Panel,
+    commands: Panel,
+    log_actions: Panel,
     title: gtk::Label,
     elapsed: gtk::Label,
     states: Vec<gtk::Label>,
@@ -96,10 +98,11 @@ fn show(u: &Ui, p: Plan, versions: Vec<Vec<Revision>>, total: usize) {
             }),
         );
         wrap_actions(&c, &buttons);
-        heading(
-            &side,
-            &format!("{} · versão {}", r.content.name, versions[i].len()),
-        );
+        side.identify(&format!(
+            "{} · versão {}",
+            r.content.name,
+            versions[i].len()
+        ));
         label(
             &side,
             &format!(
@@ -120,7 +123,7 @@ fn show(u: &Ui, p: Plan, versions: Vec<Vec<Revision>>, total: usize) {
         }
         label(&side, &format!("SHA-256 · {}", r.sha256)).set_selectable(true);
         let hash = &r.sha256;
-        actions(&side, |buttons| {
+        actions(side.actions(), |buttons| {
             button(buttons, "Copiar hash", cb!(hash=>copy(&hash)));
             button(
                 buttons,
@@ -134,8 +137,9 @@ fn show(u: &Ui, p: Plan, versions: Vec<Vec<Revision>>, total: usize) {
         });
     }
     u.show_first_detail();
+    let commands = row();
     Command::Refresh.bind(button(
-        &b,
+        &commands,
         "Verificar novamente",
         cb!(u,ids=>{u.pop();plan(&u,ids.clone())}),
     ));
@@ -143,7 +147,7 @@ fn show(u: &Ui, p: Plan, versions: Vec<Vec<Revision>>, total: usize) {
     let numbers: Vec<_> = versions.iter().map(Vec::len).collect();
     let blocked = p.steps.iter().any(|s| !s.check.blockers.is_empty());
     let w = primary(
-        &b,
+        &commands,
         "Confirmar instalação…",
         cb!(u=>{
         if u.data().snap.generation != p.generation || u.running.borrow().is_some(){
@@ -162,6 +166,7 @@ fn show(u: &Ui, p: Plan, versions: Vec<Vec<Revision>>, total: usize) {
         d.present()
         }),
     );
+    wrap_actions(b.actions(), &commands);
     w.set_sensitive(!blocked);
     if blocked {
         label(&b, "Resolva os bloqueios e verifique novamente.");
@@ -199,13 +204,17 @@ fn start(u: &Ui, p: Plan, numbers: Vec<usize>) {
     let paused = check(&controls, "Pausar rolagem", false);
     let log = area(&output, "Mostrar saída", "", false);
     button(&controls, "Copiar saída", cb!(log=>copy(&text(&log))));
-    wrap_actions(&output, &controls);
+    let log_actions = col();
+    wrap_actions(&log_actions, &controls);
     label(&output,"A saída do passo atual pode conter dados pessoais. O histórico guarda até 256 KiB por passo.").add_css_class("muted");
-    button(&panel, "Cancelar instalação", cb!(u=>cancel(&u,false)));
+    let commands = col();
+    button(&commands, "Cancelar instalação", cb!(u=>cancel(&u,false)));
     let cancel = Arc::new(AtomicBool::new(false));
     u.running.replace(Some(Progress {
         panel,
         output,
+        commands,
+        log_actions,
         elapsed,
         states,
         title,
@@ -286,7 +295,8 @@ fn start(u: &Ui, p: Plan, numbers: Vec<usize>) {
                     let progress = u.running.take().unwrap();
                     clear(&progress.panel);
                     label(&progress.panel, "Execução encerrada. Consulte o histórico.");
-                    button(&progress.panel, "Consultar histórico", cb!(u=>u.go(4)));
+                    clear(&progress.commands);
+                    button(&progress.commands, "Consultar histórico", cb!(u=>u.go(4)));
                     if u.closing.get() {
                         u.win.close();
                         return;
@@ -337,19 +347,22 @@ pub fn active(u: &Ui) {
     if on_progress(u) {
         return;
     }
-    let current = u
-        .running
-        .borrow()
-        .as_ref()
-        .map(|p| (p.panel.clone(), p.output.clone()));
-    let Some((panel, output)) = current else {
+    let current = u.running.borrow().as_ref().map(|p| {
+        (
+            p.panel.clone(),
+            p.output.clone(),
+            p.commands.clone(),
+            p.log_actions.clone(),
+        )
+    });
+    let Some((panel, output, commands, log_actions)) = current else {
         u.activity.set_visible(false);
         if let Some(run) = u.data().history.first() {
             result(u, run.clone())
         }
         return;
     };
-    for part in [&panel, &output] {
+    for part in [&panel, &output, &commands, &log_actions] {
         if let Some(parent) = part.parent().and_downcast::<Panel>() {
             parent.remove(part)
         }
@@ -359,7 +372,10 @@ pub fn active(u: &Ui) {
         "Você pode navegar. Os logs locais podem conter dados pessoais.",
     );
     b.append(&panel);
-    u.split(&b, "Saída da execução").append(&output);
+    b.actions().append(&commands);
+    let side = u.split(&b, "Saída da execução");
+    side.append(&output);
+    side.actions().append(&log_actions);
 }
 pub fn cancel(u: &Ui, exit: bool) {
     let (d, b) = u.dialog("Cancelar instalação");
@@ -444,8 +460,14 @@ pub fn history(u: &Ui) {
             .join(", ");
         label(&c, &names);
         let side = u.details(&c, "Abrir execução");
+        side.identify(&summary(r));
         let ui = u.clone();
         let id = r.id;
+        button(
+            side.actions(),
+            "Ampliar resultado",
+            cb!(u=>if let Some(run)=u.data().history.iter().find(|r|r.id==id){result(&u,run.clone())}),
+        );
         side.connect_map(move |side| {
             if side.first_child().is_none() {
                 run_details(&ui, side, id);
@@ -463,12 +485,7 @@ fn run_details(u: &Ui, side: &Panel, id: Id) {
     let Some(run) = m.history.iter().find(|r| r.id == id) else {
         return;
     };
-    heading(side, &summary(run));
-    button(
-        side,
-        "Ampliar resultado",
-        cb!(u,run=>result(&u,run.clone())),
-    );
+
     for (i, step) in run.results.iter().enumerate() {
         step_info(u, side, &m, step);
         let view = area(side, "Saída", &step.log, false);
@@ -485,9 +502,10 @@ fn run_details(u: &Ui, side: &Panel, id: Id) {
     }
 }
 fn full_log(u: &Ui, o: &Outcome) {
-    let b = u.page("Log da execução", &historical_name(&u.data(), o));
+    let b = u.page("Log da execução", "");
+    b.identify(&historical_name(&u.data(), o));
     let view = area(&b, "Saída ampliada", &o.log, false);
-    button(&b, "Copiar saída", cb!(view=>copy(&text(&view))));
+    button(b.actions(), "Copiar saída", cb!(view=>copy(&text(&view))));
     view.grab_focus();
 }
 fn step_info(u: &Ui, c: &Panel, m: &Model, o: &Outcome) -> Option<Id> {
@@ -528,7 +546,8 @@ fn step_info(u: &Ui, c: &Panel, m: &Model, o: &Outcome) -> Option<Id> {
     active.map(|s| s.id)
 }
 pub fn result(u: &Ui, r: Run) {
-    let b = u.page("Resultado", &summary(&r));
+    let b = u.page("Resultado", "");
+    b.identify(&summary(&r));
     let m = u.data();
     let mut ids = vec![];
     if r.status != Status::Succeeded {
@@ -545,9 +564,10 @@ pub fn result(u: &Ui, r: Run) {
             &format!("{} · {}", status(o.status), target(o.destination)),
         );
         let side = u.details(&c, &format!("Detalhes do passo {}", i + 1));
+        side.identify(&historical_name(&m, o));
         ids.extend(step_info(u, &side, &m, o));
         let view = area(&side, "Saída", &o.log, false);
-        actions(&side, |buttons| {
+        actions(side.actions(), |buttons| {
             button(buttons, "Ampliar saída", cb!(u,o=>full_log(&u,&o)));
             button(buttons, "Copiar saída", cb!(view=>copy(&text(&view))));
         });
@@ -558,20 +578,22 @@ pub fn result(u: &Ui, r: Run) {
         "Uma execução anterior não comprova que o aplicativo continua instalado.",
     )
     .add_css_class("notice");
+    let commands = row();
     if !ids.is_empty() {
         Command::Review.bind(button(
-            &b,
+            &commands,
             "Revisar novamente",
             cb!(u=>plan(&u,ids.clone())),
         ));
     }
     button(
-        &b,
+        &commands,
         "Voltar ao histórico",
         cb!(u=>{
             if u.section.get()==4 {u.back()}else{u.go(4)}
         }),
     );
+    wrap_actions(b.actions(), &commands);
 }
 
 #[test]
