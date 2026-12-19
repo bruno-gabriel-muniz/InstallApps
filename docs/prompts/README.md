@@ -28,4 +28,9 @@ O pedido inclui o [desenho](InstallApps-contratos-v1.2/DESIGN.md), a [referênci
 
 ## 2026-12-18 · [Documentação e governança](2026-12-18-documentation-and-governance.md)
 
-Pedido integral recebido na conversa, sem anexo separado. Reorganizar os guias, limitar as imagens, adotar a MIT e registrar os pedidos de desenvolvimento. **Em andamento** com os textos arquivados em `7499115`, licença em `0812a8d`, regras dos agentes em `010dba2` e política de imagens em `ab01412`.
+Pedido integral recebido na conversa, sem anexo separado. O objetivo foi facilitar a entrada no projeto, separar os guias por público e formalizar a licença e o registro de evidências e solicitações.
+
+- **Implementado** em `7499115` (prompt e especificações recuperadas), `0812a8d` (MIT), `010dba2` (governança dos agentes), `ab01412` (imagens e galeria local), `6836c3c` (guias e contribuição) e `9eab7c5` (apresentação no GitHub).
+- A [política de imagens](../../AGENTS.md#documentation-images) substitui a prática de versionar a galeria completa. As [instruções de reprodução](../development/gallery.md#reproduzir-as-capturas) preservam o acesso às jornadas. O [índice técnico](../../DOCS-AGENTS.md) aponta para as referências atuais.
+
+[Voltar à documentação](../README.md)
