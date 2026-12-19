@@ -26,6 +26,8 @@ O [teste do consumidor](../../core/tests/consumer.rs) compara o contrato com a r
 - `InstallApps::resolve(&self, profile: Id, destination: Destination, selected: Option<&BoxInfo>) -> Result<ExecutionSite>` e `Environment::resolve`. S03 e S17 verificam o ambiente sem salvar uma versão ou iniciar caixa. Teste `resolve_before_save_checks_profile_and_live_identity`.
 - `inspect` chama `Environment::check` no destino efetivo. `plan` fixa os requisitos por passo e `execute` revalida. O pré-prompt padrão já orienta verificar dependências, evitar sudo, chamadas ao host e criação de caixas.
 
+A seleção de `--check` e `--uninstall` pela biblioteca exige incluir a operação no plano, no consentimento e no histórico. A [proposta v1.4](contracts-v1.4-proposal.md) descreve essa extensão.
+
 ## Explorar, S03 e S18 · Operações disponíveis
 
 | Tela | Operação da fachada | Resultado |
