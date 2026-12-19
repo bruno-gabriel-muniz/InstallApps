@@ -125,11 +125,23 @@ pub(super) fn install(u: &Ui, help: Button) {
                 node=w.parent();
             }
             if u.context_panel.is_visible(){
-                u.close_details()
-            }else if let Some(w)=find(u.body.upcast_ref(),"search").and_downcast::<Entry>()
-                && w.has_css_class("catalog-search") && !w.text().is_empty(){
-                w.set_text("");w.grab_focus();
-            }else{u.back()}
+                u.close_details();
+                return;
+            }
+            if let Some(w)=find(u.body.upcast_ref(),"search").and_downcast::<Entry>()
+                && w.has_css_class("catalog-search"){
+                // A janela compacta pode ocultar uma ficha ainda selecionada.
+                if u.context_panel.get_visible() {
+                    u.close_details();
+                    return;
+                }
+                if !w.text().is_empty(){
+                    w.set_text("");
+                    w.grab_focus();
+                    return;
+                }
+            }
+            u.back();
         })),
     );
     action(

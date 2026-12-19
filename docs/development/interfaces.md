@@ -38,6 +38,8 @@ A navegação de 208 px inclui a seção ativa e a identificação do sistema e 
 |S13–S14 e S17|Criar, renomear, exportar e importar mantêm a lista visível. Antes da abertura de um perfil, a importação usa o formulário central. Em Minha máquina, Computador e sistema reúne os campos locais. Ambiente de execução distingue o sistema atual da caixa preferida do perfil. A partir do editor é possível escolher a classe Distrobox ao salvar a preferência. S17-DETECT mostra fontes no centro e a prévia temporária à direita. Alterar as fontes invalida valores e consultas pendentes.|
 |S15–S16|Amostras e prévia por perfil. Categorias de agente e pré-prompt, limite de execução, atalhos e privacidade. Na ajuda local, escolha um artigo à direita ou pesquise também nas dicas dos controles.|
 
+Em Explorar e no seletor de distribuições, Esc fecha primeiro a ficha selecionada, inclusive quando a janela compacta a oculta. A consulta permanece e o foco retorna ao resultado. Com a ficha fechada, Esc pode limpar a consulta.
+
 No organizador, a ordem ocupa a área principal. Selecionar scripts abre a lista de caixas de seleção na direita ou alterna entre áreas em janela compacta. Retirar atualiza a marca mesmo com o painel fechado. Além dos botões, arrastar um membro para outro ponto reposiciona somente IDs que já estão na fila. A regressão da fila de grupos verifica se Remover da seleção desmarca o grupo na lista original. Antes, a fila mudava sem refletir no controle.
 
 ## Estado e confirmação

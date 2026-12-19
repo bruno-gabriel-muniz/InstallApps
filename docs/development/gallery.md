@@ -17,6 +17,8 @@ Em Oceano a 1440 × 960, as duas áreas de 594 px começam em x=220 e x=826, com
 
 A [proposta v1.3](contracts-v1.3-proposal.md) descreve os dados necessários para apresentar os estados externos ilustrados em 01–03. O logotipo, as cores, a fonte do sistema e o indicador de foco seguem a aplicação GTK.
 
+Na retomada de 19 de dezembro, a jornada conferiu as dimensões das 48 capturas e comparou os quatro estados em Oceano com os SVGs. A regressão de teclado abre uma ficha em Explorar e outra em S18, encolhe a janela para 800 × 600 com a busca em foco e confere que Esc preserva a consulta, fecha a ficha oculta e devolve o foco ao resultado.
+
 ## Percurso pela interface
 
 O [editor Bash](../assets/editor-bash.webp) mostra o vínculo de um script com uma caixa. Na [revisão de dois destinos](../assets/revisao-de-instalacao.webp), cada passo identifica sua própria caixa. As duas capturas vêm da jornada GTK com runtime simulado. Nomes, imagens de contêiner e espaço informado servem apenas para o teste.

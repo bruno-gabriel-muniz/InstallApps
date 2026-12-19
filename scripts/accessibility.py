@@ -1205,7 +1205,23 @@ def matrix(state,theme,control,side=False):
             capture(window,f"v03-{state}-{theme}-{width}")
     size(1440,960)
 
-def compact_search(field,query,result):
+def compact_search(field,selected,query,result):
+    key("ctrl+f")
+    wait(lambda:focused().name==field)
+    text=focused().queryText()
+    original=text.getText(0,text.characterCount)
+    size(800,600)
+    wait(lambda:all(w.name!="Área contextual" for w in all_nodes()))
+    key("Escape")
+    wait(lambda:focused().name==selected)
+    size(1440,960)
+    assert seen("Área contextual").childCount==0
+    key("ctrl+f")
+    wait(lambda:focused().name==field)
+    text=focused().queryText()
+    assert text.getText(0,text.characterCount)==original
+    key("Return")
+    wait(lambda:seen("Área contextual").childCount>0)
     key("ctrl+f")
     wait(lambda:focused().name==field)
     size(800,600)
@@ -1272,7 +1288,7 @@ def gui_v03():
             wait(lambda:focused().name=="VS Code")
             key("Return")
             seen("Preparar instalação")
-            compact_search("Buscar aplicativos","YouTube","YouTube no navegador")
+            compact_search("Buscar aplicativos","VS Code","YouTube","YouTube no navegador")
             key("Return")
             seen("Preparar instalação")
             key("Escape")
@@ -1380,7 +1396,7 @@ def gui_v03():
             assert not seen(action).getState().contains(at.STATE_SENSITIVE)
         matrix("03",theme,"Revisar criação",True)
         if theme=="grafite":
-            compact_search("Buscar distribuição e versão","ubuntu","Ubuntu 24.04 LTS")
+            compact_search("Buscar distribuição e versão","Ubuntu 24.04 LTS","ubuntu","Ubuntu 24.04 LTS")
             key("Return")
             seen("docker.io/library/ubuntu:24.04")
         key("Escape")

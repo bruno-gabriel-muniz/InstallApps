@@ -55,4 +55,8 @@ O pedido de continuação repete integralmente o [pedido original](gui-v0.3/pedi
 
 Pedido integral da conversa, implementado neste commit. Atualiza a seleção de modelo descrita no [pedido de documentação e governança](2026-12-18-documentation-and-governance.md) com perfis explícitos para GUI e Backend, delegação seletiva, gestão de contexto e relato de consumo. As mudanças estão nos [perfis e no guia de coordenação](../../DOCS-AGENTS.md#coordenação-no-codex) e nas [instruções do projeto](../../AGENTS.md#coordination).
 
+## 2026-12-19 · [Retomada da GUI v0.3](2026-12-19-gui-v0.3-resumption.md)
+
+Pedido integral da conversa. Retoma o [pacote v0.3 aprovado](gui-v0.3/CODEX.md) após `32a9243`, `6b45c0b`, `4d4f9a3`, `8741546` e `857a85e`. A correção de Esc em Explorar e S18 e a comparação dos estados constam da [galeria](../development/gallery.md#comparação-com-os-quatro-svgs-da-v03). O catálogo externo, o preparo Flatpak e a verificação OCI por tag seguem aguardando a [proposta v1.3](../development/contracts-v1.3-proposal.md).
+
 [Voltar à documentação](../README.md)
