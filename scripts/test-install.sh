@@ -7,6 +7,8 @@ root=$(mktemp -d)
 trap 'rm -rf -- "$root"' EXIT
 tar -xzf "$archive" -C "$root"
 cd "$root/installapps-linux-$(uname -m)"
+test -s LICENSE
+test -s instalacao.md
 export PREFIX="$root/um prefixo"
 export XDG_DATA_HOME="$root/dados"
 export PATH="${VALIDATOR_DIR:-/usr/bin}:/usr/bin:/bin"

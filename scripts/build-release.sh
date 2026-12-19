@@ -21,7 +21,7 @@ bundle=$stage/$name
 mkdir -p "$bundle/scripts" "$bundle/data"
 install -m755 "$target/release/installapps" "$bundle/installapps"
 install -m755 scripts/install.sh "$bundle/scripts/"
-install -m644 docs/instalacao.md "$bundle/"
+install -m644 LICENSE docs/instalacao.md "$bundle/"
 install -m644 data/io.github.installapps.InstallApps.{desktop,svg} "$bundle/data/"
 (
   cd "$bundle"

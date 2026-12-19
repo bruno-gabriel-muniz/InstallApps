@@ -114,3 +114,7 @@ A nova caixa fica parada. **Usar no rascunho** preserva a escolha até você sal
 Informe a versão, distribuição, arquitetura, indicação de contêiner, destino direto ou caixa, tela, teclas, resultado esperado e observado. Reproduza com o exemplo inofensivo e uma biblioteca descartável quando possível. Não anexe perfis, logs completos, dados de máquina, caminhos pessoais, scripts privados, senhas ou tokens. Veja também [histórico e destino](DOCS.md#histórico-e-destino).
 
 Para a validação manual de acessibilidade e Bazzite veja [evidência local e pendências](DOCS.md#evidência-local-da-alpha1). Na caixa de desenvolvimento usada para esta entrega, o Rust foi preparado fora do Git em .tools. Se o Cargo não estiver no PATH, execute `source .tools/env` na raiz dessa cópia antes dos comandos.
+
+## Licença
+
+O código e a documentação autoral do InstallApps estão sob a [licença MIT](LICENSE). Dependências e materiais de terceiros mantêm suas próprias licenças e atribuições.
