@@ -13,7 +13,7 @@ struct Spy {
     removed: Arc<AtomicBool>,
     absent: Arc<AtomicBool>,
     tools_mode: Arc<Mutex<usize>>,
-    effects: Arc<Mutex<Vec<String>>>,
+    effects: Arc<Mutex<Vec<BoxSpec>>>,
     during_create: Arc<Mutex<Option<std::sync::mpsc::SyncSender<()>>>>,
     box_changed: Arc<AtomicBool>,
     ran: Arc<Mutex<Vec<Destination>>>,
@@ -190,7 +190,7 @@ impl BoxCreator for Spy {
         })
     }
     fn create(&self, spec: &BoxSpec, _: &AtomicBool) -> Result<BoxInfo> {
-        self.effects.lock().unwrap().push(spec.name.clone());
+        self.effects.lock().unwrap().push(spec.clone());
         if let Some(tx) = self.during_create.lock().unwrap().take() {
             tx.send(()).unwrap();
             tx.send(()).unwrap();
@@ -596,6 +596,62 @@ fn authorize(plan: BoxPlan) -> BoxConsent {
     }
 }
 #[test]
+fn invalid_oci_repository_revokes_previous_review() {
+    let spy = Spy::default();
+    let api = spy.app();
+    let profile = api.create("P").unwrap().data.profile.id;
+    let image = |path: &str| BoxSpec {
+        image: spec().image.replace("quay.io/example/base", path),
+        ..spec()
+    };
+    for path in [
+        "quay.io/a..b/base",
+        "quay.io/a/b___c",
+        "quay.io/a/b.-c",
+        "quay.io/a/b_-c",
+        "quay.io/a/b._c",
+        "qu_ay.io/example/base",
+        "quay.io/example/base:latest",
+    ] {
+        let valid = image("quay.io/a.b/c_d__e---f");
+        let consent = authorize(api.plan_box(profile, valid).unwrap());
+        assert_eq!(
+            api.plan_box(profile, image(path)).unwrap_err().kind,
+            Kind::Invalid
+        );
+        assert_eq!(
+            api.create_box(consent, &AtomicBool::new(false))
+                .unwrap_err()
+                .kind,
+            Kind::Conflict
+        );
+    }
+    assert!(spy.effects.lock().unwrap().is_empty());
+}
+#[test]
+fn changing_image_digest_revokes_only_the_superseded_review() {
+    let spy = Spy::default();
+    let api = spy.app();
+    let profile = api.create("P").unwrap().data.profile.id;
+    let old = authorize(api.plan_box(profile, spec()).unwrap());
+    let changed = BoxSpec {
+        image: format!("quay.io/example/base@sha256:{}", "b".repeat(64)),
+        ..spec()
+    };
+    let current = api.plan_box(profile, changed.clone()).unwrap();
+    assert_eq!(current.spec, changed);
+
+    let cancel = AtomicBool::new(false);
+    assert_eq!(
+        api.create_box(old.clone(), &cancel).unwrap_err().kind,
+        Kind::Conflict
+    );
+    // Um descarte tardio de D11 não deve revogar a nova prévia.
+    api.discard_box_plan(profile, old.plan).unwrap();
+    assert!(!api.create_box(authorize(current), &cancel).unwrap().running);
+    assert_eq!(*spy.effects.lock().unwrap(), [changed]);
+}
+#[test]
 fn box_consent_is_separate_consumed_and_revocable() {
     let spy = Spy::default();
     let api = spy.app();
@@ -676,7 +732,16 @@ fn box_consent_is_separate_consumed_and_revocable() {
         assert!(!worker.join().unwrap().unwrap().running);
     });
     assert!(create(c).is_err());
-    assert_eq!(*spy.effects.lock().unwrap(), ["falha", "nova"]);
+    assert_eq!(
+        *spy.effects.lock().unwrap(),
+        [
+            BoxSpec {
+                name: "falha".into(),
+                ..spec()
+            },
+            spec()
+        ]
+    );
     assert!(spy.ran.lock().unwrap().is_empty());
     assert_eq!(api.open(p).unwrap().generation, 1);
 }

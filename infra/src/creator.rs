@@ -27,7 +27,7 @@ fn valid(spec: &BoxSpec) -> bool {
             && word.ends_with(|c: char| c.is_ascii_alphanumeric())
             && word
                 .bytes()
-                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"_-.".contains(&b))
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
     };
     spec.runtime == "podman"
         && spec.name.len() <= 63
@@ -38,9 +38,9 @@ fn valid(spec: &BoxSpec) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b"_-.".contains(&b))
         && path.len() <= 255
         && host.contains('.')
-        && !host.contains('_')
         && host.split('.').all(component)
-        && repo.split('/').all(component)
+        // OCI permite hífens repetidos, ponto simples e um ou dois sublinhados.
+        && repo.split("__").all(|part| part.split(['/', '.', '_']).all(component))
         && digest.len() == 64
         && digest
             .bytes()
@@ -329,6 +329,32 @@ mod tests {
             assert!(!dir.path().join("created").exists());
             assert!(!dir.path().join("local").exists());
         }
+    }
+
+    #[test]
+    fn invalid_oci_repository_never_reaches_runtime() {
+        let (dir, creator, spec) = fixture();
+        for path in [
+            "quay.io/a..b/base",
+            "quay.io/a/b___c",
+            "quay.io/a/b.-c",
+            "quay.io/a/b_-c",
+            "quay.io/a/b._c",
+            "qu_ay.io/example/base",
+            "quay.io/example/base:latest",
+        ] {
+            let invalid = BoxSpec {
+                image: spec.image.replace("quay.io/example/base", path),
+                ..spec.clone()
+            };
+            assert_eq!(creator.validate(&invalid).unwrap_err().kind, Kind::Invalid);
+        }
+        assert!(!dir.path().join("calls").exists());
+        let valid = BoxSpec {
+            image: spec.image.replace("example/base", "a.b/c_d__e---f"),
+            ..spec
+        };
+        assert!(!creator.validate(&valid).unwrap().image_present);
     }
 
     #[test]
