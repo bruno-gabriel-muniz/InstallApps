@@ -74,3 +74,7 @@ Pedido integral da conversa após `60179eb`. O [guia da interface](../developmen
 ## 2026-12-19 · [Continuidade com limite de uso](2026-12-19-usage-limit-checkpoint.md)
 
 Pedido integral recebido durante a integração v1.3. A regra de retomada está em [AGENTS.md](../../AGENTS.md#context). Combina aviso em torno de 20% quando o limite restante for conhecido pelo usuário e um registro local do progresso antes de uma interrupção por limite.
+
+## 2026-12-19 · [Contratos v1.4 e continuidade](contratos-v1.4/pedido.md)
+
+Pedido integral da conversa com referência em `cb68403`. Aprova a [proposta v1.4](../development/contracts-v1.4-proposal.md). O [contrato e o diff registrados antes da implementação](../development/contracts-v1.4.md) estão em `d915870`. A [política de continuidade por etapas](../../AGENTS.md#checkpoints) substitui a instrução sobre aviso de franquia em `50c9697`.
