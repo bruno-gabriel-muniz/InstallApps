@@ -1,0 +1,36 @@
+name: Build Linux release candidates
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libgtk-4-dev desktop-file-utils file squashfs-tools
+          rustup toolchain install 1.100.1 --profile minimal
+          rustup override set 1.100.1
+      - name: Build and verify packages
+        run: |
+          python3 scripts/test-maintenance.py
+          ./scripts/build-release.sh
+          ./scripts/test-install.sh
+          ./scripts/build-appimage.sh
+          ./scripts/test-appimage.sh
+          ./scripts/update-release.py metadata target > target/release.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: installapps-linux-x86_64-candidates
+          if-no-files-found: error
+          path: |
+            target/installapps-linux-x86_64.tar.gz
+            target/installapps-linux-x86_64.tar.gz.sha256
+            target/InstallApps-x86_64.AppImage
+            target/InstallApps-x86_64.AppImage.sha256
+            target/native-build-info.txt
+            target/appimage-build-info.txt
+            target/release.json

@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+bundle=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
+# Record the runtime's stable file path and remove runtime-only values.
+# GTK, GIO, libflatpak and all subprocesses use the host's environment.
+export INSTALLAPPS_APPIMAGE="${APPIMAGE:-}"
+unset APPIMAGE APPDIR OWD ARGV0 APPIMAGE_EXTRACT_AND_RUN
+exec "$bundle/usr/bin/installapps" "$@"

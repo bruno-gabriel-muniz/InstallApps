@@ -608,6 +608,45 @@ pub fn preferences(u: &Ui) {
         &privacy,
         "O arquivo de perfil não inclui os dados da máquina nem os logs. Confira segredos nos textos livres antes de exportar.",
     );
+    let about = u.details(&categories, "Sobre e atualizações");
+    label(
+        &about,
+        &format!(
+            "InstallApps {} · {} · {} · licença MIT",
+            crate::build_info::VERSION,
+            std::env::consts::ARCH,
+            crate::build_info::FORMAT,
+        ),
+    );
+    label(
+        &about,
+        &format!("Compilação {}", crate::build_info::identifier()),
+    );
+    let links = row();
+    links.append(&gtk::LinkButton::with_label(
+        crate::build_info::REPOSITORY,
+        "Projeto no GitHub",
+    ));
+    links.append(&gtk::LinkButton::with_label(
+        &format!("{}/releases", crate::build_info::REPOSITORY),
+        "Consultar versões e alterações",
+    ));
+    wrap_actions(&about, &links);
+    button(
+        &about,
+        "Ver diagnóstico",
+        cb!(u=>{
+            let (dialog, panel) = u.dialog("Diagnóstico do InstallApps");
+            area(&panel, "Instalação e compilação", &crate::build_info::diagnosis(false), false);
+            dialog_actions(&dialog, &panel, "Fechar", |actions| {
+                button(actions, "Copiar diagnóstico sanitizado", cb!(u,dialog=>{
+                    dialog.clipboard().set_text(&crate::build_info::diagnosis(true));
+                    u.say("Diagnóstico sanitizado copiado.");
+                }));
+            });
+            dialog.present();
+        }),
+    );
     wrap_actions(&b, &categories);
     let secs = entry(
         &execution,

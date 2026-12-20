@@ -11,7 +11,7 @@ if ! command -v cargo >/dev/null 2>&1; then
     exit 127
   fi
 fi
-cargo build --locked --release -p installapps
+INSTALLAPPS_BUILD_FORMAT=native cargo build --locked --release -p installapps
 target=${CARGO_TARGET_DIR:-target}
 arch=$(uname -m)
 name=installapps-linux-$arch
@@ -20,7 +20,10 @@ trap 'rm -rf -- "$stage"' EXIT
 bundle=$stage/$name
 mkdir -p "$bundle/scripts" "$bundle/data"
 install -m755 "$target/release/installapps" "$bundle/installapps"
-install -m755 scripts/install.sh "$bundle/scripts/"
+install -m755 scripts/{install,diagnose-install}.sh "$bundle/scripts/"
+install -m755 install.sh "$bundle/"
+install -m755 scripts/update-release.py "$bundle/scripts/"
+install -m644 scripts/{package,diagnose-flatpak}.py "$bundle/scripts/"
 install -m644 LICENSE "$bundle/"
 install -m644 docs/user/installation.md "$bundle/instalacao.md"
 install -m644 data/io.github.installapps.InstallApps.{desktop,svg} "$bundle/data/"
@@ -30,5 +33,9 @@ install -m644 data/io.github.installapps.InstallApps.{desktop,svg} "$bundle/data
   sha256sum architecture installapps data/* > SHA256SUMS
 )
 tar -C "$stage" -czf "$stage/$name.tar.gz" "$name"
-mv -fT "$stage/$name.tar.gz" "$target/$name.tar.gz"
+"$bundle/installapps" --build-info > "$stage/native-build-info.txt"
+(cd "$stage" && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256")
+for file in "$name.tar.gz" "$name.tar.gz.sha256" native-build-info.txt; do
+  mv -fT "$stage/$file" "$target/$file"
+done
 printf 'Pacote em %s/%s.tar.gz\n' "$target" "$name"

@@ -1,8 +1,49 @@
 # Diagnóstico da versão alpha
 
-## O aplicativo não abre
+## O aplicativo não abre ou abre outra versão
 
-No sistema principal, execute `./scripts/install.sh verify` na pasta do pacote extraído, com os mesmos valores de `PREFIX` e `XDG_DATA_HOME` usados ao instalar. Se houver erro de arquitetura, GTK ou glibc, veja a [compatibilidade do pacote](installation.md#2-instalar-no-bazzite). Se o menu abrir outra instância, feche a sessão de desenvolvimento e tente novamente.
+No sistema principal, execute `./install.sh --check` com os mesmos
+`PREFIX` e `XDG_DATA_HOME` da instalação. Use `./install.sh --diagnose`
+para encontrar cópias no PATH, registro de integridade, lançador,
+exportações Distrobox e instâncias visíveis em `/proc`. Compare
+`target/release/installapps --build-info` na dev-box com o executável
+absoluto do host. O pacote extraído de um build antigo pode conter a
+mesma versão pública com um commit ou hash de fontes diferentes.
+O GTK pode apresentar uma instância já aberta. Termine operações e feche
+a aplicação antes de testar o menu. Use `--diagnose --sanitized` quando
+precisar compartilhar os resultados. [Compatibilidade](installation.md#requisitos-e-compatibilidade)
+
+## O catálogo Flatpak está indisponível
+
+Atualize o catálogo explicitamente em **Explorar** quando houver rede.
+A pesquisa usa o índice local sem conectar aos remotos. Catálogo válido
+vazio, pesquisa sem correspondências, AppStream ausente e metadados
+rejeitados têm causas diferentes.
+
+- `flatpak_executable=missing` ou `libflatpak=unavailable` indica que o
+  ambiente atual precisa do Flatpak ou da biblioteca carregável.
+  O valor `wrapper` identifica um intermediário, como o que repassa
+  comandos de uma dev-box para o host. O catálogo requer o binário nativo.
+- `flatpak_scope=system-only` indica que os remotos habilitados estão
+  apenas no sistema. `flathub_scope=system-only` trata do Flathub
+  especificamente. O preparo usa um remoto de usuário elegível.
+- Os contadores de remotos desabilitados, configuração GPG ausente e
+  configuração inelegível ajudam a conferir o escopo, HTTPS e o
+  chaveiro. São sondagens locais. A atualização do Flatpak valida
+  a origem e pode falhar por rede ou assinatura.
+- AppStream ausente ou antigo requer conferir a disponibilidade do
+  remoto e os metadados. Se a atualização falhar, resultados offline
+  podem vir do índice compatível já existente.
+- `flatpak_cache=invalid` ou `unavailable` aponta para o formato,
+  permissões ou armazenamento local. O cache fica sob
+  `$XDG_CACHE_HOME/installapps`, por padrão `~/.cache/installapps`.
+  A biblioteca de scripts usa o diretório de dados e continua acessível.
+
+O instalador e o diagnóstico não adicionam remotos. Dentro de Distrobox,
+repita o diagnóstico no Bazzite para comparar os dois ambientes.
+Para registrar tempos, bytes e motivos de rejeição sem URLs ou caminhos
+de remotos, abra o aplicativo com `INSTALLAPPS_FLATPAK_DEBUG=1` no
+terminal e reproduza o problema.
 
 ## O script não salva
 

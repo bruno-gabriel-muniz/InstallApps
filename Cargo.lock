@@ -969,6 +969,7 @@ dependencies = [
  "gtk4",
  "installapps-core",
  "installapps-infra",
+ "sha2",
  "similar",
  "tracing",
  "tracing-subscriber",

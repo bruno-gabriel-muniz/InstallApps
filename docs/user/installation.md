@@ -1,29 +1,36 @@
-# Instalação nativa por usuário no Linux
+# Instalação por usuário no Linux
 
-Este guia descreve a instalação para uma conta de usuário. Se você já tem um pacote compatível de origem confiável, comece pela etapa 2. Para gerar o pacote, use uma cópia do projeto com o arquivo Cargo.lock.
+Use o pacote nativo para instalar com o GTK do sistema principal. O
+AppImage x86_64 experimental usa o mesmo GTK do host e oferece um arquivo
+executável único. Os dois formatos integram o InstallApps ao menu da sua
+conta.
 
 ## Requisitos e compatibilidade
 
-| Onde | Para que serve | O que é necessário |
-|---|---|---|
-| Ambiente de desenvolvimento (dev-box) | Compilar e testar o pacote | Rust estável com Cargo e edição 2024, compilador C, pkg-config e arquivos de desenvolvimento do GTK 4.8 ou superior |
-| Sistema principal (host) | Instalar e abrir pelo menu | Linux com sessão gráfica, Bash, Git, GTK 4.8+, GLib/GIO, glibc, libgcc e bibliotecas compatíveis com a compilação |
-| Distrobox de destino (opcional) | Executar scripts dentro de outra distribuição | Podman local sem privilégios de root, Distrobox configurado e caixa ativa. Veja os requisitos específicos no fim do guia. |
+| Onde | Requisitos |
+|---|---|
+| Dev-box para compilar | Rust estável compatível com o projeto, compilador C, pkg-config e GTK 4.8+ de desenvolvimento |
+| Host para instalar | Linux, Bash, Python 3.11+, Git, tar, coreutils, flock, ldd e sessão gráfica com GTK 4.8+, GLib/GIO e glibc compatíveis com a compilação |
+| Distrobox de destino, opcional | Podman local rootless, Distrobox configurado e caixa ativa quando for executar scripts nela |
 
-Para extrair, instalar e verificar, use tar, gzip, coreutils, cmp, flock e ldd. O validador desktop-file-validate é opcional. A execução direta exige Linux com /proc e memfd selável. O pacote dispensa Rust no sistema principal. A dev-box pode ser uma Distrobox separada. Compilar nela não determina o destino dos scripts.
-
-O pacote contém o executável, o ícone SVG, o arquivo desktop, o instalador, este guia, a licença MIT e somas SHA-256. GTK Builder, CSS, textos e auxiliares Bash usados internamente estão incorporados ao programa. O SQLite vem compilado junto. O diretório de trabalho e a caixa de desenvolvimento não participam da inicialização pelo menu.
+O executável nativo e o AppImage gerados em Ubuntu 24.04 precisam de
+bibliotecas com versões compatíveis. Se o carregador indicar símbolos
+ausentes, gere o pacote em um ambiente compatível com o host.
+`desktop-file-validate` melhora a verificação quando disponível.
+A execução Bash direta usa `/proc` e memfd selável.
 
 ## 1. Compilar na dev-box
 
-Use Rust estável com Cargo. Na dev-box Ubuntu 24.04, instale as dependências nativas da compilação com
+Na dev-box Ubuntu 24.04, instale as dependências de desenvolvimento se
+estiverem ausentes. Execute na caixa de desenvolvimento.
 
 ```bash
 sudo apt-get update
 sudo apt-get install --no-install-recommends gcc libc6-dev pkg-config libgtk-4-dev
 ```
 
-Se o Cargo informar ``linker `cc` not found``, confira se `command -v cc` encontra o compilador na mesma caixa. A toolchain Rust local em `.tools` também depende dele. Na raiz do projeto, verifique o GTK 4.8 ou superior, gere o pacote e teste a instalação em um diretório temporário.
+Na raiz do projeto, gere o pacote e valide a instalação em um diretório
+temporário.
 
 ```bash
 pkg-config --atleast-version=4.8 gtk4
@@ -31,46 +38,98 @@ pkg-config --atleast-version=4.8 gtk4
 ./scripts/test-install.sh
 ```
 
-O script usa Cargo do PATH ou a toolchain local em `.tools`. A compilação isolada equivale a `cargo build --locked --release -p installapps`. O pacote fica em `target/installapps-linux-<arquitetura>.tar.gz`, ou no diretório indicado por CARGO_TARGET_DIR. Guarde-o em uma pasta visível pelo host.
+Para também gerar AppImage x86_64, a dev-box precisa de `file`, `curl`
+para o primeiro download e das dependências do appimagetool. O script
+confere a soma fixada das ferramentas antes de executar.
+
+```bash
+./scripts/build-appimage.sh
+./scripts/test-appimage.sh
+```
+
+Os artefatos e somas ficam em `target/` ou no diretório indicado por
+`CARGO_TARGET_DIR`. Use um diretório visível pelo host. [Detalhes do AppImage](../development/distribution.md)
 
 ## 2. Instalar no Bazzite
 
-Abra um terminal do sistema principal. Na raiz do projeto compartilhado com a dev-box, execute os comandos abaixo. Se copiou o pacote para outro local, ajuste a primeira linha.
+Abra um terminal do **sistema principal**, na raiz do projeto
+compartilhado com a dev-box, e escolha um pacote de origem confiável.
+Os comandos abaixo pressupõem o diretório padrão de build.
 
 ```bash
 pacote="$PWD/target/installapps-linux-$(uname -m).tar.gz"
-pasta=$(mktemp -d)
-tar -xzf "$pacote" -C "$pasta"
-cd "$pasta/installapps-linux-$(uname -m)"
-./scripts/install.sh install
-./scripts/install.sh verify
+./install.sh --install "$pacote"
+./install.sh --check
+"$HOME/.local/bin/installapps" --diagnose
 ```
 
-Abra **InstallApps** pelo menu de aplicativos ou execute `"$HOME/.local/bin/installapps"`. Para confirmar a independência da caixa, feche a instância de desenvolvimento, deixe a dev-box parada e confira o sistema informado em Início. A detecção de contêiner usa indícios locais. Se o app já estiver aberto na sessão, o GTK pode ativar a instância existente.
+O instalador extrai os arquivos necessários em uma pasta temporária,
+verifica a arquitetura, as somas, as bibliotecas e o lançador.
+Se recebeu uma soma de referência por um canal confiável, acrescente
+`--sha256 SOMA`. Só use o programa de instalação e o pacote de origem
+confiável. O arquivo `SHA256SUMS` interno permite detectar corrupção.
+A assinatura de release é que autentica o manifesto do pacote.
 
-O instalador confere as somas, arquitetura, bibliotecas e símbolos com ldd -r e o carregador dinâmico. O modo `--check-runtime` verifica a versão do GTK sem abrir o catálogo e valida o lançador com GIO. A verificação detecta incompatibilidades, incluindo glibc antiga. Não baixa bibliotecas, não usa sudo e não altera a imagem do sistema. As somas permitem detectar danos e não atestam a origem do pacote.
-
-Na validação local da alpha, o pacote x86_64 gerado no Ubuntu 24.04 referenciava símbolos até GLIBC_2.39. Confira `getconf GNU_LIBC_VERSION` no host. Se o carregador rejeitar o executável, gere outro pacote em uma caixa da mesma arquitetura com GTK 4.8+ e versões de glibc e GLib iguais ou anteriores às do host. Repita a verificação diretamente no host. Não copie a glibc da dev-box para o sistema.
-
-## 3. Atualizar e remover
-
-Feche o aplicativo e faça uma cópia do catálogo conforme a seção seguinte. Para atualizar, compile e extraia o **novo** pacote como acima. Na pasta extraída, use
+Para instalar o AppImage gerado por você no passo anterior, use a soma
+do build local. Em um download, compare com a soma do manifesto assinado
+e autenticado antes de executar.
 
 ```bash
-./scripts/install.sh update
-./scripts/install.sh verify
+appimage="$PWD/target/InstallApps-x86_64.AppImage"
+read -r soma _ < "$appimage.sha256"
+./install.sh --install "$appimage" --sha256 "$soma"
+./install.sh --check
 ```
 
-Para remover, execute `./scripts/install.sh remove` na pasta extraída ou na raiz do projeto. Os comandos verify e remove funcionam sem recompilar. Rodar install ou update na raiz do projeto recompila o release. Repita o mesmo PREFIX e XDG_DATA_HOME usados ao instalar.
+Abra **InstallApps** pelo menu. O binário gerenciado fica em
+`~/.local/bin/installapps`. O lançador e o ícone ficam em
+`applications` e `icons/hicolor/scalable/apps` sob `$XDG_DATA_HOME`,
+por padrão `~/.local/share`. Com `PREFIX=/caminho/absoluto` explícito,
+os recursos ficam em `PREFIX/share` e o menu precisa incluir essa pasta.
+Use o mesmo ambiente para atualizar, verificar e remover.
 
-O binário e o registro `.installapps.sha256` ficam em `~/.local/bin`. O lançador e o ícone ficam em `applications` e `icons/hicolor/scalable/apps` dentro de `$XDG_DATA_HOME` (padrão `~/.local/share`). O lançador usa o caminho absoluto entre aspas, inclusive quando há espaços. Para um prefixo alternativo use `PREFIX="/caminho/absoluto"` em todos os comandos. Neste modo o binário usa bin e os dois recursos usam share dentro do prefixo. O menu precisa conhecer essa pasta share. O caminho do executável não pode conter aspas duplas, barra invertida, crase, cifrão, porcentagem ou controles.
+O identificador desktop é `io.github.installapps.InstallApps` nos dois
+formatos. Feche uma instância anterior antes de abrir o novo executável.
+Se encontrar entradas adicionais, use o [diagnóstico](troubleshooting.md#o-aplicativo-não-abre-ou-abre-outra-versão)
+para identificar arquivos de outra origem.
 
-Se já instalou a versão antiga sem registro, confira e mova para uma pasta de reserva apenas o binário anterior, `applications/io.github.installapps.InstallApps.desktop` e `icons/hicolor/scalable/apps/io.github.installapps.InstallApps.svg`. O instalador recusa conflitos, links finais e arquivos modificados. Cada substituição usa renomeação no mesmo sistema de arquivos. Falhas durante a publicação ou verificação restauram as cópias anteriores. Queda de energia ou SIGKILL podem exigir recuperação manual das pastas temporárias .installapps.*.
+## Atualizar ou remover
+
+Veja o [guia de atualização e recuperação](update.md) e o
+[guia de desinstalação](uninstall.md). Em um checkout, `./install.sh
+--install` ou `--update` sem pacote compila a árvore atual. No pacote
+extraído, os comandos antigos `scripts/install.sh install`, `update`,
+`verify` e `remove` continuam aceitos.
+
+## Identificar a compilação
+
+`installapps --version` retorna a versão declarada no Cargo.
+`installapps --build-info` mostra commit, SHA-256 das fontes de
+compilação, estado Git nas árvores de código, alvo, perfil, formato e
+revisões da GUI e dos contratos. Dois builds podem compartilhar a mesma
+versão pública. Uma árvore sem Git indica `commit=archive` e usa o SHA-256
+das fontes para identificação. O hash de fontes identifica entradas de
+compilação. A autenticação do pacote usa um manifesto assinado.
+
+`installapps --diagnose` inclui o caminho em uso e indícios de contêiner.
+Use `--diagnose --sanitized` para compartilhar sem revelar o caminho.
+Para verificar a instalação, caminhos e remotos, use
+`./install.sh --diagnose` ou `./install.sh --diagnose --sanitized`.
 
 ## Dados e destinos
 
-Os perfis, versões, contexto e histórico continuam em `$XDG_DATA_HOME/installapps`, por padrão `~/.local/share/installapps`. O programa não cria diretórios de configuração, cache ou estado sem necessidade. A remoção mantém o catálogo. Ao compartilhar dados com uma dev-box, confira se ambas usam a mesma pasta XDG. Com o app fechado, guarde uma cópia do diretório inteiro antes de abrir o catálogo com uma versão nova. A migração SQLite 002 ocorre na abertura. Binários antigos que só aceitam 001 não abrem o catálogo atualizado. A exportação JSON portátil não inclui os logs.
+Dados locais ficam em `$XDG_DATA_HOME/installapps`, por padrão
+`~/.local/share/installapps`. Se a dev-box e o host compartilham dados,
+confira se ambos usam o mesmo diretório. Faça o backup com o aplicativo
+fechado, antes de abrir uma versão nova.
 
-Cada versão mantém seu destino. **Ambiente atual** passa a significar o sistema principal ao abrir o aplicativo nativamente. Confira o plano novamente, especialmente para scripts antes usados dentro da dev-box. **Distrobox** usa a caixa vinculada ao script ou, na ausência de vínculo, a preferência do perfil. Vínculos ficam no catálogo privado e precisam ser configurados novamente após importar. Apagar o contexto local remove também esses vínculos. A instalação não inicia caixas nem altera essas escolhas.
+Cada versão de script guarda o destino. **Ambiente atual** significa o
+sistema que abriu o InstallApps. Confira o plano ao alternar entre host e
+dev-box. **Distrobox** usa a caixa vinculada ao script ou a preferência do
+perfil. A manutenção do InstallApps preserva os vínculos e as escolhas.
 
-A criação opcional exige Podman 5 local rootless e distrobox-create 1.8.1.2 no host, fora de contêiner. O adaptador recusa configurações adicionais de Distrobox que poderiam alterar o comando. A prévia exige nome livre e imagem identificada por registro, repositório e digest SHA-256. Após a aprovação pode haver download. Em caso de interrupção confira as imagens e caixas locais. O aplicativo não remove resíduos. A inicialização manual continua necessária para verificar o ambiente e executar scripts.
+A criação opcional exige Podman 5 local rootless e distrobox-create
+1.8.1.2 no host fora de contêiner. A prévia exige nome livre e imagem
+identificada por registro, repositório e digest. A criação aprovada
+deixa a caixa parada. A inicialização manual continua necessária para
+verificar o ambiente e executar scripts.

@@ -76,3 +76,4 @@ Para a GUI v0.3, consulte os [quatro protótipos aprovados](docs/prompts/gui-v0.
 - [Compilação](docs/user/installation.md#1-compilar-na-dev-box) e [pré-requisitos dos testes](docs/development/testing.md#preparar-os-testes). Após mudanças de fluxo rode também `cargo build --workspace --locked` e `cargo doc --workspace --no-deps --locked`.
 - [CI Linux](.github/workflows/linux.yml) e [cobertura](docs/development/testing.md#cobertura) com `./scripts/coverage.sh`. Confira LF/LH no LCOV.
 - [Instalação e manutenção](docs/user/installation.md) em `data/` e `scripts/install.sh`. Rode `./scripts/build-release.sh` e depois `./scripts/test-install.sh` no mesmo ambiente.
+- [AppImage e preparação de releases](docs/development/distribution.md) em `scripts/build-appimage.sh` e `.github/workflows/distribution.yml`. Teste com `./scripts/test-appimage.sh` e `python3 scripts/test-maintenance.py`.

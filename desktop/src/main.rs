@@ -11,6 +11,7 @@ use std::{
     },
 };
 macro_rules! cb {($($v:ident),+ => $e:expr)=>{{$(let $v=$v.clone();)+ move ||{ $e }}}}
+mod build_info;
 mod creation;
 mod editor;
 mod explore;
@@ -146,6 +147,9 @@ impl std::ops::Deref for Ui {
 }
 
 fn main() {
+    if build_info::cli() {
+        return;
+    }
     // Permite conferir o binário no host sem abrir perfis ou exigir um display.
     if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--check-runtime")) {
         if let Some(reason) = gtk::check_version(4, 8, 0) {
@@ -165,7 +169,25 @@ fn main() {
         );
         return;
     }
-    tracing_subscriber::fmt().init();
+    let _maintenance = match build_info::session_lock() {
+        Ok(lock) => lock,
+        Err(_) => {
+            eprintln!(
+                "A sessão de manutenção do InstallApps está bloqueada. Tente novamente após a verificação ou atualização."
+            );
+            std::process::exit(1);
+        }
+    };
+    if std::env::var_os("INSTALLAPPS_FLATPAK_DEBUG").as_deref() == Some(std::ffi::OsStr::new("1")) {
+        use tracing_subscriber::{filter::Targets, prelude::*};
+        tracing_subscriber::registry()
+            .with(tracing_subscriber::fmt::layer().with_filter(
+                Targets::new().with_target("installapps_infra::flatpak", tracing::Level::DEBUG),
+            ))
+            .init();
+    } else {
+        tracing_subscriber::fmt().init();
+    }
     let app = gtk::Application::builder()
         .application_id("io.github.installapps.InstallApps")
         .build();
