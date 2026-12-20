@@ -45,6 +45,18 @@ A Infra usa a API da instalação Flatpak de usuário para enumerar remotos habi
 
 O cache privado fica em `$XDG_CACHE_HOME/installapps/flatpak-v1.json`, com fallback para `~/.cache`. Tem limite de 32 MiB, substituição atômica e bloqueio entre processos. O adaptador reaproveita o último índice íntegro para as origens compatíveis e invalida entradas de origens removidas ou alteradas. `Ready` também representa um índice válido vazio. `NoUserRemote`, `NoMetadata` e `Offline` identificam condições distintas de disponibilidade. Para a indicação de idade, use o instante UTC mais antigo das fontes incluídas e mostre um aviso se faltar a data, se estiver no futuro ou se tiver mais de 24 horas.
 
+A leitura AppStream processa XML em fluxo, inclusive durante a
+descompressão gzip. Cada origem aceita até 64 MiB de entrada gzip e
+128 MiB de XML, profundidade 32 e eventos de até 1 MiB. O catálogo
+tem até 20.000 entradas. O índice privado continua limitado a 32 MiB.
+O XML local é preferido e o leitor tenta gzip da mesma implantação
+quando o XML falha. Dados de uma origem válida ou do cache de identidade
+compatível continuam pesquisáveis. Ausência real de AppStream usa
+`NoMetadata`. Quando todas as fontes acessíveis falham e o cache
+compatível não tem entradas utilizáveis, a consulta devolve um
+`Failure` com a causa. O diagnóstico em nível debug registra motivos,
+contagens e tempos, sem publicar material de confiança ou caminhos.
+
 O preparo relê a identidade configurada e a referência completa no AppStream ativo do Flatpak, sem rede. O cache do InstallApps sozinho serve apenas para descoberta. O Bash usa o nome explícito do remoto e `app/ID/arquitetura/ramo`. Antes de invocar o instalador, o script verifica se o nome ainda consta entre os remotos de usuário. A impressão da origem é conferida durante o preparo e a configuração ou o conteúdo do remoto podem mudar até a execução. A descrição do rascunho registra esse limite. Revisar, salvar e executar seguem ações independentes. [CLI Flatpak](https://docs.flatpak.org/en/latest/flatpak-command-reference.html)
 
 O rascunho oferece `--install` (também sem argumentos), `--check`, `--uninstall` e `--help`. Usa a referência e a arquitetura exatas. A verificação só consulta a instalação e evita consultas Flatpak que poderiam inicializar um repositório de usuário inexistente. O instalador serializa as execuções do script que compartilham o diretório XDG de estado. Somente uma instalação concluída e identificável recebe registro privado. O registro vincula referência, origem e implantação local. Para remover, é preciso que o registro e a implantação ainda coincidam. Instaladores externos não usam esse bloqueio e podem mudar a implantação. Se houver runtimes ou extensões de usuário em fim de vida, o script recusa a desinstalação para evitar a limpeza automática do Flatpak. A [fixture isolada](../../core/tests/flatpak-script.sh) exercita as operações e preservação de dados.

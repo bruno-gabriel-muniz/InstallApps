@@ -176,6 +176,24 @@ A execução final de `coverage.sh` mesclou os testes Rust com quatro perfis LLV
 | Desktop | 6277 / 7159 | 87,68% |
 | Workspace | 11826 / 13033 | 90,74% |
 
+## Regressão de catálogos AppStream grandes
+
+No Bazzite, o diagnóstico de `5318ac7` encontrou Flatpak 1.18.6, libflatpak
+disponível, Flathub de usuário habilitado com GPG, 3.597 aplicativos
+retornados no CLI e AppStream de aproximadamente 52 MiB em XML. O índice
+do InstallApps não era publicado. Antes da correção, a fixture de 31 MiB
+passou, a de 52 MiB retornou `NoMetadata` e a atualização com gzip de
+52 MiB expandidos serviu um índice anterior sem o novo aplicativo.
+
+As fixtures geradas em teste agora cobrem XML de 31, 52 e 64 MiB, gzip,
+as duas representações na mesma implantação, limite de expansão,
+cancelamento, prazo, corrupção, falha isolada por origem e cache
+compatível. A fixture inclui Visual Studio Code e Code OSS com IDs
+distintos. Os testes verificam atualização explícita e reabertura
+offline. A suíte de Infra passou com 49 testes unitários e 9 jornadas
+usando a libflatpak 1.14.6 extraída para teste. O ensaio que exige uma
+Distrobox real ficou ignorado.
+
 ## Evidência local da alpha.1
 
 Ubuntu 24.04 x86_64 em contêiner, GTK 4.14.5, Git CLI, Rust 1.100.1 e cargo-llvm-cov 0.9.4. A execução local da GUI v0.2 com contratos v1.2 teve 41 testes Rust aprovados e um ensaio optativo com Distrobox real ignorado. Passaram compilação de release, Clippy, rustfmt, Rustdoc, instalação em prefixo temporário e validação do lançador com GIO. O ensaio AT-SPI com Xvfb também passou com o pacote extraído, incluindo reabertura do histórico arquivado e remoção com preservação dos dados. A sessão virtual avisou que DRI3 não estava disponível e registrou avisos transitórios do cache AT-SPI. O driver concluiu com renderização Cairo. Esses resultados locais foram registrados em `ee4c9d2` e não atestam a execução da CI remota.

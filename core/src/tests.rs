@@ -1070,6 +1070,39 @@ fn discovery_preserves_catalog_states_and_rejects_unverified_flatpak_origins() {
 }
 
 #[test]
+fn discovery_skips_untrusted_catalog_states_without_modifying_the_library() {
+    let (spy, profile, _) = discovery_fixture();
+    let app = spy.app();
+    let cancel = AtomicBool::new(false);
+    let before = app.open(profile).unwrap();
+    let catalog = spy.discovery.lock().unwrap().clone().unwrap();
+    for state in [
+        CatalogState::NoFlatpak,
+        CatalogState::NoUserRemote,
+        CatalogState::NoMetadata,
+    ] {
+        *spy.discovery.lock().unwrap() = Some(AppCatalog {
+            state,
+            ..catalog.clone()
+        });
+        let error = app.apps(profile, CatalogMode::Local, &cancel).unwrap_err();
+        assert_eq!(error.kind, Kind::Invalid);
+        assert!(error.message.contains("Estado inconsistente"));
+    }
+    let mut offline = AppCatalog {
+        state: CatalogState::Offline,
+        ..catalog
+    };
+    offline.entries[0].summary = "Editor & compilador".into();
+    *spy.discovery.lock().unwrap() = Some(offline);
+    let available = app.apps(profile, CatalogMode::Local, &cancel).unwrap();
+    assert_eq!(available.state, CatalogState::Offline);
+    assert_eq!(available.entries[0].summary, "Editor ＆ compilador");
+    assert_eq!(app.open(profile).unwrap(), before);
+    assert!(spy.ran.lock().unwrap().is_empty());
+}
+
+#[test]
 fn individual_lifecycle_binds_capabilities_requirements_and_consent_to_revision() {
     let spy = Spy::default();
     let app = spy.app();

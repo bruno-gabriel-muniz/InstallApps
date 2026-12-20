@@ -18,9 +18,10 @@ use std::{
 
 mod api;
 mod catalog;
+mod input;
 mod xml;
 
-const LIMIT: usize = 32 * 1024 * 1024;
+const CACHE_LIMIT: usize = 32 * 1024 * 1024;
 const STEP: Duration = Duration::from_millis(15);
 const MAX_ENTRIES: usize = 20_000;
 

@@ -1,4 +1,8 @@
 use super::*;
+use nix::{
+    fcntl::{OFlag, openat},
+    sys::stat::Mode,
+};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 
@@ -30,9 +34,82 @@ struct Revision {
 }
 
 struct Active {
-    generation: Revision,
-    path: PathBuf,
+    commit: String,
+    checkout: File,
     updated: Option<i64>,
+}
+
+struct Candidate {
+    file: File,
+    generation: Revision,
+    compressed: bool,
+}
+
+impl Active {
+    fn open(&self, compressed: bool) -> Result<Option<Candidate>> {
+        let (name, limit) = if compressed {
+            ("appstream.xml.gz", input::COMPRESSED_LIMIT)
+        } else {
+            ("appstream.xml", input::XML_LIMIT)
+        };
+        let file = match openat(
+            &self.checkout,
+            name,
+            OFlag::O_RDONLY | OFlag::O_CLOEXEC | OFlag::O_NOFOLLOW | OFlag::O_NONBLOCK,
+            Mode::empty(),
+        ) {
+            Ok(fd) => File::from(fd),
+            Err(nix::errno::Errno::ENOENT) => return Ok(None),
+            Err(nix::errno::Errno::ELOOP) => return Err(invalid()),
+            Err(e) => return Err(storage(io::Error::from_raw_os_error(e as i32))),
+        };
+        let metadata = file.metadata().map_err(storage)?;
+        if !metadata.is_file() {
+            return Err(invalid());
+        }
+        if metadata.len() > limit as u64 {
+            tracing::debug!(
+                compressed,
+                bytes = metadata.len(),
+                limit,
+                reason = "file_size",
+                "AppStream rejected"
+            );
+            return Err(invalid());
+        }
+        Ok(Some(Candidate {
+            file,
+            generation: Revision {
+                commit: self.commit.clone(),
+                device: metadata.dev(),
+                inode: metadata.ino(),
+                modified: metadata.mtime(),
+                nanos: metadata.mtime_nsec(),
+            },
+            compressed,
+        }))
+    }
+
+    fn inspect<T>(&self, mut read: impl FnMut(Candidate) -> Result<T>) -> Result<Option<T>> {
+        let mut failure = None;
+        for compressed in [false, true] {
+            match self
+                .open(compressed)
+                .and_then(|candidate| candidate.map(&mut read).transpose())
+            {
+                Ok(Some(value)) => return Ok(Some(value)),
+                Ok(None) => (),
+                Err(error) if matches!(error.kind, Kind::Cancelled | Kind::Timeout) => {
+                    return Err(error);
+                }
+                Err(error) => {
+                    tracing::debug!(compressed, kind = ?error.kind, "AppStream candidate rejected");
+                    failure.get_or_insert(error);
+                }
+            }
+        }
+        failure.map_or(Ok(None), Err)
+    }
 }
 
 fn active(source: &Source) -> Result<Option<Active>> {
@@ -46,6 +123,7 @@ fn active(source: &Source) -> Result<Option<Active>> {
     let dir = match fs::read_link(&link) {
         Ok(dir) => dir,
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(e) if e.kind() == io::ErrorKind::InvalidInput => return Err(invalid()),
         Err(e) => return Err(storage(e)),
     };
     let commit = dir
@@ -56,35 +134,30 @@ fn active(source: &Source) -> Result<Option<Active>> {
                     .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
         })
         .ok_or_else(invalid)?;
-    let checkout = link.with_file_name(commit);
-    if !fs::symlink_metadata(&checkout).map_err(storage)?.is_dir() {
-        return Err(invalid());
-    }
-    let path = ["appstream.xml", "appstream.xml.gz"]
-        .into_iter()
-        .map(|name| checkout.join(name))
-        .find(|path| path.is_file());
-    let Some(path) = path else {
-        return Ok(None);
+    let checkout = match OpenOptions::new()
+        .read(true)
+        .custom_flags(nix::libc::O_DIRECTORY | O_NOFOLLOW | O_NONBLOCK)
+        .open(link.with_file_name(commit))
+    {
+        Ok(checkout) => checkout,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(error)
+            if matches!(
+                error.raw_os_error(),
+                Some(nix::libc::ENOTDIR | nix::libc::ELOOP)
+            ) =>
+        {
+            return Err(invalid());
+        }
+        Err(error) => return Err(storage(error)),
     };
-    let metadata = fs::symlink_metadata(&path).map_err(storage)?;
-    if !metadata.is_file() || metadata.len() > LIMIT as u64 {
-        return Err(invalid());
-    }
     let updated = fs::symlink_metadata(&link)
         .ok()
         .and_then(|m| m.modified().ok())
         .and_then(seconds);
-    let generation = Revision {
-        commit: commit.to_owned(),
-        device: metadata.dev(),
-        inode: metadata.ino(),
-        modified: metadata.mtime(),
-        nanos: metadata.mtime_nsec(),
-    };
     Ok(Some(Active {
-        generation,
-        path,
+        commit: commit.to_owned(),
+        checkout,
         updated,
     }))
 }
@@ -95,18 +168,6 @@ fn seconds(time: SystemTime) -> Option<i64> {
         .as_secs()
         .try_into()
         .ok()
-}
-
-fn metadata(active: &Active, arch: &str, work: &Work) -> Result<Vec<xml::Entry>> {
-    let bytes = read_file(&active.path, LIMIT, work)?.ok_or_else(invalid)?;
-    if active.path.extension().is_some_and(|ext| ext == "gz") {
-        let input = gio::MemoryInputStream::from_bytes(&glib::Bytes::from_owned(bytes));
-        let gzip = gio::ZlibDecompressor::new(gio::ZlibCompressorFormat::Gzip);
-        let stream = gio::ConverterInputStream::new(&input, &gzip);
-        let xml = read_bounded(stream.into_read(), LIMIT, work)?;
-        return xml::parse(&xml, arch, work);
-    }
-    xml::parse(&bytes, arch, work)
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -125,7 +186,7 @@ impl Index {
     }
 
     fn stale_origin(&self, source: &Source, active: &Active) -> bool {
-        !self.matches(source) && self.generation.commit == active.generation.commit
+        !self.matches(source) && self.generation.commit == active.commit
     }
 }
 
@@ -137,7 +198,7 @@ struct Cache {
 }
 impl Cache {
     fn load(dir: &Path, arch: &str, work: &Work) -> Result<Self> {
-        let from_disk = match read_file(&dir.join(CACHE), LIMIT, work) {
+        let from_disk = match read_file(&dir.join(CACHE), CACHE_LIMIT, work) {
             Ok(Some(bytes)) => serde_json::from_slice::<Self>(&bytes).ok(),
             Err(err) if matches!(err.kind, Kind::Cancelled | Kind::Timeout) => return Err(err),
             _ => None,
@@ -168,11 +229,17 @@ impl Cache {
 
     fn save(&self, dir: &Path, work: &Work) -> Result<()> {
         let mut output = tempfile::NamedTempFile::new_in(dir).map_err(storage)?;
-        let mut limited = LimitWriter {
-            writer: output.as_file_mut(),
-            remaining: LIMIT,
-        };
-        serde_json::to_writer(&mut limited, self).map_err(storage)?;
+        {
+            let mut limited = LimitWriter {
+                writer: io::BufWriter::new(output.as_file_mut()),
+                remaining: CACHE_LIMIT,
+                work,
+            };
+            let serialized = serde_json::to_writer(&mut limited, self);
+            work.poll()?;
+            serialized.map_err(storage)?;
+            limited.flush().map_err(storage)?;
+        }
         output.as_file().sync_all().map_err(storage)?;
         work.poll()?;
         output
@@ -182,13 +249,22 @@ impl Cache {
     }
 }
 
-struct LimitWriter<W> {
+struct LimitWriter<'a, 'w, W> {
     writer: W,
     remaining: usize,
+    work: &'a Work<'w>,
 }
-impl<W: Write> Write for LimitWriter<W> {
+impl<W: Write> Write for LimitWriter<'_, '_, W> {
     fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        self.work
+            .poll()
+            .map_err(|_| io::Error::other("AppStream cache write interrupted"))?;
         if bytes.len() > self.remaining {
+            tracing::debug!(
+                limit = CACHE_LIMIT,
+                reason = "index_size",
+                "AppStream cache rejected"
+            );
             return Err(io::Error::other("catalog size limit"));
         }
         let size = self.writer.write(bytes)?;
@@ -236,26 +312,39 @@ fn inspect(
     if !refreshed && old.is_some_and(|old| old.stale_origin(source, current)) {
         return Ok(None);
     }
-    let same = old
-        .filter(|old| old.matches(source) && old.generation == current.generation)
-        .and_then(|old| old.entries.as_ref());
-    let entries = match same {
-        Some(entries) => entries.clone(),
-        None => metadata(current, arch, work)?,
-    };
-    let updated = if refreshed {
-        seconds(SystemTime::now())
-    } else {
-        same.and_then(|_| old.and_then(|old| old.updated))
-            .or(current.updated)
-    };
-    Ok(Some(Index {
-        name: source.remote.name.clone(),
-        fingerprint: source.remote.fingerprint.clone(),
-        generation: current.generation.clone(),
-        updated,
-        entries: Some(entries),
-    }))
+    current.inspect(|candidate| {
+        let same = old
+            .filter(|old| old.matches(source) && old.generation == candidate.generation)
+            .and_then(|old| old.entries.as_ref());
+        let entries = match same {
+            Some(entries) => entries.clone(),
+            None => {
+                let entries = input::parse(candidate.file, candidate.compressed, arch, work)?;
+                if !unchanged(source, &candidate.generation, candidate.compressed)? {
+                    return Err(origin_changed());
+                }
+                entries
+            }
+        };
+        let updated = if refreshed {
+            seconds(SystemTime::now())
+        } else {
+            same.and_then(|_| old.and_then(|old| old.updated))
+                .or(current.updated)
+        };
+        tracing::debug!(
+            cache_hit = same.is_some(),
+            entries = entries.len(),
+            "AppStream index accepted"
+        );
+        Ok(Index {
+            name: source.remote.name.clone(),
+            fingerprint: source.remote.fingerprint.clone(),
+            generation: candidate.generation,
+            updated,
+            entries: Some(entries),
+        })
+    })
 }
 
 fn key(remote: &UserRemote, entry: &xml::Entry) -> String {
@@ -325,15 +414,22 @@ pub(super) fn read(
 ) -> Result<AppCatalog> {
     // A process-wide and cross-process lock covers collection through publication.
     let _lock = cache_lock(dir, work)?;
+    let started = Instant::now();
     let mut cache = Cache::load(dir, arch, work)?;
+    let cached_sources = cache
+        .sources
+        .iter()
+        .filter(|source| source.entries.is_some())
+        .count();
     let sources = api.sources(installation, arch, work)?;
     let mut state = if sources.is_empty() {
         CatalogState::NoUserRemote
     } else {
         CatalogState::NoMetadata
     };
-    let mut refreshed = mode == CatalogMode::Refresh && !sources.is_empty();
-    if refreshed {
+    let mut refreshed = HashSet::new();
+    let mut offline = HashSet::new();
+    if mode == CatalogMode::Refresh {
         for source in &sources {
             work.poll()?;
             // Reopen the user installation before any network-enabled operation.
@@ -348,8 +444,9 @@ pub(super) fn read(
                     return Err(failure);
                 }
                 state = CatalogState::Offline;
-                refreshed = false;
-                break;
+                offline.insert(&source.remote.name);
+            } else {
+                refreshed.insert(&source.remote.name);
             }
         }
     }
@@ -364,11 +461,12 @@ pub(super) fn read(
     let now = seconds(SystemTime::now());
     let mut stale = false;
     let mut changed = false;
+    let mut rejected = None;
     for source in &sources {
         work.poll()?;
         result.remotes.push(source.remote.clone());
         let old = previous.remove(&source.remote.name);
-        let inspected = if result.state == CatalogState::Offline
+        let inspected = if offline.contains(&source.remote.name)
             && old
                 .as_ref()
                 .is_some_and(|old| old.matches(source) && old.entries.is_some())
@@ -381,26 +479,49 @@ pub(super) fn read(
                     current.as_ref(),
                     old.as_ref(),
                     arch,
-                    refreshed,
+                    refreshed.contains(&source.remote.name),
                     work,
                 )
             })
         };
+        let remaining = MAX_ENTRIES - result.entries.len();
+        let fits = |index: &Index| {
+            index
+                .entries
+                .as_ref()
+                .is_none_or(|entries| entries.len() <= remaining)
+        };
+        let inspected = inspected.and_then(|index| {
+            if index.as_ref().is_none_or(fits) {
+                Ok(index)
+            } else {
+                tracing::debug!(reason = "catalog_entry_limit", "AppStream source rejected");
+                Err(invalid())
+            }
+        });
         let current = match inspected {
             Err(err) if matches!(err.kind, Kind::Cancelled | Kind::Timeout) => return Err(err),
             Ok(Some(index)) => {
                 changed |= old.as_ref() != Some(&index);
                 Some(index)
             }
-            _ => old.map(|mut old| {
-                if !old.matches(source) {
-                    changed |= old.entries.take().is_some();
+            missing_or_rejected => {
+                if let Err(failure) = missing_or_rejected {
+                    tracing::debug!(kind = ?failure.kind, "AppStream source rejected");
+                    rejected.get_or_insert(failure);
                 }
-                old
-            }),
+                old.map(|mut old| {
+                    if !old.matches(source) {
+                        changed |= old.entries.take().is_some();
+                    } else if old.entries.is_some() && fits(&old) {
+                        tracing::debug!("Using compatible cached AppStream index");
+                    }
+                    old
+                })
+            }
         };
         if let Some(index) = current {
-            if index.matches(source) && index.entries.is_some() {
+            if index.matches(source) && index.entries.is_some() && fits(&index) {
                 stale |= now.zip(index.updated).is_none_or(|(now, updated)| {
                     !(0..=86_400).contains(&now.saturating_sub(updated))
                 });
@@ -408,12 +529,7 @@ pub(super) fn read(
                     None => index.updated,
                     Some(date) => date.zip(index.updated).map(|(a, b)| a.min(b)),
                 });
-                let additions = entries(source, &index, arch);
-                let new_len = result.entries.len() + additions.len();
-                if new_len > MAX_ENTRIES {
-                    return Err(invalid());
-                }
-                result.entries.extend(additions);
+                result.entries.extend(entries(source, &index, arch));
             }
             cache.sources.push(index);
         }
@@ -433,6 +549,12 @@ pub(super) fn read(
     if changed {
         cache.save(dir, work)?;
     }
+    if oldest.is_none()
+        && let Some(failure) = rejected
+    {
+        tracing::debug!(kind = ?failure.kind, sources = sources.len(), cached_sources, elapsed_ms = %started.elapsed().as_millis(), "No usable AppStream index");
+        return Err(failure);
+    }
     result.updated_utc = oldest.flatten();
     if stale {
         tracing::warn!(
@@ -446,6 +568,7 @@ pub(super) fn read(
         .entries
         .sort_by(|a, b| a.name.cmp(&b.name).then(a.key.cmp(&b.key)));
     work.poll()?;
+    tracing::debug!(state = ?result.state, sources = sources.len(), cached_sources, entries = result.entries.len(), cache_changed = changed, elapsed_ms = %started.elapsed().as_millis(), "AppStream catalog collection complete");
     Ok(result)
 }
 
@@ -482,22 +605,38 @@ pub(super) fn check(
         "app/{}/{}/{}",
         selected.app_id, selected.arch, selected.branch
     );
-    if !metadata(&current, &selected.arch, work)?
-        .iter()
-        .any(|entry| entry.reference.as_deref() == Some(expected.as_str()))
-    {
-        return Err(missing());
-    }
+    let (generation, compressed) = current
+        .inspect(|candidate| {
+            let entries = input::parse(candidate.file, candidate.compressed, &selected.arch, work)?;
+            Ok((
+                entries
+                    .iter()
+                    .any(|entry| entry.reference.as_deref() == Some(expected.as_str())),
+                candidate.generation,
+                candidate.compressed,
+            ))
+        })?
+        .filter(|(found, _, _)| *found)
+        .map(|(_, generation, compressed)| (generation, compressed))
+        .ok_or_else(missing)?;
     let current_sources = api.sources(installation, &selected.arch, work)?;
-    if !current_sources.contains(source)
-        || active(source)?.is_none_or(|after| after.generation != current.generation)
-    {
-        return Err(error(
-            Kind::Conflict,
-            "A origem Flatpak mudou durante o preparo.",
-        ));
+    if !current_sources.contains(source) || !unchanged(source, &generation, compressed)? {
+        return Err(origin_changed());
     }
     work.poll()
+}
+
+fn unchanged(source: &Source, generation: &Revision, compressed: bool) -> Result<bool> {
+    Ok(match active(source)? {
+        Some(after) => after
+            .open(compressed)?
+            .is_some_and(|candidate| candidate.generation == *generation),
+        None => false,
+    })
+}
+
+fn origin_changed() -> Failure {
+    error(Kind::Conflict, "A origem Flatpak mudou durante a leitura.")
 }
 
 fn missing() -> Failure {
@@ -513,6 +652,7 @@ mod tests {
     use std::os::unix::fs::symlink;
 
     const ARCH: &str = "x86_64";
+    const MIB: usize = 1024 * 1024;
     const XML: &str = r#"<?xml version="1.0"?>
     <components version="1.0">
       <component type="desktop-application">
@@ -605,6 +745,264 @@ mod tests {
                 .get()
                 .map_or(Ok(()), |update| update(self, source, work))
         }
+    }
+
+    fn large_xml(mib: usize, name: &str) -> String {
+        let mut xml = String::with_capacity(mib * 1024 * 1024 + 4096);
+        xml.push_str("<components>");
+        // Use short markup events with localized content like the upstream feed.
+        let block = format!(
+            "<description xml:lang='pt'><p>{}</p></description>",
+            "~".repeat(4096)
+        );
+        while xml.len() < mib * 1024 * 1024 {
+            xml.push_str(&block);
+        }
+        xml.push_str(&format!(
+            "<component type='desktop'><id>com.visualstudio.code</id><name>{name}</name>\
+            <bundle type='flatpak'>app/com.visualstudio.code/x86_64/stable</bundle></component>\
+            <component type='desktop'><id>com.vscodium.codium</id><name>Code OSS</name>\
+            <bundle type='flatpak'>app/com.vscodium.codium/x86_64/stable</bundle></component></components>"
+        ));
+        xml
+    }
+
+    #[test]
+    fn larger_plain_appstream_is_cached_and_usable_for_exact_preparation() {
+        for mib in [31, 52, 64] {
+            let fixture = Fixture::new();
+            let xml = large_xml(mib, "Visual Studio Code");
+            deploy(&fixture.dir(), 'a', &xml, false);
+            let stop = AtomicBool::new(false);
+            let work = Work::new(&stop, 5);
+            let catalog = fixture.read(CatalogMode::Local, &work).unwrap();
+            assert_eq!(catalog.state, CatalogState::Ready, "{mib} MiB");
+            let [oss, code] = catalog.entries.as_slice() else {
+                panic!("expected Code OSS and Visual Studio Code")
+            };
+            assert_eq!(oss.name, "Code OSS");
+            assert_eq!(code.name, "Visual Studio Code");
+            let package = code.package.as_ref().unwrap();
+            assert_eq!(package.app_id, "com.visualstudio.code");
+            fixture.check(package, &work).unwrap();
+            assert_eq!(fixture.read(CatalogMode::Local, &work).unwrap(), catalog);
+            assert!(fixture.cache.join(CACHE).is_file());
+        }
+    }
+
+    #[test]
+    fn larger_gzip_appstream_is_published_on_refresh() {
+        let fixture = Fixture::new();
+        let stop = AtomicBool::new(false);
+        let work = Work::new(&stop, 10);
+        deploy(&fixture.dir(), 'a', XML, false);
+        assert_eq!(
+            fixture
+                .read(CatalogMode::Local, &work)
+                .unwrap()
+                .entries
+                .len(),
+            2
+        );
+        fixture.update.set(Some(|_, source, _| {
+            let xml = large_xml(52, "Visual Studio Code");
+            // Include distinct content so the compressed stream spans many
+            // buffers, as it does with a real Flatpak checkout.
+            let mut state = 0xf9d8_d812u32;
+            let mut compressed_fixture = String::with_capacity(xml.len());
+            for (i, character) in xml.bytes().enumerate() {
+                let byte = if character == b'~' && (180 < i % 4140 && i % 4140 < 1880) {
+                    state ^= state << 13;
+                    state ^= state >> 17;
+                    state ^= state << 5;
+                    b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-"
+                        [(state & 63) as usize]
+                } else {
+                    character
+                };
+                compressed_fixture.push(char::from(byte));
+            }
+            deploy(&source.dir, 'b', &compressed_fixture, true);
+            let gzip = fs::metadata(source.dir.join("active/appstream.xml.gz")).unwrap();
+            assert!((10 * MIB..22 * MIB).contains(&(gzip.len() as usize)));
+            Ok(())
+        }));
+        let catalog = fixture.read(CatalogMode::Refresh, &work).unwrap();
+        assert_eq!(catalog.state, CatalogState::Ready);
+        assert!(
+            catalog
+                .entries
+                .iter()
+                .any(|entry| entry.name == "Visual Studio Code")
+        );
+        fixture.update.set(Some(|_, _, _| Err(unavailable())));
+        let offline = fixture.read(CatalogMode::Refresh, &work).unwrap();
+        assert_eq!(offline.state, CatalogState::Offline);
+        assert_eq!(offline.entries, catalog.entries);
+        assert_eq!(fixture.read(CatalogMode::Local, &work).unwrap(), catalog);
+    }
+
+    #[test]
+    fn usable_gzip_survives_rejected_plain_appstream_in_same_checkout() {
+        let fixture = Fixture::new();
+        deploy(
+            &fixture.dir(),
+            'a',
+            &large_xml(52, "Visual Studio Code"),
+            true,
+        );
+        let plain = fixture.dir().join("active/appstream.xml");
+        File::create(plain)
+            .unwrap()
+            .set_len(129 * 1024 * 1024)
+            .unwrap();
+        let stop = AtomicBool::new(false);
+        let work = Work::new(&stop, 5);
+        let catalog = fixture.read(CatalogMode::Local, &work).unwrap();
+        assert_eq!(catalog.state, CatalogState::Ready);
+        assert_eq!(catalog.entries.len(), 2);
+    }
+
+    #[test]
+    fn rejected_appstream_surfaces_failure_and_preserves_compatible_cache() {
+        let fixture = Fixture::new();
+        let stop = AtomicBool::new(false);
+        let work = Work::new(&stop, 10);
+        for compressed in [false, true] {
+            deploy(
+                &fixture.dir(),
+                if compressed { 'b' } else { 'a' },
+                if compressed {
+                    "<components/>"
+                } else {
+                    "<components>"
+                },
+                compressed,
+            );
+            if compressed {
+                let path = fixture.dir().join("active/appstream.xml.gz");
+                let mut bytes = fs::read(&path).unwrap();
+                let crc = bytes.len() - 8;
+                bytes[crc] ^= 1;
+                fs::write(path, bytes).unwrap();
+            }
+            assert_eq!(
+                fixture.read(CatalogMode::Local, &work).unwrap_err().kind,
+                Kind::Invalid
+            );
+        }
+        deploy(&fixture.dir(), 'c', XML, false);
+        let baseline = fixture.read(CatalogMode::Local, &work).unwrap();
+        let cache = fs::read(fixture.cache.join(CACHE)).unwrap();
+        for (name, limit) in [
+            ("appstream.xml", 128 * 1024 * 1024),
+            ("appstream.xml.gz", 64 * 1024 * 1024),
+        ] {
+            deploy(&fixture.dir(), 'd', "<components/>", false);
+            let active = fixture.dir().join("active");
+            fs::remove_file(active.join("appstream.xml")).unwrap();
+            File::create(active.join(name))
+                .unwrap()
+                .set_len(limit + 1)
+                .unwrap();
+            assert_eq!(fixture.read(CatalogMode::Local, &work).unwrap(), baseline);
+            assert_eq!(fs::read(fixture.cache.join(CACHE)).unwrap(), cache);
+            assert_eq!(
+                fixture
+                    .check(baseline.entries[1].package.as_ref().unwrap(), &work)
+                    .unwrap_err()
+                    .kind,
+                Kind::Invalid
+            );
+        }
+    }
+
+    #[test]
+    fn decoded_limit_rejects_gzip_without_overwriting_cache() {
+        let fixture = Fixture::new();
+        deploy(&fixture.dir(), 'a', XML, false);
+        let stop = AtomicBool::new(false);
+        let work = Work::new(&stop, 10);
+        let baseline = fixture.read(CatalogMode::Local, &work).unwrap();
+        let stored = fs::read(fixture.cache.join(CACHE)).unwrap();
+
+        let dir = fixture.dir();
+        let commit = "b".repeat(64);
+        let checkout = dir.join(&commit);
+        fs::create_dir(&checkout).unwrap();
+        let file = gio::File::for_path(checkout.join("appstream.xml.gz"));
+        let output = file
+            .create(gio::FileCreateFlags::PRIVATE, Cancellable::NONE)
+            .unwrap();
+        let gzip = gio::ZlibCompressor::new(gio::ZlibCompressorFormat::Gzip, 1);
+        let stream = gio::ConverterOutputStream::new(&output, &gzip);
+        let write = |part: &[u8]| {
+            let (_, pending) = stream.write_all(part, Cancellable::NONE).unwrap();
+            assert!(pending.is_none());
+        };
+        write(b"<components>");
+        let block = format!("<description>{}</description>", "x".repeat(8192));
+        for _ in 0..input::XML_LIMIT / block.len() + 1 {
+            write(block.as_bytes());
+        }
+        write(b"</components>");
+        stream.close(Cancellable::NONE).unwrap();
+        fs::remove_file(dir.join("active")).unwrap();
+        symlink(&commit, dir.join("active")).unwrap();
+
+        assert_eq!(fixture.read(CatalogMode::Local, &work).unwrap(), baseline);
+        assert_eq!(fs::read(fixture.cache.join(CACHE)).unwrap(), stored);
+        let package = baseline.entries[1].package.as_ref().unwrap();
+        assert_eq!(
+            fixture.check(package, &work).unwrap_err().kind,
+            Kind::Invalid
+        );
+    }
+
+    #[test]
+    fn one_origin_rejection_preserves_the_other_origin_through_refresh() {
+        let fixture = Fixture::new();
+        let second = Source {
+            remote: UserRemote {
+                name: "second".into(),
+                fingerprint: "b".repeat(64),
+            },
+            dir: fixture.install.join("appstream/second/x86_64"),
+        };
+        deploy(&fixture.dir(), 'a', "<components>", false);
+        deploy(&second.dir, 'a', XML, false);
+        fixture.sources.borrow_mut().push(second);
+        let stop = AtomicBool::new(false);
+        let work = Work::new(&stop, 5);
+        let local = fixture.read(CatalogMode::Local, &work).unwrap();
+        assert_eq!(local.state, CatalogState::Ready);
+        assert_eq!(local.remotes.len(), 2);
+        assert!(local.entries.iter().all(|entry| entry.source == "second"));
+
+        fixture.update.set(Some(|_, source, _| {
+            if source.remote.name == "origin" {
+                return Err(unavailable());
+            }
+            deploy(
+                &source.dir,
+                'b',
+                &XML.replace("Client", "Updated Client"),
+                false,
+            );
+            Ok(())
+        }));
+        let offline = fixture.read(CatalogMode::Refresh, &work).unwrap();
+        assert_eq!(offline.state, CatalogState::Offline);
+        assert_eq!(fixture.refreshes.get(), 2);
+        assert!(
+            offline
+                .entries
+                .iter()
+                .any(|entry| entry.name == "Updated Client")
+        );
+        let reopened = fixture.read(CatalogMode::Local, &work).unwrap();
+        assert_eq!(reopened.state, CatalogState::Ready);
+        assert_eq!(reopened.entries, offline.entries);
     }
 
     #[test]
@@ -734,7 +1132,7 @@ mod tests {
         );
         File::create(path)
             .unwrap()
-            .set_len(LIMIT as u64 + 1)
+            .set_len(CACHE_LIMIT as u64 + 1)
             .unwrap();
         assert_eq!(
             fixture.read(CatalogMode::Local, &work).unwrap().entries,
@@ -748,6 +1146,7 @@ mod tests {
         let mut writer = LimitWriter {
             writer: Vec::new(),
             remaining: 2,
+            work: &work,
         };
         assert!(writer.write_all(b"too long").is_err());
         writer.write_all(b"ok").unwrap();
