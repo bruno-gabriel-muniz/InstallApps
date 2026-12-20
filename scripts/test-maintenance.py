@@ -5,6 +5,7 @@ import io
 import json
 import platform
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -107,6 +108,32 @@ class UpdateManifest(unittest.TestCase):
         self.assertEqual(package.semver("0.1.0+local"), package.semver("0.1.0+remote"))
         with self.assertRaises(ValueError):
             package.semver("00.1.0")
+
+    @unittest.skipUnless(shutil.which("gpg") and shutil.which("gpgv"), "GnuPG ausente")
+    def test_review_authenticates_manifest_bytes_against_the_trusted_key(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            keyhome = root / "gnupg"
+            keyhome.mkdir(mode=0o700)
+            manifest = root / "release.json"
+            signature = root / "release.json.sig"
+            keyring = root / "trusted.gpg"
+            release = self.manifest()
+            manifest.write_text(json.dumps(release))
+            gpg = ["gpg", "--homedir", str(keyhome), "--batch", "--quiet",
+                   "--pinentry-mode", "loopback", "--passphrase", ""]
+            subprocess.run(gpg + ["--quick-generate-key", "Release Fixture",
+                                  "ed25519", "sign", "1d"], check=True, capture_output=True)
+            subprocess.run(gpg + ["--output", str(keyring), "--export"],
+                           check=True, capture_output=True)
+            subprocess.run(gpg + ["--output", str(signature), "--detach-sign", str(manifest)],
+                           check=True, capture_output=True)
+            verified, _ = update.signed_manifest(manifest, signature, keyring)
+            self.assertEqual(verified, release)
+            release["version"] = "1.0.0"
+            manifest.write_text(json.dumps(release))
+            with self.assertRaisesRegex(ValueError, "Assinatura de release inválida"):
+                update.signed_manifest(manifest, signature, keyring)
 
     @unittest.skipUnless(shutil.which("gpgv"), "gpgv ausente")
     def test_rejects_missing_signature_trust_before_accessing_installation(self):
