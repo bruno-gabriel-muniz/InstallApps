@@ -928,7 +928,8 @@ fn editor(
         );
     });
     let preparation = u.frames.borrow().last().unwrap().preparation.clone();
-    let capabilities = CapabilityForm::new(&b, preparation, prepared, override_draft.is_some());
+    let restoring = base.is_some() && override_draft.is_some();
+    let capabilities = CapabilityForm::new(&b, preparation, prepared, restoring);
     let form = Form {
         capabilities,
         selection,

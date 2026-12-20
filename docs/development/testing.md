@@ -72,6 +72,8 @@ O driver usa eventos X11 e observa a árvore AT-SPI. O driver mantém o ID X11 d
 
 Na biblioteca, um plano de lote que terminava após uma mudança na seleção podia abrir a revisão dos itens anteriores. A jornada com runtime simulado retém a resposta, muda a seleção e libera a resposta antiga. O teste confere que ela não abre a revisão e que o próximo pedido usa os itens da nova seleção.
 
+Um novo rascunho preparado pelo catálogo Flatpak aparecia como restauração depois de salvo. A jornada simulada salva o rascunho, confere a mensagem de nova versão e verifica que a biblioteca oferece somente a instalação tradicional.
+
 Regressão S04 → S08. A lista de agentes era construída apenas ao abrir o formulário e ficava desatualizada ao cadastrar sem sair. As listas abertas agora recebem o novo agente e o salvamento lê a seleção no modelo corrente. O teste inline_agent conserva o rascunho na volta.
 
 Regressões S17. Ao aceitar uma medição, o evento de edição indicava incorretamente origem manual até reabrir. A linha agora mostra data da medição aceita imediatamente. Alterar ou apagar o contexto pelo menu de perfil podia manter uma conferência anterior em memória. O retorno descarta a seleção e volta à etapa de pedido, mantendo o objetivo. O driver confere a ausência de uma sentinela na nova prévia.
