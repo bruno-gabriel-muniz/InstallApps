@@ -48,6 +48,16 @@ Para executar a jornada com o pacote instalado fora da árvore do projeto, rode 
 INSTALLAPPS_PACKAGE="$PWD/target/installapps-linux-$(uname -m).tar.gz" ./scripts/test-e2e.sh
 ```
 
+Para testar AppImage no mesmo ambiente, gere primeiro os dois artefatos.
+A jornada v0.4 pode ser executada com a instalação AppImage em um prefixo
+descartável.
+
+```sh
+./scripts/build-appimage.sh
+INSTALLAPPS_TEST_GUI=1 INSTALLAPPS_GUI_V04=1 ./scripts/test-appimage.sh
+python3 scripts/test-maintenance.py
+```
+
 ## Acessibilidade e validação
 
 Em S07 e na fila de S06, Alt+↑ e Alt+↓ funcionam com foco em um controle da linha. O teste de regressão reproduziu a ausência de movimento e verifica os títulos numerados antes de confirmar o plano deduplicado. A mudança preserva o foco no item. As paletas possuem teste de luminância relativa sRGB com razão mínima 4,5 para os pares de texto definidos.
@@ -66,7 +76,7 @@ As confirmações D02, D04, D05 e D08 usam uma linha de botões com quebra de te
 
 S04 protege o objetivo, as instruções personalizadas, a resposta manual e as alterações no código proposto. Ao voltar ou ajustar o pedido, D08 considera os textos das etapas que serão fechadas. Descartar essas alterações preserva o rascunho anterior. O diálogo não oferece Salvar nestas etapas. Usar no editor transfere a proposta ao formulário e a gravação da versão continua separada.
 
-O driver usa eventos X11 e observa a árvore AT-SPI. O driver mantém o ID X11 da janela principal por processo para evitar a corrida contra o fechamento de modais. Mede as duas áreas, confirma a ausência de filhos nos contextos vazios e verifica a retenção do rascunho em 640×480. O cenário de prazo usa uma espera descartável interrompida após dez segundos. A área de transferência da sessão isolada recebe o exemplo em UTF-8 para impedir perdas de acento na emulação de teclas. Os testes não acessam o perfil pessoal. Em Xvfb sem gerenciador de janelas o driver devolve a ativação X11 à janela depois dos modais.
+O driver usa eventos X11 e observa a árvore AT-SPI. O driver identifica a janela X11 principal pela sessão do processo, que inclui o runtime e a aplicação no AppImage. O identificador é mantido ao abrir e fechar modais. Mede as duas áreas, confirma a ausência de filhos nos contextos vazios e verifica a retenção do rascunho em 640×480. O cenário de prazo usa uma espera descartável interrompida após dez segundos. A área de transferência da sessão isolada recebe o exemplo em UTF-8 para impedir perdas de acento na emulação de teclas. Os testes não acessam o perfil pessoal. Em Xvfb sem gerenciador de janelas o driver devolve a ativação X11 à janela depois dos modais.
 
 ## Regressões
 
@@ -200,6 +210,60 @@ offline. A suíte de Infra passou com 49 testes unitários e 9 jornadas
 usando a libflatpak 1.14.6 extraída para teste. O ensaio que exige uma
 Distrobox real ficou ignorado.
 
+## Validação da retomada da distribuição
+
+A medição completa levou 5 min 18 s com as jornadas GTK principal, v0.3
+e v0.4 e os diagnósticos de linha de comando instrumentados. O ensaio
+Distrobox com fixture, mantido fora do LCOV por usar uma compilação
+própria, também passou. A jornada GTK v0.4 passou com a instalação
+AppImage. A instalação nativa e a migração de formato foram exercitadas
+em prefixos temporários, com rollback e preservação de dados. O teste
+com Distrobox real permaneceu ignorado.
+
+No Bazzite, os dois formatos passaram pelos testes de instalação em
+prefixos descartáveis e o AppImage retornou sua versão em execução
+direta. A consulta local da fachada, usando AppStream
+real e banco e cache temporários, retornou 3.419 entradas do Flathub.
+Encontrou Code e Code OSS, gravou o índice e leu o cache na segunda
+consulta. O XML media 53.758.523 bytes e o gzip 11.763.397 bytes. O
+diagnóstico sanitizado mostrou remotos de usuário e de sistema ativos.
+A instalação existente tinha um lançador gerenciado, um processo em
+execução e um executável diferente do novo build.
+
+O build de release produziu um manifesto local coerente para os dois
+artefatos. Dois builds consecutivos do AppImage, com as mesmas fontes e
+ferramentas, produziram o mesmo SHA-256.
+
+As jornadas detectaram perda da marca de edição em campos recolhidos e
+um bloqueio de Tab no rodapé de Explorar. A correção mantém o aviso
+de descarte e o acesso por teclado aos métodos de instalação. O teste
+de pacote encontrou uma colisão entre a detecção de processos e um
+build paralelo. A manutenção verifica o executável gerenciado e usa a
+trava da sessão para bloquear uma atualização em uso.
+
+Foram aprovados 111 testes Rust e sete testes Python. São 28 testes Rust
+a mais que na validação de `5318ac7`. Os casos novos cobrem, entre
+outros pontos, fontes ambíguas, leitura AppStream com volumes reais,
+XML com CDATA, publicação interrompida do cache, diagnósticos sem
+caminhos locais, assinatura adulterada e manutenção com a sessão ativa.
+
+A tabela usa a primeira execução completa das jornadas e os perfis dos
+testes Rust atualizados. O SHA-256 do binário instrumentado que executou
+as jornadas foi conferido antes e depois da atualização dos perfis Rust.
+
+| Camada | Anterior | Atual | Variação (p.p.) | Linhas | Mínimo / objetivo | Situação |
+|---|---:|---:|---:|---:|---:|---|
+| Core | 97,00% | 97,40% | +0,40 | 1.720/1.766 | 97% / 99% | Atingido |
+| Infra | 93,38% | 91,94% | −1,44 | 4.805/5.226 | 95% / 97% | Abaixo |
+| Desktop | 87,68% | 87,69% | +0,01 | 6.587/7.512 | 95% / 97% | Abaixo |
+| Workspace | 90,74% | 90,40% | −0,34 | 13.112/14.504 | 95% / 97% | Abaixo |
+
+A próxima ampliação deve priorizar `flatpak/catalog.rs` e `flatpak/xml.rs`
+na Infra, e `creation.rs`, `explore.rs`, `editor.rs` e `machine.rs` no
+Desktop. A jornada de caixa isolada verifica fluxos de criação que ainda
+não aparecem no LCOV do binário de produção. O cenário de caixa real
+continua condicionado a uma caixa rootless descartável e autorizada.
+
 ## Evidência local da alpha.1
 
 Ubuntu 24.04 x86_64 em contêiner, GTK 4.14.5, Git CLI, Rust 1.100.1 e cargo-llvm-cov 0.9.4. A execução local da GUI v0.2 com contratos v1.2 teve 41 testes Rust aprovados e um ensaio optativo com Distrobox real ignorado. Passaram compilação de release, Clippy, rustfmt, Rustdoc, instalação em prefixo temporário e validação do lançador com GIO. O ensaio AT-SPI com Xvfb também passou com o pacote extraído, incluindo reabertura do histórico arquivado e remoção com preservação dos dados. A sessão virtual avisou que DRI3 não estava disponível e registrou avisos transitórios do cache AT-SPI. O driver concluiu com renderização Cairo. Esses resultados locais foram registrados em `ee4c9d2` e não atestam a execução da CI remota.
@@ -215,7 +279,7 @@ A medição é uma execução local, sujeita a variações em caminhos dependent
 
 ## Verificações manuais pendentes
 
-- No Bazzite real, sem iniciar em contêiner, conferir os indicadores de imutabilidade, Flatpak de usuário e Podman rootless. Exercitar somente o printf na caixa já autorizada. Confirmar UID, HOME, gerenciadores e visibilidade da saída. Repetir com a caixa parada e conferir o bloqueio.
+- No Bazzite real, sem iniciar em contêiner, conferir os indicadores de imutabilidade e Podman rootless. Exercitar somente o printf na caixa já autorizada. Confirmar UID, HOME, gerenciadores e visibilidade da saída. Repetir com a caixa parada e conferir o bloqueio.
 - Com leitor de tela e alto contraste, percorrer modais, conferir leitura da posição na fila, estados e retorno do foco. Redimensionar durante a edição, testar ampliação e o arraste físico. O teste automático usa o teclado.
 - Em instalação Ollama de teste, confirmar modelo local sem contexto automático. Nunca usar dados pessoais para o diagnóstico.
 
