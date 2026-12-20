@@ -347,6 +347,18 @@ pub(super) fn parse(input: impl BufRead, arch: &str, work: &Work) -> Result<Vec<
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn accepts_cdata_in_app_fields_and_rejects_it_outside_the_root() {
+        let stop = std::sync::atomic::AtomicBool::new(false);
+        let work = Work::new(&stop, 5);
+        let app = b"<components><component type='desktop'><id>org.example.App</id><name><![CDATA[Editor & viewer]]></name></component></components>";
+        let entries = parse(&app[..], "x86_64", &work).unwrap();
+        assert_eq!(entries[0].id, "org.example.App");
+        assert_eq!(entries[0].name, "Editor & viewer");
+        let outside = b"<![CDATA[Editor]]><components/>";
+        assert!(parse(&outside[..], "x86_64", &work).is_err());
+    }
+
     use super::*;
     use crate::{Kind, flatpak::STEP};
     use std::{

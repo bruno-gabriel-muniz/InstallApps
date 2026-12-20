@@ -23,3 +23,4 @@ reqwest = { version = "0.12", default-features = false, features = ["blocking","
 
 [dev-dependencies]
 proptest.workspace = true
+tracing-subscriber = "0.3"

@@ -1289,6 +1289,77 @@ mod tests {
     }
 
     #[test]
+    fn diagnostics_distinguish_rejected_source_and_reused_index_without_paths() {
+        // Isolate the tracing callsites from catalog tests running in parallel.
+        const CHILD: &str = "INSTALLAPPS_TEST_CATALOG_LOG_CHILD";
+        if std::env::var_os(CHILD).is_none() {
+            let result = std::process::Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "flatpak::catalog::tests::diagnostics_distinguish_rejected_source_and_reused_index_without_paths",
+                ])
+                .env(CHILD, "1")
+                .output()
+                .unwrap();
+            assert!(
+                result.status.success(),
+                "{}",
+                String::from_utf8_lossy(&result.stdout)
+            );
+            return;
+        }
+        let fixture = Fixture::new();
+        let stop = AtomicBool::new(false);
+        let work = Work::new(&stop, 5);
+        let output = tempfile::NamedTempFile::new().unwrap();
+        let subscriber = tracing_subscriber::fmt()
+            .with_max_level(tracing::Level::DEBUG)
+            .with_ansi(false)
+            .without_time()
+            .with_writer(std::sync::Mutex::new(output.reopen().unwrap()))
+            .finish();
+        tracing::subscriber::with_default(subscriber, || {
+            let private_remote = "private-origin-923";
+            fixture.sources.borrow_mut()[0].remote.name = private_remote.into();
+            deploy(&fixture.dir(), 'a', XML, false);
+            fixture.read(CatalogMode::Local, &work).unwrap();
+            let mut cache = Cache::load(&fixture.cache, ARCH, &work).unwrap();
+            cache.sources[0].updated = Some(1);
+            cache.save(&fixture.cache, &work).unwrap();
+            assert_eq!(
+                fixture.read(CatalogMode::Local, &work).unwrap().updated_utc,
+                Some(1)
+            );
+            deploy(&fixture.dir(), 'b', "<components/>", false);
+            File::options()
+                .write(true)
+                .open(fixture.dir().join("active/appstream.xml"))
+                .unwrap()
+                .set_len(input::XML_LIMIT as u64 + 1)
+                .unwrap();
+            assert_eq!(
+                fixture
+                    .read(CatalogMode::Local, &work)
+                    .unwrap()
+                    .entries
+                    .len(),
+                2
+            );
+            let events = fs::read_to_string(output.path()).unwrap();
+            for expected in [
+                "AppStream parse complete",
+                "file_size",
+                "Using compatible cached AppStream index",
+                "idade desconhecida, futura ou acima de 24 horas",
+            ] {
+                assert!(events.contains(expected), "{events}");
+            }
+            assert!(!events.contains(private_remote));
+            assert!(!events.contains(fixture.dir().to_str().unwrap()));
+        });
+    }
+
+    #[test]
     fn interrupted_refresh_does_not_publish_a_new_index() {
         let fixture = Fixture::new();
         let stop = AtomicBool::new(false);
