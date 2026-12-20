@@ -96,3 +96,9 @@ sobre `5318ac7` e retomada no complemento abaixo.
 Complemento com o diagnóstico em Bazzite, novos critérios de cobertura e
 prioridade para corrigir o catálogo e simplificar a interface. Mantém os
 contratos v1.4 e as entregas de distribuição do pedido original.
+
+## 2026-12-20 · [Retomada após esgotamento da franquia](2026-12-20-usage-limit-resumption.md)
+
+Pedido integral da conversa. Retoma distribuição, catálogo, usabilidade e
+cobertura a partir de `6bb4d19`, com validação do checkpoint e preservação
+das alterações locais.
