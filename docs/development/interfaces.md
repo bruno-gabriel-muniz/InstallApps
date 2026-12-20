@@ -1,10 +1,10 @@
 # Interface GTK
 
-A GUI v0.3 estende a revisão visual da alpha com [ações persistentes](../prompts/gui-v0.3/CODEX.md). Os códigos S identificam telas e os códigos D identificam diálogos. Consulte as [medidas e capturas](gallery.md) e a [integração com os contratos](contracts.md).
+A GUI v0.4 integra o [ciclo de vida v1.4](contracts-v1.4.md) às [ações persistentes da v0.3](../prompts/gui-v0.3/CODEX.md). Os códigos S identificam telas e os códigos D identificam diálogos. Consulte as [medidas e capturas](gallery.md) e a [integração com os contratos](contracts.md).
 
 ## Jornadas GTK
 
-Cada quadro retém seus widgets durante a navegação interna. Saídas de workers voltam pelo contexto GLib com número de página. Trocar de tela invalida a entrega de tarefas anteriores. A instalação mantém canal separado. A preferência privada last contém o UUID do último perfil em dados XDG.
+Cada quadro retém seus widgets durante a navegação interna. Saídas de workers voltam pelo contexto GLib com número de página. Trocar de tela invalida a entrega de tarefas anteriores. A execução mantém canal separado. A preferência privada last contém o UUID do último perfil em dados XDG.
 
 |Telas|Intenção e diálogos|
 |---|---|
@@ -31,10 +31,10 @@ A navegação de 208 px inclui a seção ativa e a identificação do sistema e 
 |---|---|
 |Explorar|Busca incremental por igualdade, prefixo, trecho e termos no catálogo local e na biblioteca do perfil. A ficha mostra métodos da seleção. A atualização é explícita, com estados, idade dos metadados e cancelamento. O preparo Flatpak abre S03 em modo editável no ambiente atual. Ctrl+F foca a busca, ↑ e ↓ movem o foco, Enter abre a ficha e Esc fecha a ficha antes de limpar.|
 |S01|Gerenciadores e informações do ambiente, com acesso à ajuda|
-|S02–S05|A busca e os filtros ficam no centro de S02. A ficha da direita mostra agente, versão, requisitos e verificação. A seleção de lote é independente dos filtros. Em S03, o destino, Usar ambiente escolhido, Verificar e os três requisitos empilhados ficam à esquerda. Salvar versão e Arquivar ficam na base, com Arquivar somente nas versões existentes. O Editor Bash reúne pedido à IA, desfazer, refazer e revisão à direita. D08 protege alterações antes de D02. Revisar uma edição pendente exige confirmar o salvamento primeiro. S05 lista o histórico sem ocupar a direita. S05-D mostra uma revisão imutável com Git e SHA-256 no centro, código e diferenças na direita.|
+|S02–S05|A busca e os filtros ficam no centro de S02. A ficha da direita mostra agente, versão, requisitos, validação e operação individual. A seleção de lote é independente dos filtros. Em S03, o destino, Usar ambiente escolhido, Validar script e os três requisitos empilhados ficam à esquerda. Salvar versão e Arquivar ficam na base, com Arquivar somente nas versões existentes. O Editor Bash reúne pedido à IA, desfazer, refazer e revisão à direita. D08 protege alterações antes de D02. Revisar uma edição pendente exige confirmar o salvamento primeiro. S05 lista o histórico sem ocupar a direita. S05-D mostra uma revisão imutável com Git e SHA-256 no centro, código e diferenças na direita.|
 |S06–S07|Ordem, requisitos dos membros e tempo por passo. A fila editável no centro antecipa duplicatas antes do plano.|
 |S08|Criação e edição no contexto da lista ou da tela que solicitou o cadastro. Gerenciar agentes abre S08 a partir do editor, mantendo o rascunho. Ao editar ou remover agentes a posição na lista é recalculada pela identidade estável. Instruções do perfil. Modelo e teste de conexão aparecem ao escolher Ollama.|
-|S09–S12|Em S09 e S11 o primeiro passo abre no desktop. A lista mantém destino e estado visíveis. Código, hash, diferenças e logs pertencem ao contexto do passo. D04 exige nova marcação para cada plano. S10 usa eventos do núcleo para contar passos, mantém a saída do passo atual e preserva a pausa ao navegar. A barra oferece retorno à execução ou ao resultado. S12 abre a prévia por registro e mantém a busca ao ampliar o resultado.|
+|S09–S12|Em S09 e S11 o primeiro passo abre no desktop. A revisão vem identificada como instalação, verificação ou desinstalação. Cada passo mostra operação, argumentos efetivos e revisão, inclusive a indicação Sem argumentos. A lista mantém destino e estado visíveis. Código, hash, diferenças e logs pertencem ao contexto do passo. D04 exige nova marcação para cada plano. A desinstalação destaca aplicativo e destino e começa com foco em Cancelar. S10 usa eventos do núcleo para contar passos, mantém a saída do passo atual e preserva a pausa ao navegar. A barra oferece retorno à execução ou ao resultado. S12 abre a prévia por registro e mantém busca e filtros de estado e operação ao ampliar o resultado.|
 |S13–S14 e S17|Criar, renomear, exportar e importar mantêm a lista visível. Antes da abertura de um perfil, a importação usa o formulário central. Em Minha máquina, Computador e sistema reúne os campos locais. Ambiente de execução distingue o sistema atual da caixa preferida do perfil. A partir do editor é possível escolher a classe Distrobox ao salvar a preferência. S17-DETECT mostra fontes no centro e a prévia temporária à direita. Alterar as fontes invalida valores e consultas pendentes.|
 |S15–S16|Amostras e prévia por perfil. Categorias de agente e pré-prompt, limite de execução, atalhos e privacidade. Na ajuda local, escolha um artigo à direita ou pesquise também nas dicas dos controles.|
 
@@ -43,6 +43,10 @@ Em Explorar e no seletor de distribuições, Esc fecha primeiro a ficha selecion
 No organizador, a ordem ocupa a área principal. Selecionar scripts abre a lista de caixas de seleção na direita ou alterna entre áreas em janela compacta. Retirar atualiza a marca mesmo com o painel fechado. Além dos botões, arrastar um membro para outro ponto reposiciona somente IDs que já estão na fila. A regressão da fila de grupos verifica se Remover da seleção desmarca o grupo na lista original. Antes, a fila mudava sem refletir no controle.
 
 ## Estado e confirmação
+
+S02 consulta `capabilities` pelo script e revisão exibidos. As opções mutuamente exclusivas começam em Instalar. Verificar instalação e Desinstalar só aparecem quando declaradas e conferidas no perfil. Um pedido individual envia `OperationRequest` a `plan_operation`. Grupos e seleção de lote conservam `plan`, com instalação sem argumentos. S09 recalcula com o mesmo pedido, inclusive a revisão esperada e a operação, e desabilita a autorização anterior durante a consulta.
+
+Em S03, Operações disponíveis prepara as escolhas no rascunho. Salvar, declarar e confirmar são ações separadas. As duas gravações de capacidades adotam a geração do Snapshot devolvido. A conferência mostra revisão, SHA-256, argumentos declarados e Bash integral. Alterar a declaração revoga a confirmação local. Importações mantêm declarações pendentes e apontam para a biblioteca. Uma revisão restaurada começa como tradicional. A conferência da declaração habilita a seleção da operação. Autorizar a execução exige um plano próprio e consentimento de uso único.
 
 Em Explorar e S18, a seleção pertence ao quadro. Ao editar a consulta ou mudar os filtros, `Ui::clear_selection` desmonta a ficha inclusive se a coluna estiver oculta pelo modo compacto. O foco permanece no controle em edição. Fechar explicitamente a ficha devolve o foco ao item.
 
@@ -76,7 +80,7 @@ S04-B começa sem dados marcados e fica entre o pedido e a conferência mesmo co
 |Ctrl+Enter|Revisar seleção, versão do editor ou resultado com scripts ativos. Rascunhos exigem decisão para salvar. Não confirma o plano.|
 |Ctrl+Shift+A, Ctrl+Shift+P|Pedir à IA no editor e alternar painel contextual|
 |F2|Editar nome no formulário da linha em foco ou renomear perfil|
-|F5|Atualizar visão principal, verificar rascunho, atualizar caixas ou recalcular plano, conforme a página|
+|F5|Atualizar visão principal, validar rascunho, atualizar caixas ou recalcular plano, conforme a página|
 |Alt+↑, Alt+↓|Mover na fila ou no grupo|
 |Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y|Desfazer e refazer pelo GTK. Ctrl+Y depende do componente.|
 |Ctrl+A/C/V/X|Selecionar tudo, copiar, colar e recortar pelo GTK|

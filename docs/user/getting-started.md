@@ -18,7 +18,7 @@ Vamos salvar uma versão, conferir o comando que será executado e encontrar a s
    printf '%s\n' 'Exemplo concluído'
    ```
 
-4. Deixe os requisitos vazios para este exemplo. Use **Verificar** e leia as mensagens. A verificação não garante que um script seja seguro.
+4. Deixe os requisitos vazios para este exemplo. Use **Validar script** para inspecionar a sintaxe e os requisitos. Leia o código antes de autorizar sua execução.
 5. Clique em **Salvar versão** ou pressione **Ctrl+S**. A versão fica na biblioteca. A execução exige uma revisão separada.
 
 No editor, **Voltar** fica no topo. **Salvar versão** permanece ao pé do formulário e **Revisar instalação** ao pé do código, mesmo ao rolar. Se houver alterações, confirme o salvamento para revisar a nova versão. Ao editar um item salvo, **Arquivar…** pede confirmação e conserva o histórico.
@@ -29,9 +29,9 @@ Em uma janela estreita, **Ctrl+Shift+P** alterna entre o formulário e o painel 
 
 ## Revisar e executar
 
-1. Na lista **Scripts**, deixe marcado apenas **Exemplo**. Escolha **Revisar instalação** ou pressione **Ctrl+Enter**.
+1. Na lista **Scripts**, deixe marcado apenas **Exemplo**. Escolha **Revisar operação** ou pressione **Ctrl+Enter**.
 2. Confira se há só um passo. Em **Ver passo**, compare o destino, a versão e o código integral com o que você salvou. Se algo estiver diferente, volte ao editor.
-3. Clique em **Confirmar instalação…**. Se reconhecer o comando, marque **Revisei os scripts e autorizo esta execução** e selecione **Executar agora**. Cada plano pede sua própria confirmação.
+3. Clique em **Confirmar instalação…**. Se reconhecer o comando, marque **Revisei os scripts e autorizo esta execução** e selecione **Confirmar instalação**. Cada plano pede sua própria confirmação.
 4. Em **Resultado**, procure `Exemplo concluído` na saída. Em **Histórico → Abrir execução**, você pode consultar o registro outra vez, mesmo se arquivar o script.
 
 **Cuidado com outros scripts.** O Bash pode acessar seus arquivos e a rede. Interromper uma execução pode deixar alterações parciais. O InstallApps não desfaz essas alterações.
@@ -57,16 +57,17 @@ Em **F1**, abra **Buscar aplicativos** e siga **Leia também · Preparar instala
 
 ## Operações dos novos scripts
 
-O pré-prompt padrão orienta a IA a produzir scripts com quatro operações. O gerador Flatpak do InstallApps segue o mesmo padrão.
+**Validar script** examina sintaxe e requisitos com a análise estática do editor. **Verificar instalação** executa Bash no destino escolhido e exige a mesma revisão e autorização das outras operações.
 
-| Operação | Efeito esperado |
-|---|---|
-| Sem argumentos ou `--install` | Instala o aplicativo. Repetir a operação deve preservar instalações e dados existentes. |
-| `--check` | Verifica os requisitos, a compatibilidade e a instalação no destino, sem fazer alterações. |
-| `--uninstall` | Remove apenas o que o script consegue atribuir à sua instalação. Quando isso não for possível, o script explica a limitação e indica que a remoção automática falhou. |
-| `--help` | Mostra as operações e seus efeitos. |
+Use **Editar script → Operações disponíveis** para escolher o protocolo. **Script tradicional** instala sem argumentos. **Script com operações padronizadas** inclui a instalação com `--install` e permite selecionar `--check` para verificar e `--uninstall` para solicitar a remoção. Escolha apenas as operações que o código implementa. O pré-prompt padrão e o gerador Flatpak seguem essa convenção e também oferecem `--help` no próprio script.
 
-A revisão da biblioteca executa o script sem argumentos. Scripts antigos continuam funcionando dessa forma e podem oferecer operações diferentes. As flags acima são uma convenção para os novos scripts, por isso leia a versão integral antes de executá-la, mesmo para `--check`. Se precisar usar uma operação oferecida pelo script, depois de revisar o código execute-o no terminal do destino com a flag correspondente, por exemplo `bash ./script-revisado.sh --check`. O botão **Verificar** do editor examina sintaxe e requisitos sem rodar o conteúdo do script.
+1. Salve a versão. Se preparou as opções no rascunho, elas aparecem no editor da versão salva para a etapa seguinte.
+2. Use **Declarar capacidades**. A declaração é vinculada ao ID e ao SHA-256 da revisão salva. Alterá-la revoga a conferência anterior.
+3. Use **Conferir capacidades** pelo editor ou pelos detalhes do script. Confira nome, revisão, hash, argumentos e Bash integral. Marque a conferência e confirme explicitamente. A declaração descreve um comportamento esperado. O Bash pode ignorar os argumentos, alterar arquivos ou acessar a rede.
+
+Em **Scripts → Detalhes do script**, escolha **Instalar**, **Verificar instalação** ou **Desinstalar**, conforme as opções conferidas localmente. **Revisar operação** abre um plano com a operação, os argumentos efetivos e o destino. Mesmo com capacidades conferidas, autorize cada execução separadamente. Enquanto uma declaração aguarda conferência, fica disponível a instalação tradicional. Grupos e lotes usam apenas a instalação sem argumentos.
+
+**Arquivar** retira o script da biblioteca ativa e dos grupos. O aplicativo continua no destino. **Desinstalar** solicita a remoção no destino e mantém o script na biblioteca. O histórico registra operação, resultado e saída do Bash. O sucesso de uma execução passada não certifica o estado atual da instalação.
 
 O script Flatpak atua sobre a referência exata da instalação de usuário no **Ambiente atual**. A verificação informa se encontrou a referência apenas no sistema. A remoção requer o registro privado da implantação criada pelo script, em `$XDG_STATE_HOME/installapps-flatpak-v1` (por padrão `~/.local/state/installapps-flatpak-v1`). Ela preserva aplicações preexistentes, a instalação do sistema e os dados pessoais. Sem um registro correspondente, após uma troca da implantação ou quando há runtimes Flatpak de usuário em fim de vida, a remoção recusa prosseguir. Isso evita também a limpeza automática de runtimes que o Flatpak pode fazer nessa condição.
 
@@ -80,11 +81,11 @@ Em **Preferências**, use as setas para experimentar Grafite, Papel ou Oceano. *
 
 ## Reutilizar o trabalho
 
-- **Versões** — Altere a mensagem e salve de novo. Em **Detalhes do script → Versões**, compare as revisões. Restaurar abre uma cópia editável. Salvar cria uma nova revisão e mantém as anteriores.
+- **Versões** — Altere a mensagem e salve de novo. Em **Detalhes do script → Versões**, compare as revisões. Restaurar abre uma cópia editável. Salvar cria uma revisão tradicional e mantém as anteriores. Para oferecer operações adicionais na revisão restaurada, declare e confira as capacidades novamente.
 - **Grupos** — Marque scripts e use **Adicionar a grupo**. Em **Grupos**, ordene os itens com **Alt+↑** e **Alt+↓**. Se combinar grupos que repetem um script, vale a primeira ocorrência. Confira a fila antes de autorizar.
 - **Perfis e arquivos** — Use **Exportar perfil ativo** e um nome novo terminado em `.installapps.json`. Na outra máquina, use **Importar**, confira a origem e o hash e escolha **Importar como novo perfil**. Revise os comandos antes de executá-los. O hash ajuda a detectar mudanças nos dados, mas não identifica o autor.
 
-A cópia é texto sem criptografia e pode incluir segredos escritos no código ou nos campos livres. Ela leva versões e grupos, deixando de fora os logs de execução, o contexto local e os vínculos de caixas. Configure novamente o destino na máquina de chegada. Não há sincronização automática.
+A cópia é texto sem criptografia e pode incluir segredos escritos no código ou nos campos livres. Ela leva versões e grupos, deixando de fora os logs de execução, o contexto local e os vínculos de caixas. Configure novamente o destino na máquina de chegada. Declarações importadas ficam aguardando conferência local nos detalhes dos scripts. Não há sincronização automática.
 
 ## Escolher onde executar
 

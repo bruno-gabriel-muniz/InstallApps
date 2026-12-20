@@ -118,7 +118,7 @@ const HELP: &[(&str, &str)] = &[
     ),
     (
         "Arquivar",
-        "Remove dos grupos e preserva versões no histórico local.",
+        "Retira o script da biblioteca ativa e dos grupos. O histórico permanece e o aplicativo continua no destino.",
     ),
     (
         "Versões",
@@ -284,12 +284,32 @@ const HELP: &[(&str, &str)] = &[
         "Prepare o pedido e confira o texto antes de copiar ou enviar.",
     ),
     (
-        "Executar agora",
-        "Inicia uma vez os scripts que você autorizou. Alterações não são desfeitas.",
+        "Confirmar instalação",
+        "Executa uma vez o plano de instalação autorizado.",
     ),
     (
-        "Verificar",
-        "Examina a sintaxe e os requisitos do destino, sem instalar.",
+        "Validar script",
+        "Analisa a sintaxe e os requisitos do destino sem executar o conteúdo do Bash.",
+    ),
+    (
+        "Verificar instalação",
+        "Executa o Bash com a operação de verificação após revisão e autorização. O resultado registra a execução.",
+    ),
+    (
+        "Desinstalar",
+        "Executa a remoção declarada pelo Bash no destino autorizado. O script continua na biblioteca.",
+    ),
+    (
+        "Operações disponíveis",
+        "Prepare as operações do Bash. Salve a revisão e declare as capacidades para o seu hash. Depois confira a declaração localmente para habilitar as opções adicionais.",
+    ),
+    (
+        "Conferir capacidades",
+        "Compare declaração, argumentos, revisão e Bash integral. A conferência habilita opções na biblioteca. Cada execução ainda precisa de plano e autorização próprios.",
+    ),
+    (
+        "Revisar operação",
+        "Abre o plano da operação do script individual ou a instalação tradicional dos scripts marcados em lote.",
     ),
     (
         "Copiar solicitação",

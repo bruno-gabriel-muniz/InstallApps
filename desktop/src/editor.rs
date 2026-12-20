@@ -1,4 +1,5 @@
 use super::*;
+use lifecycle::{archive_question, operation_label};
 use profiles::{agents_list, selected};
 pub fn example() -> Draft {
     Draft {
@@ -54,7 +55,7 @@ pub fn checks(c: &Check) -> String {
 pub fn scripts(u: &Ui, focus: Option<Id>) {
     let b = u.page(
         "Scripts",
-        "Marque scripts para agrupá-los ou revisar uma instalação.",
+        "Abra os detalhes para escolher uma operação. Marque scripts para agrupá-los ou revisar em lote.",
     );
     Command::New.bind(primary(
         &b.header,
@@ -102,6 +103,8 @@ pub fn scripts(u: &Ui, focus: Option<Id>) {
     let selection = Rc::new(RefCell::new(Vec::new()));
     let count = label(b.actions(), "0 selecionados");
     let mut marks = vec![];
+    let mut operations = std::collections::HashMap::new();
+    let selection_epoch = Rc::new(Cell::new(0u64));
     let visible = Rc::new(Cell::new(m.scripts.len()));
     let empty = label(&b, "Nenhum script corresponde à busca.");
     empty.set_visible(false);
@@ -129,7 +132,9 @@ pub fn scripts(u: &Ui, focus: Option<Id>) {
         let script = s.id;
         let selected = selection.clone();
         let l = count.clone();
+        let generation = selection_epoch.clone();
         w.connect_toggled(move |w| {
+            generation.set(generation.get() + 1);
             selected.borrow_mut().retain(|v| *v != script);
             if w.is_active() {
                 selected.borrow_mut().push(script)
@@ -150,7 +155,7 @@ pub fn scripts(u: &Ui, focus: Option<Id>) {
                 d.description
             ),
         );
-        let result = label(&c, "Verificando…");
+        let result = label(&c, "Validando script…");
         let detail_result = gtk::Label::new(None);
         detail_result.set_wrap(true);
         detail_result.set_wrap_mode(gtk::pango::WrapMode::WordChar);
@@ -197,6 +202,9 @@ pub fn scripts(u: &Ui, focus: Option<Id>) {
             cb!(u,s=>edit(&u,Some(s.clone()),None)),
         ));
         let side = u.details(&r, "Detalhes do script");
+        if let Some(opener) = r.last_child() {
+            opener.set_widget_name(&format!("script-details-{script}"));
+        }
         wrap_actions(&c, &r);
         side.identify(&d.name);
         label(&side, &format!("Agente · {}", agents[agent]));
@@ -210,6 +218,8 @@ pub fn scripts(u: &Ui, focus: Option<Id>) {
                 s.head.commit.chars().take(10).collect::<String>()
             ),
         );
+        let picker = operation_picker(u, &side, id, &s.head, &selection, &count, &selection_epoch);
+        operations.insert(script, (s.head.id, picker));
         let r = row();
         primary(&r, "Editar script", cb!(u,s=>edit(&u,Some(s.clone()),None)));
         button(&r, "Versões", cb!(u=>versions(&u,script,None)));
@@ -230,7 +240,7 @@ pub fn scripts(u: &Ui, focus: Option<Id>) {
         button(
             &r,
             "Arquivar",
-            cb!(u=>u.confirm(&format!("Arquivar {} e remover dos grupos? O histórico permanece.",s.head.content.name),"Arquivar script",cb!(u=>u.change(Change::RemoveScript(script),|u|u.reset(1))))),
+            cb!(u=>u.confirm(&archive_question(&s.head.content.name),"Arquivar script",cb!(u=>u.change(Change::RemoveScript(script),|u|u.reset(1))))),
         );
         wrap_actions(side.actions(), &r);
     }
@@ -241,11 +251,35 @@ pub fn scripts(u: &Ui, focus: Option<Id>) {
         "Adicionar a grupo",
         cb!(u,selection=>groups::add(&u,selection.borrow().clone())),
     );
-    Command::Review.bind(button(
+    let review = primary(
         &r,
-        "Revisar instalação",
-        cb!(u=>review::plan(&u,selection.borrow().clone())),
-    ));
+        "Revisar operação",
+        cb!(u,selection,selection_epoch=>{
+            let scripts = selection.borrow().clone();
+            let epoch = selection_epoch.get();
+            let selection_epoch = selection_epoch.clone();
+            let same_selection = move || epoch == selection_epoch.get();
+            if let [script] = scripts.as_slice() {
+                let (revision, picker) = &operations[script];
+                let state = picker.clone();
+                let serial = state.serial.get();
+                review::plan_operation_if(&u, OperationRequest {
+                    script: *script,
+                    expected_revision: *revision,
+                    operation: state.operation.get(),
+                }, move |_| serial == state.serial.get() && same_selection());
+            } else if !scripts.is_empty() {
+                review::plan_if(&u, scripts, move |_| same_selection());
+            } else if let Some(button) = find(u.context_panel.upcast_ref(), "review")
+                .and_downcast::<Button>().filter(|w| w.is_mapped() && w.is_sensitive())
+            {
+                button.emit_clicked();
+            } else {
+                u.say("Selecione pelo menos um script.");
+            }
+        }),
+    );
+    Command::Review.bind(review);
     button(&r, "Limpar", move || {
         for w in &marks {
             w.set_active(false)
@@ -253,6 +287,156 @@ pub fn scripts(u: &Ui, focus: Option<Id>) {
     });
     wrap_actions(b.actions(), &r);
 }
+#[derive(Default)]
+struct OperationPicker {
+    operation: Cell<Operation>,
+    serial: Cell<u64>,
+}
+impl OperationPicker {
+    fn invalidate(&self) {
+        self.serial.set(self.serial.get() + 1);
+    }
+}
+
+fn operation_picker(
+    u: &Ui,
+    side: &workspace::Page,
+    profile: Id,
+    revision: &Revision,
+    selection: &Rc<RefCell<Vec<Id>>>,
+    count: &gtk::Label,
+    selection_epoch: &Rc<Cell<u64>>,
+) -> Rc<OperationPicker> {
+    let script = revision.script;
+    let expected_revision = revision.id;
+    let scope = col();
+    side.append(&scope);
+    heading(&scope, "Operação individual");
+    let state = Rc::new(OperationPicker::default());
+    let status = label(&scope, "Consultando capacidades…");
+    let install = check(&scope, operation_label(Operation::Install), true);
+    let options = [Operation::Check, Operation::Uninstall].map(|operation| {
+        let option = check(&scope, operation_label(operation), false);
+        option.set_group(Some(&install));
+        option.set_visible(false);
+        option
+    });
+    for (operation, option) in [Operation::Install, Operation::Check, Operation::Uninstall]
+        .into_iter()
+        .zip([&install, &options[0], &options[1]])
+    {
+        let state = state.clone();
+        option.connect_toggled(move |w| {
+            if w.is_active() {
+                state.operation.set(operation);
+                state.invalidate();
+            }
+        });
+    }
+    let capabilities = Rc::new(RefCell::new(None::<RevisionCapabilities>));
+    let confer = button(
+        &scope,
+        "Conferir capacidades",
+        cb!(u,capabilities,revision=>{
+            if let Some(current) = capabilities.borrow().as_ref() {
+                lifecycle::confirm(&u, profile, &revision, current, move |u| {
+                    u.reset_to(1, Some(script));
+                    u.say("Capacidades confirmadas neste perfil. Escolha uma operação para revisar.");
+                });
+            }
+        }),
+    );
+    confer.set_visible(false);
+    let review = primary(
+        side.actions(),
+        "Revisar operação",
+        cb!(u,state,scope,selection_epoch=>{
+            let serial = state.serial.get();
+            let epoch = selection_epoch.get();
+            let selection_epoch = selection_epoch.clone();
+            let scope = scope.downgrade();
+            let state = state.clone();
+            review::plan_operation_if(&u, OperationRequest {
+                script, expected_revision, operation: state.operation.get(),
+            }, move |_| serial == state.serial.get() && epoch == selection_epoch.get()
+                && scope.upgrade().is_some_and(|w| w.is_mapped()));
+        }),
+    );
+    Command::Review.bind(review.clone());
+    let visibility = cb!(selection,scope,review,install=>{
+        let scripts = selection.borrow();
+        let individual = scripts.len() <= 1;
+        scope.set_visible(individual);
+        review.set_visible(individual);
+        if !individual { install.set_active(true); }
+    });
+    visibility();
+    count.connect_label_notify(move |_| visibility());
+
+    // Query when the detail actually opens, and again after navigation.
+    // The weak root and token exclude deliveries for a closed or remounted panel.
+    let query = Query::default();
+    side.root.connect_unmap({
+        let query = query.clone();
+        let state = state.clone();
+        let install = install.clone();
+        move |_| {
+            query.cancel();
+            state.invalidate();
+            install.set_active(true);
+        }
+    });
+    side.root.connect_map({
+        let u = u.clone();
+        let root = side.root.downgrade();
+        move |_| {
+            let token = query.start(&u);
+            let query = query.clone();
+            let root = root.clone();
+            let status = status.clone();
+            let options = options.clone();
+            let confer = confer.clone();
+            let capabilities = capabilities.clone();
+            let generation = u.data().snap.generation;
+            status.set_text("Consultando capacidades…");
+            for option in &options {
+                option.set_visible(false);
+            }
+            confer.set_visible(false);
+            capabilities.replace(None);
+            u.task(
+                move |a| Ok(a.capabilities(profile, script, expected_revision)),
+                move |u, result| {
+                    if !query.finish(&token)
+                        || !root.upgrade().is_some_and(|w| w.is_mapped())
+                        || u.data().snap.generation != generation
+                    {
+                        return;
+                    }
+                    match result {
+                        Ok(current) => {
+                            status.set_text(lifecycle::summary(&current));
+                            for (operation, option) in [Operation::Check, Operation::Uninstall]
+                                .into_iter()
+                                .zip(options)
+                            {
+                                option.set_visible(lifecycle::supports(&current, operation));
+                            }
+                            confer.set_visible(lifecycle::pending(&current));
+                            capabilities.replace(Some(current));
+                        }
+                        Err(error) => status.set_text(&format!(
+                            "Falha ao consultar capacidades. {}",
+                            error.message
+                        )),
+                    }
+                },
+            );
+        }
+    });
+    state
+}
+
 pub fn historical_version(u: &Ui, script: Id, revision: Id) {
     versions(u, script, Some(revision))
 }
@@ -364,6 +548,7 @@ struct Form {
     dirty: Rc<Cell<bool>>,
     script: Id,
     selection: Rc<RefCell<BoxSelection>>,
+    capabilities: CapabilityForm,
 }
 fn draft_author(source: &(String, String), bash: &str) -> String {
     let (author, original) = source;
@@ -515,15 +700,21 @@ fn line_numbers(view: &gtk::TextView) {
 }
 
 pub fn edit(u: &Ui, s: Option<Script>, override_draft: Option<Draft>) {
-    editor(u, s, override_draft, None);
+    editor(u, s, override_draft, None, None);
 }
 pub(super) fn prepare(u: &Ui, name: &str, ask: bool) {
-    let form = editor(u, None, None, Some(name));
+    let form = editor(u, None, None, Some(name), None);
     if ask {
         assistant(u, form, &format!("Instalar {name}"));
     }
 }
-fn editor(u: &Ui, s: Option<Script>, override_draft: Option<Draft>, seed: Option<&str>) -> Form {
+fn editor(
+    u: &Ui,
+    s: Option<Script>,
+    override_draft: Option<Draft>,
+    seed: Option<&str>,
+    prepared: Option<ScriptCapabilities>,
+) -> Form {
     let m = u.data();
     let b = u.page(
         if s.is_none() {
@@ -736,7 +927,10 @@ fn editor(u: &Ui, s: Option<Script>, override_draft: Option<Draft>, seed: Option
             }),
         );
     });
+    let preparation = u.frames.borrow().last().unwrap().preparation.clone();
+    let capabilities = CapabilityForm::new(&b, preparation, prepared, override_draft.is_some());
     let form = Form {
+        capabilities,
         selection,
         script,
         name,
@@ -752,6 +946,7 @@ fn editor(u: &Ui, s: Option<Script>, override_draft: Option<Draft>, seed: Option
         dirty,
     };
     let id = m.profile.id;
+    form.capabilities.bind(u, &form);
     ask.connect_clicked({
         let f = cb!(u,form=>assistant(&u,form.clone(),""));
         move |_| f()
@@ -768,7 +963,7 @@ fn editor(u: &Ui, s: Option<Script>, override_draft: Option<Draft>, seed: Option
     );
     Command::Refresh.bind(button(
         &checks_row,
-        "Verificar",
+        "Validar script",
         cb!(u,form=>{
             if let Some(d)=form.read(&u){
                 let submitted=d.clone();
@@ -813,11 +1008,11 @@ fn editor(u: &Ui, s: Option<Script>, override_draft: Option<Draft>, seed: Option
             "Arquivar…",
             cb!(u,form=>{
                 let archive=cb!(u,script_info=>u.confirm(
-                    &format!("Arquivar {} e remover dos grupos? O histórico permanece.",script_info.head.content.name),
+                    &archive_question(&script_info.head.content.name),
                     "Arquivar script",
                     cb!(u=>u.change(Change::RemoveScript(script),|u|u.reset(1)))
                 ));
-                if form.dirty.get() {u.confirm_discard(archive)} else {archive()}
+                if form.dirty.get() || form.capabilities.prepared.get() {u.confirm_discard(archive)} else {archive()}
             }),
         );
         archived.set_hexpand(true);
@@ -826,14 +1021,24 @@ fn editor(u: &Ui, s: Option<Script>, override_draft: Option<Draft>, seed: Option
     let bar = wrap_actions(b.actions(), &controls);
     bar.set_max_children_per_line(2);
     bar.set_homogeneous(true);
-    Command::Review.bind(button(side.actions(),"Revisar instalação",cb!(u,form=>{
-        if form.base.is_some() && !form.dirty.get(){
-            review::plan(&u,vec![script]);
-        }else{
-            u.confirm("O plano usa uma versão salva. Salvar este rascunho e abrir a revisão?","Salvar e revisar",
-                cb!(u,form=>save_draft(&u,&form,script,true)));
-        }
-    })));
+    Command::bind_editor_review(button(
+        side.actions(),
+        "Revisar instalação",
+        cb!(u,form=>{
+            if form.capabilities.prepared.get() && !form.dirty.get() && form.base.is_some() {
+                form.capabilities.expander.set_expanded(true);
+                u.say("Resolva a declaração preparada antes de revisar a instalação.");
+            } else if let Some(base) = form.base.as_ref().filter(|_| !form.dirty.get()) {
+                let form = form.clone();
+                review::plan_operation_if(&u, OperationRequest {
+                    script, expected_revision: base.id, operation: Operation::Install,
+                }, move |_| !form.dirty.get() && !form.capabilities.prepared.get());
+            }else{
+                u.confirm("O plano usa uma versão salva. Salvar este rascunho e abrir a revisão?","Salvar e revisar",
+                    cb!(u,form=>save_draft(&u,&form,script,true)));
+            }
+        }),
+    ));
     save.connect_clicked({
         let form = form.clone();
         let u = u.clone();
@@ -845,22 +1050,303 @@ fn editor(u: &Ui, s: Option<Script>, override_draft: Option<Draft>, seed: Option
 fn save_draft(u: &Ui, form: &Form, script: Id, review_after: bool) {
     let Some(draft) = form.read(u) else { return };
     let agent = selected(&u.data(), &form.agent).map(|a| a.id);
-    u.change(
-        Change::Save {
-            script,
-            selection: form.selection(draft.target.destination),
-            expected_head: form.base.as_ref().map(|r| r.id),
-            draft,
-            agent,
+    let data = u.data();
+    let (profile, generation) = (data.profile.id, data.snap.generation);
+    let restoring = form.capabilities.restoring;
+    let prepared = form
+        .capabilities
+        .prepared
+        .get()
+        .then(|| form.capabilities.read());
+    let change = Change::Save {
+        script,
+        selection: form.selection(draft.target.destination),
+        expected_head: form.base.as_ref().map(|r| r.id),
+        draft,
+        agent,
+    };
+    if u.running.borrow().is_some() {
+        u.say("Aguarde a execução ou interrompa antes de salvar a versão.");
+        return;
+    }
+    u.task_delivery(
+        move |api| {
+            let snapshot = api.apply(profile, generation, change).map_err(|mut error| {
+                error.message = format!("Falha ao salvar a versão. {}", error.message);
+                error
+            })?;
+            Ok((snapshot, api.context(profile)))
         },
-        move |u| {
+        move |u, (snapshot, context), current| {
+            let data = u.data();
+            if data.profile.id != profile || data.snap.generation > snapshot.generation { return; }
+            let saved = snapshot.data.scripts.iter().find(|s| s.id == script).cloned();
+            let mut model = (*data).clone();
+            model.snap = snapshot;
+            if let Ok(context) = &context {
+                model.context = context.clone();
+            }
+            u.install(model);
+            if !current { return; }
+            if let Err(error) = context {
+                u.reset_to(1, Some(script));
+                u.say(&format!("Versão salva. Falha ao recarregar o contexto do perfil. {}", error.message));
+                return;
+            }
             u.reset_to(1, Some(script));
-            u.say("Versão salva. Adicione a um grupo ou revise para instalar.");
-            if review_after {
-                review::plan(u, vec![script]);
+            if let Some(saved) = saved {
+                if let Some(prepared) = prepared {
+                    editor(u, Some(saved), None, None, Some(prepared));
+                    u.say("Versão salva. Confira e declare as capacidades preparadas para esta revisão.");
+                } else if review_after {
+                    review::plan_operation(u, OperationRequest {
+                        script, expected_revision: saved.head.id, operation: Operation::Install,
+                    });
+                } else if restoring {
+                    u.say("Versão salva. A restauração usa o protocolo tradicional. Abra os detalhes ou o editor para conferir as capacidades da nova revisão.");
+                } else {
+                    u.say("Versão salva. Adicione a um grupo ou revise uma operação.");
+                }
             }
         },
-    )
+    );
+}
+
+#[derive(Clone)]
+struct CapabilityForm {
+    expander: gtk::Expander,
+    legacy: gtk::CheckButton,
+    flags: gtk::CheckButton,
+    verify: gtk::CheckButton,
+    uninstall: gtk::CheckButton,
+    options: Panel,
+    status: gtk::Label,
+    controls: Panel,
+    saved: Rc<RefCell<Option<RevisionCapabilities>>>,
+    prepared: Rc<Cell<bool>>,
+    syncing: Rc<Cell<bool>>,
+    restoring: bool,
+}
+
+impl CapabilityForm {
+    fn new(
+        b: &Panel,
+        prepared: Rc<Cell<bool>>,
+        choice: Option<ScriptCapabilities>,
+        restoring: bool,
+    ) -> Self {
+        let expander = gtk::Expander::new(Some("Operações disponíveis"));
+        let content = col();
+        content.set_margin_top(8);
+        let legacy = check(&content, "Script tradicional", true);
+        let flags = check(&content, "Script com operações padronizadas", false);
+        flags.set_group(Some(&legacy));
+        let options = col();
+        label(
+            &options,
+            "Instalação com --install · solicita a instalação e faz parte do protocolo.",
+        );
+        let verify = check(&options, "Verificação com --check", false);
+        label(
+            &options,
+            "Executa o Bash para verificar a instalação atual.",
+        );
+        let uninstall = check(&options, "Desinstalação com --uninstall", false);
+        label(
+            &options,
+            "Solicita a remoção no destino escolhido e pode alterar arquivos.",
+        );
+        options.set_visible(false);
+        content.append(&options);
+        let status = label(
+            &content,
+            if restoring {
+                "A restauração cria uma revisão tradicional. Declare as operações depois de salvar a nova revisão."
+            } else {
+                "Salve o rascunho antes de declarar operações para a revisão."
+            },
+        );
+        let controls = col();
+        content.append(&controls);
+        expander.set_child(Some(&content));
+        b.append(&expander);
+        let form = Self {
+            expander,
+            legacy,
+            flags,
+            verify,
+            uninstall,
+            options,
+            status,
+            controls,
+            saved: Rc::default(),
+            prepared,
+            syncing: Rc::default(),
+            restoring,
+        };
+        if let Some(choice) = choice {
+            form.set(choice);
+            form.prepared.set(choice != ScriptCapabilities::Legacy);
+            form.expander.set_expanded(true);
+        }
+        form
+    }
+
+    fn read(&self) -> ScriptCapabilities {
+        if self.flags.is_active() {
+            ScriptCapabilities::FlagsV1 {
+                check: self.verify.is_active(),
+                uninstall: self.uninstall.is_active(),
+            }
+        } else {
+            ScriptCapabilities::Legacy
+        }
+    }
+
+    fn set(&self, capabilities: ScriptCapabilities) {
+        self.syncing.set(true);
+        if let ScriptCapabilities::FlagsV1 { check, uninstall } = capabilities {
+            self.flags.set_active(true);
+            self.verify.set_active(check);
+            self.uninstall.set_active(uninstall);
+        } else {
+            self.legacy.set_active(true);
+            self.verify.set_active(false);
+            self.uninstall.set_active(false);
+        }
+        self.options.set_visible(self.flags.is_active());
+        self.syncing.set(false);
+    }
+
+    fn show(&self, current: RevisionCapabilities) {
+        if !self.prepared.get() {
+            self.set(current.declaration.capabilities);
+        }
+        self.status.set_text(lifecycle::summary(&current));
+        self.prepared
+            .set(self.read() != current.declaration.capabilities);
+        self.saved.replace(Some(current));
+    }
+
+    fn bind(&self, u: &Ui, form: &Form) {
+        for control in [&self.flags, &self.verify, &self.uninstall] {
+            let this = self.clone();
+            control.connect_toggled(move |_| {
+                if this.syncing.get() {
+                    return;
+                }
+                this.options.set_visible(this.flags.is_active());
+                let saved = this
+                    .saved
+                    .borrow()
+                    .as_ref()
+                    .map_or(ScriptCapabilities::Legacy, |v| v.declaration.capabilities);
+                this.prepared.set(this.read() != saved);
+            });
+        }
+        let Some(base) = form.base.clone() else {
+            return;
+        };
+        let profile = u.data().profile.id;
+        let script = form.script;
+        let revision = base.id;
+        let query = Query::default();
+        let load = {
+            let u = u.clone();
+            let this = self.clone();
+            move || {
+                let this = this.clone();
+                let token = query.start(&u);
+                let query = query.clone();
+                let generation = u.data().snap.generation;
+                u.task(
+                    move |a| Ok(a.capabilities(profile, script, revision)),
+                    move |u, result| {
+                        if !query.finish(&token) || generation != u.data().snap.generation {
+                            return;
+                        }
+                        match result {
+                            Ok(current) if !this.restoring => {
+                                let current_pending = lifecycle::pending(&current);
+                                this.show(current);
+                                if current_pending {
+                                    this.expander.set_expanded(true);
+                                }
+                            }
+                            Ok(_) => {}
+                            Err(error) => this.status.set_text(&format!(
+                                "Falha ao consultar capacidades. {}",
+                                error.message
+                            )),
+                        }
+                    },
+                );
+            }
+        };
+        let on_map = load.clone();
+        self.expander.connect_map(move |_| on_map());
+        if self.expander.is_mapped() {
+            load();
+        }
+
+        actions(&self.controls, |bar| {
+            button(
+                bar,
+                "Declarar capacidades",
+                cb!(u,form,base=>{
+                    if form.dirty.get() {
+                        u.say("Salve a nova revisão antes de declarar capacidades.");
+                        return;
+                    }
+                    let this = form.capabilities.clone();
+                    let Some(saved) = this.saved.borrow().clone() else {
+                        u.say("Aguarde a consulta das capacidades da revisão.");
+                        return;
+                    };
+                    let capabilities = this.read();
+                    if capabilities == saved.declaration.capabilities {
+                        u.say("A revisão já tem essa declaração.");
+                        return;
+                    }
+                    let declaration = CapabilityDeclaration {
+                        revision, sha256: base.sha256.clone(), capabilities,
+                    };
+                    let requested = declaration.clone();
+                    let generation = u.data().snap.generation;
+                    lifecycle::update_capabilities(&u, profile, "Falha ao declarar capacidades", move |api| {
+                        api.declare_capabilities(profile, generation, script, requested)
+                    }, move |u| {
+                        this.show(RevisionCapabilities { declaration, locally_confirmed: false });
+                        if capabilities == ScriptCapabilities::Legacy {
+                            u.say("Declaração tradicional salva.");
+                        } else {
+                            u.say("Declaração salva. Confira as capacidades localmente para habilitar as operações adicionais.");
+                        }
+                    });
+                }),
+            );
+            button(
+                bar,
+                "Conferir capacidades",
+                cb!(u,form,base=>{
+                    let this = form.capabilities.clone();
+                    if form.dirty.get() || this.prepared.get() {
+                        u.say("Salve a revisão e declare as mudanças antes da conferência.");
+                        return;
+                    }
+                    let Some(current) = this.saved.borrow().clone() else { return; };
+                    lifecycle::confirm(&u, profile, &base, &current, {
+                        let mut confirmed = current.clone();
+                        confirmed.locally_confirmed = true;
+                        move |u| {
+                            this.show(confirmed.clone());
+                            u.say("Capacidades confirmadas neste perfil.");
+                        }
+                    });
+                }),
+            );
+        });
+    }
 }
 
 fn assistant(u: &Ui, f: Form, objective: &str) {

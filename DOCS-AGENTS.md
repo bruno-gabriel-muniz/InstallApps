@@ -61,9 +61,9 @@ Para a GUI v0.3, consulte os [quatro protótipos aprovados](docs/prompts/gui-v0.
 |---|---|---|---|
 | Explorar | `explore`, `workspace`, `editor`, `review` | apps, prepare_flatpak, open, plan, compose | `INSTALLAPPS_GUI_V03=1 ./scripts/test-e2e.sh` |
 | S00–01, S08, S13–15 | `profiles` | create, apply, probe, export, preview, import | `offline`, `contrast` |
-| S02–05, S05-D | `editor`, `machine::share` em S04-B, `editor::confer` em S04-C | compose, generate, parse, resolve_draft, collect_site, inspect, apply, versions | `attribution_tracks_the_original_proposal` |
+| S02–05, S05-D | `editor`, `machine::share` em S04-B, `editor::confer` em S04-C | compose, generate, parse, resolve_draft, collect_site, inspect, apply, versions, capabilities, declare_capabilities, confirm_capabilities | `INSTALLAPPS_GUI_V04=1 ./scripts/test-e2e.sh` |
 | S06–07 | `groups` | apply, plan | `move_only_selected` |
-| S09–12, D04/D05 | `review` | plan, execute, history | `failure_cancel_and_limit` |
+| S09–12, D04/D05 | `review` | plan, plan_operation, execute, history | `INSTALLAPPS_GUI_V04=1 ./scripts/test-e2e.sh` |
 | S18, D11 | `creation`, `editor`, `machine` | verify_image, plan_box, discard_box_plan, create_box | `./scripts/test-boxes.sh` |
 | S16–17, S17-DETECT | `help`, `machine` | collect, resolve, collect_site, save_context | `latest_destination_wins` |
 

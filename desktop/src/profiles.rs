@@ -321,13 +321,13 @@ fn import(u: &Ui) {
         let out=details.clone();let current=path.clone();
         u.task(move|a|Ok((a.preview(&p)?,p,a.profiles()?)),move|u,(v,p,profiles)|{
         if current.text().as_str()!=p.to_string_lossy(){return}
-        label(&out,&format!("{} · formato 1 · {} · {} · {}\nSHA-256 {}\n{}",v.name,count_label(v.scripts,"script"),count_label(v.groups,"grupo"),count_label(v.agents,"agente"),v.sha256,v.warnings.join("\n")));
+        label(&out,&format!("{} · {} · {} · {}\nSHA-256 {}\n{}",v.name,count_label(v.scripts,"script"),count_label(v.groups,"grupo"),count_label(v.agents,"agente"),v.sha256,v.warnings.join("\n")));
         let mut i=1;
         let n=loop{let n=format!("{} (cópia {i})",v.name.chars().take(65).collect::<String>());if !profiles.iter().any(|p|p.name.to_lowercase()==n.to_lowercase()){break n}i+=1};
         let name=entry(&out,"Nome da cópia",&n);
         primary(&confirm,"Importar como novo perfil",cb!(u=>{
         let n=name.text().to_string();let p=p.clone();let h=v.sha256.clone();
-        u.update(move|a|a.import(&p,&h,&n),|u|{u.reset(0);u.say("Cópia criada. Revise os scripts e escolha o destino local.")})
+        u.update(move|a|a.import(&p,&h,&n), imported)
         }));
         });
         }),
@@ -344,6 +344,38 @@ fn import(u: &Ui) {
     b.append(&details);
     wrap_actions(b.actions(), &commands);
     b.actions().append(&confirm);
+}
+fn imported(u: &Ui) {
+    u.reset(0);
+    u.say("Cópia criada. Revise os scripts e escolha o destino local.");
+    let data = u.data();
+    let profile = data.profile.id;
+    let generation = data.snap.generation;
+    let revisions: Vec<_> = data.scripts.iter().map(|s| (s.id, s.head.id)).collect();
+    u.task(
+        move |api| {
+            Ok(revisions.into_iter().find_map(|(script, revision)| {
+                api.capabilities(profile, script, revision)
+                    .ok()
+                    .filter(lifecycle::pending)
+                    .map(|_| script)
+            }))
+        },
+        move |u, pending| {
+            if u.data().snap.generation != generation {
+                return;
+            }
+            if let Some(script) = pending {
+                u.reset_to(1, Some(script));
+                if let Some(opener) = find(u.body.upcast_ref(), &format!("script-details-{script}"))
+                    .and_downcast::<Button>()
+                {
+                    opener.emit_clicked();
+                }
+                u.say("Cópia criada. Há capacidades aguardando conferência local.");
+            }
+        },
+    );
 }
 pub fn agents(u: &Ui) {
     let b = u.page(

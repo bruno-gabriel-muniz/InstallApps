@@ -3,6 +3,7 @@ use std::time::Instant;
 const RISK: &str = "Estes scripts poderão alterar seus arquivos e acessar a rede. O InstallApps não desfaz essas alterações.";
 pub struct Progress {
     cancel: Arc<AtomicBool>,
+    operation: Operation,
     panel: Panel,
     output: Panel,
     commands: Panel,
@@ -15,27 +16,172 @@ pub struct Progress {
     paused: gtk::CheckButton,
     start: Instant,
 }
+#[derive(Clone)]
+enum Request {
+    Traditional(Vec<Id>),
+    Individual(OperationRequest),
+}
+struct Review {
+    plan: Plan,
+    versions: Vec<(usize, Option<Revision>)>,
+    capabilities: Option<RevisionCapabilities>,
+}
+impl Request {
+    fn load(&self, a: &Api, profile: Id) -> Result<Review> {
+        let plan = match self {
+            Self::Traditional(ids) => a.plan(profile, ids)?,
+            Self::Individual(request) => a.plan_operation(profile, *request)?,
+        };
+        let versions = plan
+            .steps
+            .iter()
+            .map(|step| {
+                let versions = a.versions(profile, step.revision.script)?;
+                let position = versions
+                    .iter()
+                    .position(|v| v.id == step.revision.id)
+                    .ok_or_else(|| Failure {
+                        kind: Kind::Conflict,
+                        message: "A versão revisada mudou. Confira a seleção.".into(),
+                    })?;
+                Ok((
+                    versions.len() - position,
+                    versions.get(position + 1).cloned(),
+                ))
+            })
+            .collect::<Result<Vec<_>>>()?;
+        let capabilities = match self {
+            Self::Individual(request) => {
+                Some(a.capabilities(profile, request.script, request.expected_revision)?)
+            }
+            Self::Traditional(_) => None,
+        };
+        if a.open(profile)?.generation != plan.generation {
+            return Err(Failure {
+                kind: Kind::Conflict,
+                message: "O plano mudou. Verifique novamente antes de autorizar.".into(),
+            });
+        }
+        Ok(Review {
+            plan,
+            versions,
+            capabilities,
+        })
+    }
+}
 pub fn plan(u: &Ui, ids: Vec<Id>) {
+    plan_if(u, ids, |_| true);
+}
+pub(super) fn plan_if(u: &Ui, ids: Vec<Id>, current: impl FnOnce(&Ui) -> bool + 'static) {
+    prepare(u, Request::Traditional(ids), current);
+}
+pub fn plan_operation(u: &Ui, request: OperationRequest) {
+    plan_operation_if(u, request, |_| true);
+}
+pub(super) fn plan_operation_if(
+    u: &Ui,
+    request: OperationRequest,
+    current: impl FnOnce(&Ui) -> bool + 'static,
+) {
+    prepare(u, Request::Individual(request), current);
+}
+fn prepare(u: &Ui, request: Request, current: impl FnOnce(&Ui) -> bool + 'static) {
     if u.running.borrow().is_some() {
-        u.say("Aguarde o fim da instalação para revisar outro plano.");
+        u.say("Aguarde o fim da execução para revisar outro plano.");
         return;
     }
-    let id = u.data().profile.id;
+    let profile = u.data().profile.id;
+    request_review(u, profile, request.clone(), move |u, review| {
+        if current(u) {
+            match review {
+                Ok(review) if current_plan(u, &review.plan) => show(u, request, review),
+                Ok(_) => u.say("O plano mudou. Revise a seleção novamente."),
+                Err(e) => u.error(e),
+            }
+        }
+    });
+}
+fn request_review(
+    u: &Ui,
+    profile: Id,
+    request: Request,
+    done: impl FnOnce(&Ui, Result<Review>) + 'static,
+) {
     u.say("Verificando versões e destinos…");
+    let token = u.plan_query.start(u);
+    let pending = token.clone();
+    let planning = u.planning.clone();
     u.task(
         move |a| {
-            let p = a.plan(id, &ids)?;
-            let mut versions = vec![];
-            for step in &p.steps {
-                versions.push(a.versions(id, step.revision.script)?)
-            }
-            Ok((p, versions, ids.len()))
+            // A fachada mantém somente um plano pendente por perfil.
+            let _serial = planning.lock().unwrap();
+            Ok((!pending.load(Ordering::Acquire)).then(|| request.load(&a, profile)))
         },
-        |u, (p, versions, total)| show(u, p, versions, total),
+        move |u, review| {
+            if u.plan_query.finish(&token)
+                && let Some(review) = review
+            {
+                done(u, review);
+            }
+        },
+    );
+}
+fn current_plan(u: &Ui, p: &Plan) -> bool {
+    let m = u.data();
+    m.profile.id == p.profile && m.snap.generation == p.generation && u.running.borrow().is_none()
+}
+fn invocation_label(invocation: Invocation) -> &'static str {
+    match invocation {
+        Invocation::NoArguments => "Sem argumentos",
+        Invocation::Install => "--install",
+        Invocation::Check => "--check",
+        Invocation::Uninstall => "--uninstall",
+    }
+}
+fn operation_label(operation: Operation) -> &'static str {
+    match operation {
+        Operation::Install => "Instalação",
+        Operation::Check => "Verificação",
+        Operation::Uninstall => "Desinstalação",
+    }
+}
+fn confirmation_label(operation: Operation) -> &'static str {
+    match operation {
+        Operation::Install => "Confirmar instalação",
+        Operation::Check => "Confirmar verificação",
+        Operation::Uninstall => "Confirmar desinstalação",
+    }
+}
+fn progress_title(operation: Operation) -> &'static str {
+    match operation {
+        Operation::Install => "Instalando",
+        Operation::Check => "Verificando instalação",
+        Operation::Uninstall => "Desinstalando",
+    }
+}
+fn step_destination(step: &Step) -> String {
+    step.site.selected_box.as_ref().map_or_else(
+        || "Ambiente atual".into(),
+        |b| format!("Caixa {} · {}", b.name, step.site.system.distro),
     )
 }
-fn show(u: &Ui, p: Plan, versions: Vec<Vec<Revision>>, total: usize) {
+fn show(u: &Ui, request: Request, review: Review) {
+    let Review {
+        plan: p,
+        versions,
+        capabilities,
+    } = review;
     let n = p.steps.len();
+    let total = match &request {
+        Request::Traditional(ids) => ids.len(),
+        Request::Individual(_) => 1,
+    };
+    let operation = p.steps[0].operation;
+    let title = match operation {
+        Operation::Install => "Revisar instalação",
+        Operation::Check => "Revisar verificação",
+        Operation::Uninstall => "Revisar desinstalação",
+    };
     let steps = count_label(n, "passo");
     let duplicates = match total - n {
         0 => String::new(),
@@ -44,7 +190,7 @@ fn show(u: &Ui, p: Plan, versions: Vec<Vec<Revision>>, total: usize) {
     };
     let ids: Vec<_> = p.steps.iter().map(|s| s.revision.script).collect();
     let b = u.page(
-        "Revisar instalação",
+        title,
         &format!(
             "{steps}{duplicates} · {} s por passo\n{}",
             p.timeout_secs,
@@ -61,14 +207,21 @@ fn show(u: &Ui, p: Plan, versions: Vec<Vec<Revision>>, total: usize) {
         &b,
         "Confira o impacto, operações de rede e como atualizar ou remover. Os avisos são heurísticos e não garantem segurança.",
     );
+    if operation == Operation::Check {
+        label(
+            &b,
+            "A verificação executa Bash e pode alterar arquivos ou acessar a rede.",
+        )
+        .add_css_class("notice");
+    }
     let mut destinations = vec![];
+    let mut numbers = vec![];
     for (i, step) in p.steps.iter().enumerate() {
         let c = card(&b);
         let r = &step.revision;
-        let destination = step.site.selected_box.as_ref().map_or_else(
-            || "Ambiente atual".into(),
-            |b| format!("Caixa {} · {}", b.name, step.site.system.distro),
-        );
+        let destination = step_destination(step);
+        let (number, previous) = &versions[i];
+        numbers.push(*number);
         if !destinations.contains(&destination) {
             destinations.push(destination.clone())
         }
@@ -78,7 +231,7 @@ fn show(u: &Ui, p: Plan, versions: Vec<Vec<Revision>>, total: usize) {
                 "{}. {} · versão {} · {}",
                 i + 1,
                 r.content.name,
-                versions[i].len(),
+                number,
                 destination
             ),
         );
@@ -87,22 +240,20 @@ fn show(u: &Ui, p: Plan, versions: Vec<Vec<Revision>>, total: usize) {
         let buttons = row();
         let title = format!("Ver passo {}", i + 1);
         let side = u.details(&buttons, &title);
-        button(
-            &buttons,
-            "Remover deste plano",
-            cb!(u,ids=>{
-                let mut list=ids.clone();
-                list.remove(i);
-                u.pop();
-                if !list.is_empty(){plan(&u,list)}
-            }),
-        );
+        if matches!(request, Request::Traditional(_)) {
+            button(
+                &buttons,
+                "Remover deste plano",
+                cb!(u,ids=>{
+                    let mut list=ids.clone();
+                    list.remove(i);
+                    u.pop();
+                    if !list.is_empty(){plan(&u,list)}
+                }),
+            );
+        }
         wrap_actions(&c, &buttons);
-        side.identify(&format!(
-            "{} · versão {}",
-            r.content.name,
-            versions[i].len()
-        ));
+        side.identify(&format!("{} · versão {}", r.content.name, number));
         label(
             &side,
             &format!(
@@ -110,10 +261,28 @@ fn show(u: &Ui, p: Plan, versions: Vec<Vec<Revision>>, total: usize) {
                 host(&step.site.system)
             ),
         );
+        label(
+            &side,
+            &format!(
+                "Operação · {}\nArgumentos do Bash · {}",
+                operation_label(step.operation),
+                invocation_label(step.invocation),
+            ),
+        );
+        if let Some(capabilities) = &capabilities {
+            let protocol = match capabilities.declaration.capabilities {
+                ScriptCapabilities::Legacy => "Legacy",
+                ScriptCapabilities::FlagsV1 { .. } if capabilities.locally_confirmed => {
+                    "FlagsV1 · confirmação local registrada"
+                }
+                ScriptCapabilities::FlagsV1 { .. } => "FlagsV1 · confirmação local pendente",
+            };
+            label(&side, &format!("Protocolo · {protocol}"));
+        }
         label(&side, &editor::details(&r.content));
         label(&side, &editor::checks(&step.check));
         area(&side, "Código integral", &r.content.bash, false);
-        if let Some(old) = versions[i].get(1) {
+        if let Some(old) = previous {
             area(
                 &side,
                 "Diferenças desde a anterior",
@@ -138,39 +307,127 @@ fn show(u: &Ui, p: Plan, versions: Vec<Vec<Revision>>, total: usize) {
     }
     u.show_first_detail();
     let commands = row();
-    Command::Refresh.bind(button(
-        &commands,
-        "Verificar novamente",
-        cb!(u,ids=>{u.pop();plan(&u,ids.clone())}),
-    ));
-    label(&b, RISK).add_css_class("notice");
-    let numbers: Vec<_> = versions.iter().map(Vec::len).collect();
     let blocked = p.steps.iter().any(|s| !s.check.blockers.is_empty());
-    let w = primary(
+    let fresh = Rc::new(Cell::new(true));
+    let refresh = compact("Verificar novamente");
+    commands.append(&refresh);
+    Command::Refresh.bind(refresh.clone());
+    let title = confirmation_label(operation);
+    let confirm = primary(
         &commands,
-        "Confirmar instalação…",
-        cb!(u=>{
-        if u.data().snap.generation != p.generation || u.running.borrow().is_some(){
-            u.say("O plano mudou. Use Verificar novamente antes de autorizar.");
-            return;
-        }
-        let (d,b)=u.dialog("Confirmar instalação");
-        label(&b,&format!("{steps} · {}\n{RISK}\nO aplicativo não é uma sandbox.",destinations.join(", ")));
-        let mark=check(&b,"Revisei os scripts e autorizo esta execução",false);
-        dialog_actions(&d,&b,"Voltar",|r|{
-            let run=primary(r,"Executar agora",cb!(u,d,p,mark,numbers=>if mark.is_active(){d.close();start(&u,p.clone(),numbers.clone())}));
-            run.set_sensitive(false);
-            mark.connect_toggled(move|w|run.set_sensitive(w.is_active()));
-        });
-        label(&b,"Marque a autorização para habilitar a execução.");
-        d.present()
+        &format!("{title}…"),
+        cb!(u,p,fresh=>{
+            if !blocked && fresh.get() && current_plan(&u, &p) {
+                authorize(&u, &p, &numbers, &destinations);
+            } else {
+                u.say("O plano mudou. Use Verificar novamente antes de autorizar.");
+            }
         }),
     );
+    confirm.set_sensitive(!blocked);
+    refresh.connect_clicked({
+        let u = u.clone();
+        move |_| {
+            if u.running.borrow().is_some() {
+                u.say("Aguarde o fim da execução para revisar outro plano.");
+                return;
+            }
+            fresh.set(false);
+            confirm.set_sensitive(false);
+            let request = request.clone();
+            request_review(
+                &u,
+                p.profile,
+                request.clone(),
+                move |u, review| match review {
+                    Ok(review) if current_plan(u, &review.plan) => {
+                        u.pop();
+                        show(u, request, review);
+                    }
+                    Ok(_) => u.say("O plano mudou. Revise a seleção novamente."),
+                    Err(e) => u.error(e),
+                },
+            );
+        }
+    });
     wrap_actions(b.actions(), &commands);
-    w.set_sensitive(!blocked);
+    label(&b, RISK).add_css_class("notice");
     if blocked {
         label(&b, "Resolva os bloqueios e verifique novamente.");
     }
+}
+fn authorize(u: &Ui, p: &Plan, numbers: &[usize], destinations: &[String]) {
+    let operation = p.steps[0].operation;
+    let destructive = operation == Operation::Uninstall;
+    let title = confirmation_label(operation);
+    let (d, b) = u.dialog(title);
+    if destructive {
+        heading(&b, &p.steps[0].revision.content.name);
+        attribute(&b, "Destino efetivo", &destinations.join(", "));
+    } else {
+        if p.steps.len() == 1 {
+            label(
+                &b,
+                &format!("Aplicativo · {}", p.steps[0].revision.content.name),
+            );
+        }
+        label(
+            &b,
+            &format!(
+                "{}\nDestino efetivo · {}",
+                count_label(p.steps.len(), "passo"),
+                destinations.join(", "),
+            ),
+        );
+    }
+    label(&b, &format!("{RISK}\nO aplicativo não é uma sandbox."));
+    if destructive {
+        label(
+            &b,
+            "A desinstalação pode remover o aplicativo e seus dados.",
+        )
+        .add_css_class("notice");
+    }
+    if operation == Operation::Check {
+        label(&b, "A verificação executa o código Bash revisado.");
+    }
+    let mark = check(&b, "Revisei os scripts e autorizo esta execução", false);
+    let p = p.clone();
+    let numbers = numbers.to_vec();
+    dialog_actions(
+        &d,
+        &b,
+        if destructive { "Cancelar" } else { "Voltar" },
+        |r| {
+            let used = Cell::new(false);
+            let action = if operation == Operation::Check {
+                "Executar verificação"
+            } else {
+                title
+            };
+            let run = primary(
+                r,
+                action,
+                cb!(u,d,p,mark=>{
+                    if mark.is_active() && !used.replace(true) {
+                        d.close();
+                        if current_plan(&u, &p) {
+                            start(&u, p.clone(), numbers.clone());
+                        } else {
+                            u.say("O plano mudou. Use Verificar novamente antes de autorizar.");
+                        }
+                    }
+                }),
+            );
+            if destructive {
+                run.add_css_class("destructive");
+            }
+            run.set_sensitive(false);
+            mark.connect_toggled(move |w| run.set_sensitive(w.is_active()));
+        },
+    );
+    label(&b, "Marque a autorização para habilitar a execução.");
+    d.present()
 }
 enum Update {
     Step(Event),
@@ -181,6 +438,7 @@ fn start(u: &Ui, p: Plan, numbers: Vec<usize>) {
         return;
     }
     u.pop();
+    let operation = p.steps[0].operation;
     let panel = col();
     let title = label(&panel, "Preparando…");
     let bar = gtk::ProgressBar::new();
@@ -197,6 +455,14 @@ fn start(u: &Ui, p: Plan, numbers: Vec<usize>) {
                 step.revision.content.name
             ),
         );
+        label(
+            &c,
+            &format!(
+                "{} · {}",
+                operation_label(step.operation),
+                step_destination(step)
+            ),
+        );
         states.push(label(&c, status(Status::Pending)));
     }
     let output = col();
@@ -208,9 +474,14 @@ fn start(u: &Ui, p: Plan, numbers: Vec<usize>) {
     wrap_actions(&log_actions, &controls);
     label(&output,"A saída do passo atual pode conter dados pessoais. O histórico guarda até 256 KiB por passo.").add_css_class("muted");
     let commands = col();
-    button(&commands, "Cancelar instalação", cb!(u=>cancel(&u,false)));
+    button(
+        &commands,
+        &format!("Cancelar {}", operation_label(operation).to_lowercase()),
+        cb!(u=>cancel(&u,false)),
+    );
     let cancel = Arc::new(AtomicBool::new(false));
     u.running.replace(Some(Progress {
+        operation,
         panel,
         output,
         commands,
@@ -225,7 +496,7 @@ fn start(u: &Ui, p: Plan, numbers: Vec<usize>) {
         start: Instant::now(),
     }));
     u.activity.set_visible(true);
-    u.activity.set_label("Instalação em andamento");
+    u.activity.set_label(progress_title(operation));
     active(u);
     let ui = u.clone();
     let clock = cancel.clone();
@@ -301,7 +572,7 @@ fn start(u: &Ui, p: Plan, numbers: Vec<usize>) {
                         u.win.close();
                         return;
                     }
-                    let visible = on_progress(&u);
+                    let visible = on_progress(&u, operation);
                     if visible {
                         u.pop()
                     }
@@ -315,16 +586,19 @@ fn start(u: &Ui, p: Plan, numbers: Vec<usize>) {
                             }
                             m.history.insert(0, run.clone());
                             u.model.replace(Some(Rc::new(m)));
+                            if let Some(list) = find(&u.body.clone().upcast(), "history-runs")
+                                .and_downcast::<Panel>()
+                            {
+                                refresh_history(&u, &list);
+                            }
                             if visible {
                                 result(&u, run)
                             } else {
-                                if u.section.get() == 4 && u.frames.borrow().len() == 1 {
-                                    u.reset(4);
-                                }
                                 u.activity.set_label("Ver resultado");
                                 u.activity.set_visible(true);
                                 u.say(&format!(
-                                    "Instalação {} · consulte Histórico.",
+                                    "{} · {} · consulte Histórico.",
+                                    operation_label(operation),
                                     status(run.status)
                                 ))
                             }
@@ -337,38 +611,39 @@ fn start(u: &Ui, p: Plan, numbers: Vec<usize>) {
         }
     });
 }
-fn on_progress(u: &Ui) -> bool {
+fn on_progress(u: &Ui, operation: Operation) -> bool {
     u.frames
         .borrow()
         .last()
-        .is_some_and(|f| f.title == "Instalação em andamento")
+        .is_some_and(|f| f.title == progress_title(operation))
 }
 pub fn active(u: &Ui) {
-    if on_progress(u) {
-        return;
-    }
     let current = u.running.borrow().as_ref().map(|p| {
         (
             p.panel.clone(),
             p.output.clone(),
             p.commands.clone(),
             p.log_actions.clone(),
+            p.operation,
         )
     });
-    let Some((panel, output, commands, log_actions)) = current else {
+    let Some((panel, output, commands, log_actions, operation)) = current else {
         u.activity.set_visible(false);
         if let Some(run) = u.data().history.first() {
             result(u, run.clone())
         }
         return;
     };
+    if on_progress(u, operation) {
+        return;
+    }
     for part in [&panel, &output, &commands, &log_actions] {
         if let Some(parent) = part.parent().and_downcast::<Panel>() {
             parent.remove(part)
         }
     }
     let b = u.page(
-        "Instalação em andamento",
+        progress_title(operation),
         "Você pode navegar. Os logs locais podem conter dados pessoais.",
     );
     b.append(&panel);
@@ -378,12 +653,16 @@ pub fn active(u: &Ui) {
     side.actions().append(&log_actions);
 }
 pub fn cancel(u: &Ui, exit: bool) {
-    let (d, b) = u.dialog("Cancelar instalação");
+    let Some(operation) = u.running.borrow().as_ref().map(|p| p.operation) else {
+        return;
+    };
+    let name = operation_label(operation).to_lowercase();
+    let (d, b) = u.dialog(&format!("Cancelar {name}"));
     label(
         &b,
         "Alterações já feitas permanecem. Processos fora do grupo podem continuar.",
     );
-    dialog_actions(&d, &b, "Continuar instalação", |r| {
+    dialog_actions(&d, &b, &format!("Continuar {name}"), |r| {
         button(
             r,
             if exit {
@@ -419,6 +698,13 @@ fn summary(r: &Run) -> String {
         r.ended_utc.unwrap_or(r.started_utc) - r.started_utc
     )
 }
+const OPERATION_FILTERS: [Operation; 3] =
+    [Operation::Install, Operation::Check, Operation::Uninstall];
+
+fn history_matches(run: &Run, operation: Operation) -> bool {
+    run.results.iter().any(|o| o.operation == operation)
+}
+
 pub fn history(u: &Ui) {
     let b = u.page(
         "Histórico",
@@ -439,18 +725,80 @@ pub fn history(u: &Ui) {
         ],
         0,
     );
-    let m = u.data();
-    if u.running.borrow().is_some() {
+    filter.set_widget_name("history-state");
+    let operation = choice(
+        &b,
+        "Filtro de operação",
+        &["Todos", "Instalação", "Verificação", "Desinstalação"],
+        0,
+    );
+    operation.set_widget_name("history-operation");
+    if let Some(p) = u.running.borrow().as_ref() {
         label(
             &b,
-            "Use Instalação em andamento na barra superior para voltar à execução.",
-        );
+            &format!(
+                "Use {} na barra superior para voltar à execução.",
+                progress_title(p.operation)
+            ),
+        )
+        .set_widget_name("history-active");
     }
+    let list = col();
+    list.set_widget_name("history-runs");
+    b.append(&list);
+    refresh_history(u, &list);
+    list.connect_map({
+        let u = u.clone();
+        move |list| {
+            let list = list.downgrade();
+            let u = u.clone();
+            // O mapa também ocorre enquanto Voltar restaura a pilha de páginas.
+            glib::idle_add_local_once(move || {
+                if let Some(list) = list.upgrade().filter(|list| list.is_mapped()) {
+                    refresh_history(&u, &list);
+                }
+            });
+        }
+    });
+}
+fn refresh_history(u: &Ui, list: &Panel) {
+    let root = u.body.clone().upcast();
+    let Some(e) = find(&root, "search").and_downcast::<Entry>() else {
+        return;
+    };
+    let Some(filter) = find(&root, "history-state").and_downcast::<gtk::DropDown>() else {
+        return;
+    };
+    let Some(operation) = find(&root, "history-operation").and_downcast::<gtk::DropDown>() else {
+        return;
+    };
+    if u.running.borrow().is_none()
+        && let Some(active) = find(&root, "history-active")
+    {
+        active.set_visible(false);
+    }
+    let m = u.data();
     if m.history.is_empty() {
-        label(&b, "Comece revisando scripts ou grupos.");
+        if list.first_child().is_none() {
+            label(list, "Comece revisando scripts ou grupos.").set_widget_name("history-empty");
+        }
+        return;
     }
-    for r in &m.history {
-        let c = u.filterable_card(&b);
+    if let Some(empty) = find(list.upcast_ref(), "history-empty") {
+        list.remove(&empty);
+    }
+    let newest = list
+        .first_child()
+        .and_then(|c| Id::parse_str(&c.widget_name()).ok());
+    let missing = m
+        .history
+        .iter()
+        .position(|r| Some(r.id) == newest)
+        .unwrap_or(m.history.len());
+    for r in m.history[..missing].iter().rev() {
+        let c = u.filterable_card(list);
+        c.set_widget_name(&r.id.to_string());
+        list.reorder_child_after(&c, None::<&gtk::Widget>);
         heading(&c, &summary(r));
         let names = r
             .results
@@ -458,6 +806,16 @@ pub fn history(u: &Ui) {
             .map(|o| historical_name(&m, o))
             .collect::<Vec<_>>()
             .join(", ");
+        let operations = OPERATION_FILTERS
+            .iter()
+            .copied()
+            .filter(|op| history_matches(r, *op))
+            .map(operation_label)
+            .collect::<Vec<_>>()
+            .join(", ");
+        if !operations.is_empty() {
+            label(&c, &operations);
+        }
         label(&c, &names);
         let side = u.details(&c, "Abrir execução");
         side.identify(&summary(r));
@@ -474,9 +832,38 @@ pub fn history(u: &Ui) {
             }
         });
         let state = r.status;
-        let refresh = cb!(filter,e=>{let s=filter.selected_item().and_downcast::<gtk::StringObject>().unwrap();c.set_visible((filter.selected()==0||s.string()==status(state))&&names.to_lowercase().contains(&e.text().to_lowercase()))});
+        let matches = OPERATION_FILTERS.map(|op| history_matches(r, op));
+        let names = names.to_lowercase();
+        let query = e.downgrade();
+        let state_filter = filter.downgrade();
+        let operation_filter = operation.downgrade();
+        let refresh = move || {
+            let (Some(filter), Some(e), Some(operation)) = (
+                state_filter.upgrade(),
+                query.upgrade(),
+                operation_filter.upgrade(),
+            ) else {
+                return;
+            };
+            let state_matches = filter.selected() == 0
+                || filter
+                    .selected_item()
+                    .and_downcast::<gtk::StringObject>()
+                    .is_some_and(|s| s.string() == status(state));
+            let operation_matches = operation.selected() == 0
+                || matches
+                    .get(operation.selected().saturating_sub(1) as usize)
+                    .copied()
+                    .unwrap_or(false);
+            c.set_visible(
+                state_matches && operation_matches && names.contains(&e.text().to_lowercase()),
+            );
+        };
+        refresh();
         let f = refresh.clone();
         filter.connect_selected_notify(move |_| f());
+        let f = refresh.clone();
+        operation.connect_selected_notify(move |_| f());
         e.connect_changed(move |_| refresh());
     }
 }
@@ -519,8 +906,14 @@ fn step_info(u: &Ui, c: &Panel, m: &Model, o: &Outcome) -> Option<Id> {
     label(
         c,
         &format!(
-            "{} · {} · {} · código {}",
+            "{} · {} · {} · {} · {} · código {}",
             o.revision,
+            if o.operation == Operation::Install && o.invocation == Invocation::NoArguments {
+                "Instalação tradicional"
+            } else {
+                operation_label(o.operation)
+            },
+            invocation_label(o.invocation),
             target(o.destination),
             status(o.status),
             o.code
@@ -561,7 +954,12 @@ pub fn result(u: &Ui, r: Run) {
         heading(&c, &format!("{}. {}", i + 1, historical_name(&m, o)));
         label(
             &c,
-            &format!("{} · {}", status(o.status), target(o.destination)),
+            &format!(
+                "{} · {} · {}",
+                operation_label(o.operation),
+                status(o.status),
+                target(o.destination)
+            ),
         );
         let side = u.details(&c, &format!("Detalhes do passo {}", i + 1));
         side.identify(&historical_name(&m, o));
@@ -580,10 +978,30 @@ pub fn result(u: &Ui, r: Run) {
     .add_css_class("notice");
     let commands = row();
     if !ids.is_empty() {
+        let individual = match r.results.as_slice() {
+            [o] if o.operation != Operation::Install || o.invocation == Invocation::Install => {
+                Some((o.script, o.operation))
+            }
+            _ => None,
+        };
+        let review_label = match individual.map(|(_, operation)| operation) {
+            Some(Operation::Check) => "Revisar nova verificação",
+            Some(Operation::Uninstall) => "Revisar nova desinstalação",
+            _ => "Revisar novamente",
+        };
         Command::Review.bind(button(
             &commands,
-            "Revisar novamente",
-            cb!(u=>plan(&u,ids.clone())),
+            review_label,
+            cb!(u=>{
+                if let Some((script, operation)) = individual {
+                    let m = u.data();
+                    if let Some(s) = m.scripts.iter().find(|s| s.id == script) {
+                        plan_operation(&u, OperationRequest { script, operation, expected_revision: s.head.id });
+                    }
+                } else {
+                    plan(&u, ids.clone());
+                }
+            }),
         ));
     }
     button(
@@ -596,9 +1014,9 @@ pub fn result(u: &Ui, r: Run) {
     wrap_actions(b.actions(), &commands);
 }
 
-#[test]
-fn single_step_summary() {
-    let mut run = Run {
+#[cfg(test)]
+fn fixture_run() -> Run {
+    Run {
         id: Id::new_v4(),
         profile: Id::new_v4(),
         started_utc: 1,
@@ -614,8 +1032,33 @@ fn single_step_summary() {
             code: Some(0),
             log: String::new(),
         }],
-    };
+    }
+}
+
+#[test]
+fn single_step_summary() {
+    let mut run = fixture_run();
     assert!(summary(&run).ends_with("Concluída · 1 passo · 2 s"));
     run.results.push(run.results[0].clone());
     assert!(summary(&run).ends_with("Concluída · 2 passos · 2 s"));
+}
+
+#[test]
+fn history_operation_filter_includes_unbound_group_steps() {
+    let mut run = fixture_run();
+    let mut unbound = run.results[0].clone();
+    unbound.script = Id::nil();
+    unbound.revision = Id::new_v4();
+    run.results.insert(0, unbound);
+    let mut retired = run.results[1].clone();
+    retired.operation = Operation::Uninstall;
+    retired.invocation = Invocation::Uninstall;
+    run.results.push(retired);
+
+    assert!(history_matches(&run, Operation::Install));
+    assert!(history_matches(&run, Operation::Uninstall));
+    assert!(!history_matches(&run, Operation::Check));
+    assert!(summary(&run).ends_with("3 passos · 2 s"));
+    run.results.remove(1);
+    assert!(history_matches(&run, Operation::Install));
 }

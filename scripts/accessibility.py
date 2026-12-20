@@ -69,18 +69,18 @@ def launch():
 def focused():
     return next((w for w in nodes(desktop) if focus(w)),None)
 
-def go(name):
+def go(name,root=None):
     for _ in range(70):
         w=wait(focused)
-        if w.name==name:
+        if w.name==name and (root is None or any(w==candidate for candidate in nodes(root))):
             return w
         key("Tab")
         wait(lambda: not focus(w))
     dump()
     raise AssertionError("Sem foco em "+name)
 
-def press(name):
-    go(name)
+def press(name,root=None):
+    go(name,root)
     key("Return")
 
 def mark(name):
@@ -382,11 +382,11 @@ def main():
     auth="Revisei os scripts e autorizo esta execução"
     seen(auth)
     assert not seen(auth).getState().contains(at.STATE_CHECKED)
-    assert not seen("Executar agora").getState().contains(at.STATE_SENSITIVE)
+    assert not button_named("Confirmar instalação").getState().contains(at.STATE_SENSITIVE)
     wait(lambda:focused().name=="Voltar")
-    dialog_screen("D04","Confirmar instalação","Voltar","Executar agora")
+    dialog_screen("D04","Confirmar instalação","Voltar","Confirmar instalação")
     mark(auth)
-    press("Executar agora")
+    press("Confirmar instalação")
     seen("Resultado")
     in_column("Saída",1,"text")
     wait(lambda:any("Exemplo concluído" in w.queryText().getText(0,-1) for w in all_nodes() if w.getRoleName()=="text"))
@@ -502,7 +502,7 @@ def workspace():
     key("ctrl+Return")
     seen("Confirmar instalação…")
     key("ctrl+Return")
-    assert not any(w.name=="Executar agora" for w in all_nodes())
+    assert not any(w.name=="Confirmar instalação" and w.getRoleName()=="push button" for w in all_nodes())
     key("Escape")
     wait(lambda:not any(w.name=="Código integral" for w in all_nodes()))
     seen("Confirmar instalação…")
@@ -551,10 +551,10 @@ def workspace():
         print(f"{width}×{height} · {main[2]} + {context[2]} px",flush=True)
         fields=[bounds(n,"text") for n in ["Distribuições","Arquiteturas","Comandos necessários"]]
         assert all(a[0]==b[0] and a[2]==b[2] and a[1]+a[3]<b[1] for a,b in zip(fields,fields[1:])),fields
-        same_line("Usar ambiente escolhido","Verificar")
+        same_line("Usar ambiente escolhido","Validar script")
         same_line("Salvar versão","Revisar instalação")
         same_line("Salvar versão","Arquivar…")
-        for name in ["Usar ambiente escolhido","Salvar versão","Verificar","Arquivar…"]:
+        for name in ["Usar ambiente escolhido","Salvar versão","Validar script","Arquivar…"]:
             in_column(name,0,"push button")
         in_column("Revisar instalação",1,"push button")
         if width==1440:
@@ -889,10 +889,14 @@ def script(name,body):
     key("ctrl+s")
     contains("Versão salva.")
 
+def button_named(name):
+    return wait(lambda:next((w for w in all_nodes() if w.name==name and
+                             w.getRoleName()=="push button"),None))
+
 def execute():
     press("Confirmar instalação…")
     mark("Revisei os scripts e autorizo esta execução")
-    press("Executar agora")
+    press("Confirmar instalação")
     refocus()
 
 def sequence():
@@ -942,7 +946,7 @@ def sequence():
     key("Escape")
     key("alt+2")
     mark("Espera · Meu chat")
-    press("Revisar instalação")
+    press("Revisar operação")
     execute()
     seen("Cancelar instalação")
     pid=waiting_process()
@@ -951,7 +955,7 @@ def sequence():
     screen("S10")
     key("alt+5")
     seen("Buscar script")
-    press("Instalação em andamento")
+    press("Instalando")
     wait(lambda:any(w.name=="Pausar rolagem" and w.getRoleName()=="check box" and w.getState().contains(at.STATE_CHECKED) for w in all_nodes()))
     press("Cancelar instalação")
     seen("Continuar instalação")
@@ -1132,12 +1136,12 @@ def blocked_and_timed_out():
     type_text("installapps-requisito-inexistente")
     key("ctrl+s")
     contains("Versão salva.")
-    press("Revisar instalação")
+    press("Revisar operação")
     contains("Comando ausente")
     confirm=next(w for w in all_nodes() if w.name=="Confirmar instalação…" and w.getRoleName()=="push button")
     assert not confirm.getState().contains(at.STATE_SENSITIVE)
     key("ctrl+Return")
-    assert not any(w.name=="Executar agora" for w in all_nodes())
+    assert not any(w.name=="Confirmar instalação" and w.getRoleName()=="push button" for w in all_nodes())
     key("alt+7")
     press("Limites de execução")
     go("Tempo máximo por script em segundos")
@@ -1146,7 +1150,7 @@ def blocked_and_timed_out():
     key("ctrl+s")
     seen("Preferências salvas.")
     script("Prazo","echo inicio; exec sleep 25")
-    press("Revisar instalação")
+    press("Revisar operação")
     execute()
     wait(lambda:any(w.name=="Resultado" for w in all_nodes()),seconds=20)
     contains("Tempo esgotado")
@@ -1160,7 +1164,7 @@ def interruption():
     os.environ["GDK_DPI_SCALE"]="1.25"
     key("alt+2")
     mark("Espera · Meu chat")
-    press("Revisar instalação")
+    press("Revisar operação")
     execute()
     pid=waiting_process()
     app.kill()
@@ -1440,6 +1444,340 @@ def gui_v03():
     key("ctrl+q")
     assert app.wait(5)==0
 
+def gui_v04():
+    from pathlib import Path
+
+    launch()
+    clipboard=Gdk.Display.open(os.environ["DISPLAY"]).get_clipboard()
+    seen("Criar perfil")
+    type_text("Ciclo")
+    press("Criar perfil")
+    seen("Criar script")
+    size(1440,960)
+    root=Path(os.environ["HOME"])
+    calls=root/"lifecycle-calls"
+    allowed=root/"lifecycle-continue"
+    operations=("Instalar","Verificar instalação","Desinstalar")
+    check_option="Verificação com --check"
+    uninstall_option="Desinstalação com --uninstall"
+    acknowledgment="Conferi o código e as operações declaradas"
+
+    def body(name):
+        return f"""case "$#:${{1-}}" in
+  0:|1:--install|1:--check|1:--uninstall) ;;
+  *) exit 90 ;;
+esac
+printf '%s:%s:%s\\n' '{name}' "$#" "${{1-}}" >> "$HOME/lifecycle-calls"
+if [ "${{1-}}" = --check ] && [ -f "$HOME/lifecycle-delay" ]; then
+    for i in {{1..80}}; do
+        [ ! -f "$HOME/lifecycle-continue" ] || break
+        sleep 0.1
+    done
+fi
+printf '%s\\n' "${{1:-traditional}}"
+"""
+
+    def create(name,prepare_check=False):
+        key("alt+2")
+        key("ctrl+n")
+        seen("Criar script")
+        go("Nome")
+        type_text(name)
+        select("Destino de execução",1)
+        go("Escrever código Bash")
+        paste_text(clipboard,body(name))
+        if prepare_check:
+            press("Operações disponíveis")
+            radio("Script com operações padronizadas",
+                  ("Script tradicional","Script com operações padronizadas"))
+            mark(check_option)
+            assert not any(w.name=="Declarar capacidades" for w in all_nodes())
+        key("ctrl+s")
+        if prepare_check:
+            contains("Versão salva. Confira e declare as capacidades preparadas")
+            seen("Script tradicional · instalação sem argumentos")
+            assert seen(check_option).getState().contains(at.STATE_CHECKED)
+            press("Declarar capacidades")
+            contains("Declaração salva.")
+            confirm(name)
+        else:
+            contains("Versão salva.")
+
+    def find(name):
+        key("alt+2")
+        key("ctrl+f")
+        wait(lambda:focused().name=="Buscar por nome ou descrição")
+        key("ctrl+a")
+        type_text(name)
+        seen(name+" · Sem agente")
+        if not any(w.name=="0 selecionados" for w in all_nodes()):
+            press("Limpar")
+            seen("0 selecionados")
+
+    def detail(name):
+        find(name)
+        press("Detalhes do script")
+        seen("Editar script")
+
+    def options(*available,pending=False):
+        if pending:
+            seen("Operações padronizadas · aguardando conferência local")
+        elif len(available)==1:
+            seen("Script tradicional · instalação sem argumentos")
+        else:
+            seen("Operações padronizadas · conferidas neste perfil")
+        side=seen("Área contextual")
+        visible={w.name for w in nodes(side) if w.name in operations}
+        assert visible==set(available),(visible,available)
+
+    def radio(name,choices):
+        buttons=[seen(choice) for choice in choices]
+        index=next(i for i,w in enumerate(buttons) if w.getState().contains(at.STATE_CHECKED))
+        wanted=choices.index(name)
+        direction=1 if wanted>index else -1
+        go(choices[index])
+        for step in range(index+direction,wanted+direction,direction):
+            key("Down" if direction==1 else "Up")
+            next_button=buttons[step]
+            wait(lambda:next_button.getState().contains(at.STATE_CHECKED))
+        assert wait(focused).name==name
+
+    def choose(operation):
+        side=seen("Área contextual")
+        available=tuple(name for name in operations if any(w.name==name for w in nodes(side)))
+        radio(operation,available)
+        for name in operations:
+            widget=next((w for w in nodes(side) if w.name==name),None)
+            if widget is not None:
+                assert widget.getState().contains(at.STATE_CHECKED)==(name==operation),name
+
+    def review(operation):
+        choose(operation)
+        press("Revisar operação",seen("Área contextual"))
+        seen("Código integral")
+
+    def declare(name,check=False,uninstall=False):
+        detail(name)
+        press("Editar script")
+        press("Operações disponíveis")
+        seen("Script tradicional · instalação sem argumentos")
+        radio("Script com operações padronizadas",
+              ("Script tradicional","Script com operações padronizadas"))
+        if check:
+            mark(check_option)
+        if uninstall:
+            mark(uninstall_option)
+        press("Declarar capacidades")
+        contains("Declaração salva.")
+
+    def confirm(name,cancel_first=False):
+        press("Conferir capacidades")
+        dialog_screen("v04-capacidades","Conferir capacidades","Cancelar","Confirmar capacidades")
+        displayed=wait(lambda:next((w for w in all_nodes() if w.name=="Código Bash integral" and
+                                    w.getRoleName()=="text"),None))
+        assert displayed.queryText().getText(0,-1)==body(name)
+        assert not seen("Confirmar capacidades").getState().contains(at.STATE_SENSITIVE)
+        if cancel_first:
+            key("Escape")
+            refocus()
+            wait(lambda:focused().name=="Conferir capacidades")
+            press("Conferir capacidades")
+            wait(lambda:focused().name=="Cancelar")
+            assert not seen(acknowledgment).getState().contains(at.STATE_CHECKED)
+        mark(acknowledgment)
+        press("Confirmar capacidades")
+        refocus()
+        contains("Capacidades confirmadas neste perfil.")
+
+    def wait_call(*expected):
+        wait(lambda:calls.exists() and calls.read_text().splitlines()==list(expected))
+
+    print("Ciclo de vida · declaração e argumentos",flush=True)
+    for name in ("Tradicional","Completo","Apenas remover"):
+        create(name)
+    detail("Tradicional")
+    options("Instalar")
+    review("Instalar")
+    execute()
+    wait_call("Tradicional:0:")
+    seen("Resultado")
+
+    declare("Completo",check=True,uninstall=True)
+    detail("Completo")
+    options("Instalar",pending=True)
+    confirm("Completo",cancel_first=True)
+    detail("Completo")
+    options(*operations)
+    review("Instalar")
+    execute()
+    wait_call("Tradicional:0:","Completo:1:--install")
+    seen("Resultado")
+
+    create("Apenas verificar",prepare_check=True)
+    detail("Apenas verificar")
+    options("Instalar","Verificar instalação")
+    declare("Apenas remover",uninstall=True)
+    confirm("Apenas remover")
+    detail("Apenas remover")
+    options("Instalar","Desinstalar")
+
+    print("Ciclo de vida · nova revisão, restauração e cópia",flush=True)
+    detail("Completo")
+    press("Editar script")
+    go("Descrição")
+    type_text("Nova revisao com Bash identico")
+    key("ctrl+s")
+    contains("Versão salva.")
+    detail("Completo")
+    options("Instalar")
+    press("Versões")
+    press("Abrir versão 1")
+    press("Restaurar como nova versão")
+    press("Restaurar")
+    refocus()
+    key("ctrl+s")
+    contains("A restauração usa o protocolo tradicional.")
+    detail("Completo")
+    options("Instalar")
+    press("Versões")
+    seen("Abrir versão 3")
+    declare("Completo",check=True,uninstall=True)
+    confirm("Completo")
+    path=str(root/"ciclo.installapps.json")
+    key("alt+6")
+    press("Exportar perfil ativo")
+    go("Destino da cópia")
+    type_text(path)
+    press("Salvar cópia")
+    seen("Cópia salva em "+path)
+    press("Importar")
+    go("Arquivo do perfil")
+    type_text(path)
+    press("Conferir arquivo")
+    go("Nome da cópia")
+    key("ctrl+a")
+    type_text("Copia do ciclo")
+    press("Importar como novo perfil")
+    seen("Copia do ciclo  ▾")
+    contains("Há capacidades aguardando conferência local.")
+    side=seen("Área contextual")
+    wait(lambda:any(w.name=="Conferir capacidades" for w in nodes(side)))
+    detail("Completo")
+    options("Instalar",pending=True)
+    confirm("Completo")
+    detail("Completo")
+    options(*operations)
+
+    print("Ciclo de vida · operações individuais e histórico",flush=True)
+    size(1040,540)
+    scroll_column("Área contextual","Operação individual",[("Revisar operação","push button")])
+    side=seen("Área contextual")
+    scrolled=bounds("Operação individual",root=side)[1]
+    press("Revisar operação",side)
+    seen("Confirmar instalação…")
+    key("Escape")
+    wait(lambda:all(w.name!="Código integral" for w in all_nodes()))
+    key("Escape")
+    assert bounds("Operação individual",root=seen("Área contextual"))[1]==scrolled
+    size(1440,960)
+    (root/"lifecycle-delay").touch()
+    review("Verificar instalação")
+    key("F5")
+    seen("Confirmar verificação…")
+    assert go("Código integral").queryText().getText(0,-1)==body("Completo")
+    wait_call("Tradicional:0:","Completo:1:--install")
+    press("Confirmar verificação…")
+    mark("Revisei os scripts e autorizo esta execução")
+    press("Executar verificação")
+    refocus()
+    expected=["Tradicional:0:","Completo:1:--install","Completo:1:--check"]
+    wait_call(*expected)
+    key("alt+5")
+    seen("Verificando instalação")
+    allowed.touch()
+    seen("Abrir execução")
+    select("Filtro de operação",2,from_start=True)
+    press("Abrir execução")
+    assert "--check" in go("Saída").queryText().getText(0,-1)
+    contains("Verificação")
+    detail("Completo")
+    review("Desinstalar")
+    press("Confirmar desinstalação…")
+    dialog_screen("v04-desinstalacao","Confirmar desinstalação","Cancelar","Confirmar desinstalação")
+    key("Escape")
+    refocus()
+    wait(lambda:focused().name=="Confirmar desinstalação…")
+    wait_call(*expected)
+    press("Confirmar desinstalação…")
+    assert not button_named("Confirmar desinstalação").getState().contains(at.STATE_SENSITIVE)
+    mark("Revisei os scripts e autorizo esta execução")
+    press("Confirmar desinstalação")
+    refocus()
+    expected.append("Completo:1:--uninstall")
+    wait_call(*expected)
+    seen("Resultado")
+    key("alt+5")
+    select("Filtro de operação",3,from_start=True)
+    press("Abrir execução")
+    assert "--uninstall" in go("Saída").queryText().getText(0,-1)
+    contains("Desinstalação")
+
+    print("Ciclo de vida · grupo tradicional e tamanhos",flush=True)
+    key("alt+3")
+    press("Novo grupo")
+    go("Nome do grupo")
+    type_text("Grupo tradicional")
+    mark("Incluir · Completo")
+    mark("Incluir · Tradicional")
+    key("ctrl+s")
+    seen("Grupo tradicional · 2 scripts")
+    mark("Grupo tradicional · 2 scripts")
+    press("Revisar instalação")
+    contains("Argumentos do Bash · Sem argumentos")
+    press("Ver passo 2")
+    contains("Argumentos do Bash · Sem argumentos")
+    execute()
+    wait_call(*expected,"Completo:0:","Tradicional:0:")
+    seen("Resultado")
+
+    for previous,theme in [(None,"grafite"),("Grafite","papel"),("Papel","oceano")]:
+        if previous:
+            key("alt+7")
+            go(previous)
+            key("Down")
+            key("ctrl+s")
+            seen("Preferências salvas.")
+        detail("Completo")
+        for width,height in [(1440,960),(1280,720),(1024,768),(800,600)]:
+            size(width,height)
+            left,top,w,h=bounds("Área contextual")
+            _,y,_,button_height=bounds("Editar script","push button")
+            assert top<=y and y+button_height<=top+h,(theme,width,height,y)
+            options(*operations)
+            if os.getenv("CAPTURE"):
+                capture(window,f"v04-S02-{theme}-{width}")
+        size(1440,960)
+        press("Editar script")
+        go("Nome")
+        matrix("01",theme,"Salvar versão",prefix="v04-S03")
+        press("Operações disponíveis")
+        if os.getenv("CAPTURE"):
+            go("Conferir capacidades")
+            def options_in_view():
+                _,top,_,_=bounds("Operações disponíveis")
+                _,bottom,_,height=bounds("Conferir capacidades","push button")
+                return 90<=top<bottom and bottom+height<bounds("Salvar versão","push button")[1]
+            wait(options_in_view)
+            capture(window,f"v04-S03-operacoes-{theme}")
+        detail("Completo")
+        options(*operations)
+        review("Desinstalar")
+        go("Confirmar desinstalação…")
+        matrix("01",theme,"Confirmar desinstalação…",prefix="v04-S09")
+
+    key("ctrl+q")
+    assert app.wait(5)==0
+
 def box_journey():
     from pathlib import Path
     root=Path(os.environ["INSTALLAPPS_FIXTURE"])
@@ -1709,6 +2047,33 @@ def box_journey():
     key("alt+2")
     (root/"started").touch()
     seen("Novo script")
+    wait(lambda:all(w.name!="Verificando…" for w in all_nodes()))
+    press("Limpar")
+    mark("Alfa · Manual")
+    mark("Beta · Manual")
+    (root/"plan-delay").touch()
+    key("ctrl+Return")
+    wait(lambda:(root/"plan-started").exists())
+    mark("Beta · Manual")
+    (root/"plan-release").touch()
+    wait(lambda:(root/"plan-finished").exists())
+    until=time.monotonic()+1
+    while time.monotonic()<until:
+        assert not any(w.name=="Código integral" for w in all_nodes()),"Plano do lote anterior apareceu"
+        time.sleep(.02)
+    for marker in ("plan-started","plan-release","plan-finished"):
+        (root/marker).unlink()
+    (root/"plan-delay").touch()
+    key("ctrl+Return")
+    wait(lambda:(root/"plan-started").exists())
+    mark("Alfa · Manual")
+    mark("Beta · Manual")
+    key("ctrl+Return")
+    (root/"plan-release").touch()
+    contains("1. Beta · versão")
+    assert not any("1. Alfa · versão" in w.name for w in all_nodes())
+    key("alt+2")
+    seen("Novo script")
     for entry in ["Alfa · Manual","Beta · Manual"]:
         if not seen(entry).getState().contains(at.STATE_CHECKED):
             mark(entry)
@@ -1739,6 +2104,8 @@ if __name__=="__main__":
             box_journey()
         elif os.getenv("INSTALLAPPS_GUI_V03"):
             gui_v03()
+        elif os.getenv("INSTALLAPPS_GUI_V04"):
+            gui_v04()
         else:
             main()
         print("AT-SPI OK")

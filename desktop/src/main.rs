@@ -16,6 +16,7 @@ mod editor;
 mod explore;
 mod groups;
 mod help;
+mod lifecycle;
 mod machine;
 mod profiles;
 mod review;
@@ -102,6 +103,7 @@ struct Frame {
     root: Panel,
     focus: Option<gtk::Widget>,
     dirty: Rc<Cell<bool>>,
+    preparation: Rc<Cell<bool>>,
     save: Option<Button>,
     title: String,
 }
@@ -124,6 +126,8 @@ struct Shell {
     frames: RefCell<Vec<Frame>>,
     epoch: Arc<std::sync::atomic::AtomicU64>,
     workers: glib::ThreadPool,
+    planning: Arc<std::sync::Mutex<()>>,
+    plan_query: Query,
     pending: Cell<usize>,
     section: Cell<usize>,
     running: RefCell<Option<review::Progress>>,
@@ -219,6 +223,8 @@ fn main() {
             frames: RefCell::default(),
             epoch: Arc::default(),
             workers: glib::ThreadPool::shared(Some(4)).expect("Workers GLib"),
+            planning: Arc::default(),
+            plan_query: Query::default(),
             pending: Cell::default(),
             section: Cell::default(),
             running: RefCell::default(),
@@ -450,6 +456,19 @@ impl Ui {
         f: impl FnOnce(Api) -> Result<T> + Send + 'static,
         done: impl FnOnce(&Ui, T) + 'static,
     ) {
+        self.task_delivery(f, move |u, v, current| {
+            if current {
+                done(u, v);
+            }
+        })
+    }
+    // A persisted change can update the profile even after leaving its page.
+    // The caller uses current to avoid presenting an obsolete page or message.
+    fn task_delivery<T: Send + 'static>(
+        &self,
+        f: impl FnOnce(Api) -> Result<T> + Send + 'static,
+        done: impl FnOnce(&Ui, T, bool) + 'static,
+    ) {
         let api = self.api();
         let u = self.clone();
         let epoch = self.epoch.clone();
@@ -466,17 +485,18 @@ impl Ui {
         });
         glib::spawn_future_local(async move {
             let result = rx.recv().await;
-            if u.epoch.load(Ordering::Acquire) != id {
-                return;
-            }
-            u.pending.set(u.pending.get() - 1);
-            if u.pending.get() == 0 {
-                u.busy.stop();
+            let current = u.epoch.load(Ordering::Acquire) == id;
+            if current {
+                u.pending.set(u.pending.get() - 1);
+                if u.pending.get() == 0 {
+                    u.busy.stop();
+                }
             }
             match result {
-                Ok(Ok(v)) => done(&u, v),
-                Ok(Err(e)) => u.error(e),
-                Err(_) => u.say("Operação interrompida. Tente novamente."),
+                Ok(Ok(v)) => done(&u, v, current),
+                Ok(Err(e)) if current => u.error(e),
+                Err(_) if current => u.say("Operação interrompida. Tente novamente."),
+                _ => {}
             }
         });
     }
@@ -491,7 +511,7 @@ impl Ui {
         done: impl FnOnce(&Ui) + 'static,
     ) {
         if self.running.borrow().is_some() {
-            self.say("Aguarde a instalação ou interrompa antes de alterar ou trocar o perfil.");
+            self.say("Aguarde a execução ou interrompa antes de alterar ou trocar o perfil.");
             return;
         }
         self.task(
@@ -567,6 +587,7 @@ impl Ui {
             root,
             focus,
             dirty: Rc::default(),
+            preparation: Rc::default(),
             save: None,
             title: title.into(),
         });
@@ -581,7 +602,10 @@ impl Ui {
         b
     }
     fn dirty(&self) -> bool {
-        self.frames.borrow().iter().any(|f| f.dirty.get())
+        self.frames
+            .borrow()
+            .iter()
+            .any(|f| f.dirty.get() || f.preparation.get())
     }
     fn watch(&self, save: &Button) -> Rc<Cell<bool>> {
         let mut frames = self.frames.borrow_mut();
@@ -606,6 +630,7 @@ impl Ui {
         self.confirm_discard(cb!(u=>{
             for frame in u.frames.borrow().iter() {
                 frame.dirty.set(false);
+                frame.preparation.set(false);
             }
             f()
         }));
@@ -640,7 +665,7 @@ impl Ui {
             .iter()
             .rev()
             .take(count)
-            .any(|f| f.dirty.get())
+            .any(|f| f.dirty.get() || f.preparation.get())
         {
             self.confirm_discard(leave)
         } else {

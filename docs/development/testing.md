@@ -24,6 +24,7 @@ cargo doc --workspace --no-deps --locked
 cargo test --workspace --locked
 ./scripts/test-e2e.sh
 INSTALLAPPS_GUI_V03=1 ./scripts/test-e2e.sh
+INSTALLAPPS_GUI_V04=1 ./scripts/test-e2e.sh
 ./scripts/test-boxes.sh
 ```
 
@@ -53,19 +54,23 @@ Em S07 e na fila de S06, Alt+↑ e Alt+↓ funcionam com foco em um controle da 
 
 A jornada `INSTALLAPPS_GUI_V03=1` cria um perfil temporário e scripts de exemplo, confere o painel vazio, os filtros, a entrada inválida, o foco, os métodos e o retorno à consulta. Em Explorar e S18, `compact_search` altera a busca em 800 × 600 com uma ficha oculta e volta a 1440 × 960 para conferir o foco, a consulta e a ausência da ficha antiga. A cobertura inclui essa jornada em uma segunda sessão Xvfb.
 
+A jornada `INSTALLAPPS_GUI_V04=1` usa Bash descartável que registra os argumentos em um diretório temporário. Exercita os protocolos tradicional e padronizado, a preparação de capacidades antes de salvar, a declaração, a conferência no editor e na biblioteca, edição, restauração, acesso à conferência após importação, planejamento, revalidação, autorização, cancelamento, filtros de histórico e grupos tradicionais. As opções são selecionadas por teclado. O driver confere o foco inicial em Cancelar na desinstalação e as ações persistentes da biblioteca e da revisão. A matriz cobre Grafite, Papel e Oceano em 1440 × 960, 1280 × 720, 1024 × 768 e 800 × 600. A [galeria local](gallery.md#ciclo-de-vida-na-v04) registra as telas e os diálogos.
+
 Em S03, `editor_navigation` reduz a janela para 1040 × 540. O driver rola as colunas, exige deslocamento do conteúdo e compara os retângulos AT-SPI das ações e dos títulos antes e depois. Os controles fixos precisam continuar dentro da respectiva coluna.
 
 O driver compara a largura de quatro letras estreitas e quatro largas em GtkTextView com o CSS do aplicativo. A regressão reproduziu 16 e 60 px, respectivamente, quando a regra global de fonte prevalecia sobre a classe monospace.
 
 Em Scripts, Grupos, Histórico e Ajuda, ao ocultar o cartão da seleção o filtro fecha o detalhe correspondente. A busca mantém o foco e os itens marcados para operações em lote continuam selecionados. Esc em um detalhe visível devolve o foco à ação de origem.
 
-As confirmações D02, D04, D05 e D08 usam uma linha de botões com quebra de texto quando falta espaço. O foco inicial fica na ação que permite voltar. Em D04, os centros de Voltar e Executar agora antes diferiam em 53 px na vertical. O teste mede o alinhamento e o foco dentro de D04, D05 e D08. O GtkBox permite chegar à autorização por Tab mesmo com Executar agora desabilitado.
+As confirmações D02, D04, D05 e D08 usam uma linha de botões com quebra de texto quando falta espaço. O foco inicial fica na ação que permite voltar. Em D04, os centros de Voltar e Confirmar instalação antes diferiam em 53 px na vertical. O teste mede o alinhamento e o foco dentro de D04, D05 e D08. O GtkBox permite chegar à autorização por Tab mesmo com a ação de execução desabilitada.
 
 S04 protege o objetivo, as instruções personalizadas, a resposta manual e as alterações no código proposto. Ao voltar ou ajustar o pedido, D08 considera os textos das etapas que serão fechadas. Descartar essas alterações preserva o rascunho anterior. O diálogo não oferece Salvar nestas etapas. Usar no editor transfere a proposta ao formulário e a gravação da versão continua separada.
 
 O driver usa eventos X11 e observa a árvore AT-SPI. O driver mantém o ID X11 da janela principal por processo para evitar a corrida contra o fechamento de modais. Mede as duas áreas, confirma a ausência de filhos nos contextos vazios e verifica a retenção do rascunho em 640×480. O cenário de prazo usa uma espera descartável interrompida após dez segundos. A área de transferência da sessão isolada recebe o exemplo em UTF-8 para impedir perdas de acento na emulação de teclas. Os testes não acessam o perfil pessoal. Em Xvfb sem gerenciador de janelas o driver devolve a ativação X11 à janela depois dos modais.
 
 ## Regressões
+
+Na biblioteca, um plano de lote que terminava após uma mudança na seleção podia abrir a revisão dos itens anteriores. A jornada com runtime simulado retém a resposta, muda a seleção e libera a resposta antiga. O teste confere que ela não abre a revisão e que o próximo pedido usa os itens da nova seleção.
 
 Regressão S04 → S08. A lista de agentes era construída apenas ao abrir o formulário e ficava desatualizada ao cadastrar sem sair. As listas abertas agora recebem o novo agente e o salvamento lê a seleção no modelo corrente. O teste inline_agent conserva o rascunho na volta.
 
@@ -91,7 +96,7 @@ Consulte `coverage/summary.txt`, `coverage/report.txt` e `coverage/workspace.lco
 
 A CI no Ubuntu 24.04 fixa Rust e cargo-llvm-cov, compila a documentação e executa `scripts/coverage.sh`. A medição usa `show-env` para instrumentar os pacotes, os testes e o binário executado sob AT-SPI. O relatório agrupa LF e LH de cada arquivo LCOV, com todas as linhas de produção, inclusive a GUI. A tabela `report.txt` permite conferir a soma global. Metas são 95% no núcleo, 90% em infra e 85% no conjunto. Não há piso isolado no desktop. A CI publica os artefatos mesmo em falha.
 
-As jornadas principal e v0.3 usam o binário instrumentado e gravam perfis `installapps-gtk-principal-*.profraw` e `installapps-gtk-v03-*.profraw` no diretório indicado por `LLVM_PROFILE_FILE`. O script exige pelo menos um perfil não vazio de cada jornada antes de produzir o relatório. Ambas encerram o aplicativo pelo atalho Ctrl+Q e conferem a saída com código zero. O encerramento forçado fica no tratamento de falhas e no cenário que simula a interrupção do processo. O ensaio com Distrobox simulado usa uma compilação própria com fixtures e é verificado à parte.
+As jornadas principal, v0.3 e v0.4 usam o binário instrumentado e gravam perfis `installapps-gtk-principal-*.profraw`, `installapps-gtk-v03-*.profraw` e `installapps-gtk-v04-*.profraw` no diretório indicado por `LLVM_PROFILE_FILE`. O script exige pelo menos um perfil não vazio de cada jornada antes de produzir o relatório. As três encerram o aplicativo pelo atalho Ctrl+Q e conferem a saída com código zero. O encerramento forçado fica no tratamento de falhas e no cenário que simula a interrupção do processo. O ensaio com Distrobox simulado usa uma compilação própria com fixtures e é verificado à parte.
 
 Na retomada da GUI v0.3, a jornada original passou sob AT-SPI e não produziu perfil LLVM, pois finalizava o aplicativo com SIGTERM. Com a compilação da retomada, a mesclagem somente dos perfis Rust registrou 37,75% no workspace e 4,08% no desktop, reproduzindo aproximadamente os 37,91% e 4,09% reportados. Esses percentuais baixos medem principalmente a execução dos testes Rust. Para investigar ocorrências futuras, confirme os perfis de cada jornada e compare LH com e sem os perfis GTK usando os mesmos objetos instrumentados.
 

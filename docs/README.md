@@ -16,7 +16,7 @@
 
 - [Arquitetura](development/architecture.md) explica o caminho da revisão à execução, a persistência e o formato de [um perfil portátil](example.installapps.json).
 - [Contratos](development/contracts.md) apresenta a fachada, as portas e os limites da integração com Distrobox.
-- [Proposta v1.4](development/contracts-v1.4-proposal.md) descreve como selecionar e autorizar operações de scripts pela biblioteca.
+- [Ciclo de vida v1.4](development/contracts-v1.4.md) descreve os contratos usados para declarar, selecionar, revisar e autorizar operações de scripts.
 - [Interface GTK](development/interfaces.md) reúne as telas, os estados e os [atalhos](development/interfaces.md#atalhos).
 - [Desenvolvimento e testes](development/testing.md) cobre o ambiente, as jornadas, a cobertura e as verificações manuais pendentes. Veja como [gerar a galeria local](development/gallery.md#reproduzir-as-capturas).
 - [Histórico dos prompts](prompts/README.md) relaciona os pedidos de desenvolvimento às implementações. Para localizar código e testes por tarefa, consulte o [índice dos agentes](../DOCS-AGENTS.md).

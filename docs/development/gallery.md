@@ -19,6 +19,14 @@ Os dados externos ilustrados em 01–03 vêm das operações [aprovadas na v1.3]
 
 Na retomada de 19 de dezembro, a jornada conferiu as dimensões das 48 capturas e comparou os quatro estados em Oceano com os SVGs. A regressão de teclado abre uma ficha em Explorar e outra em S18, encolhe a janela para 800 × 600 com a busca em foco e confere que Esc preserva a consulta, fecha a ficha oculta e devolve o foco ao resultado.
 
+## Ciclo de vida na v0.4
+
+```bash
+INSTALLAPPS_GUI_V04=1 CAPTURE=1 ./scripts/test-e2e.sh
+```
+
+A jornada salva as capturas `v04-*.png` em `docs/.gallery/`. A matriz registra a ficha de Scripts (S02), o editor (S03) e a revisão de desinstalação (S09) nos três temas e nos quatro tamanhos usados na v0.3. Os arquivos `v04-S03-operacoes-*` mostram a seção expandida. As capturas dos diálogos mostram a conferência do Bash e a autorização de desinstalação com foco em Cancelar. A jornada usa scripts descartáveis e preserva os dados locais do usuário.
+
 ## Percurso pela interface
 
 O [editor Bash](../assets/editor-bash.webp) mostra o vínculo de um script com uma caixa. Na [revisão de dois destinos](../assets/revisao-de-instalacao.webp), cada passo identifica sua própria caixa. As duas capturas vêm da jornada GTK com runtime simulado. Nomes, imagens de contêiner e espaço informado servem apenas para o teste.

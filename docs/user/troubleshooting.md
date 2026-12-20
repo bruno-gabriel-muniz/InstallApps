@@ -6,7 +6,7 @@ No sistema principal, execute `./scripts/install.sh verify` na pasta do pacote e
 
 ## O script não salva
 
-Confira se o nome e o código foram preenchidos e se há um destino escolhido. Use **Verificar**. Em requisitos, separe nomes simples por vírgulas, sem caminhos ou opções. Use minúsculas para distribuição e arquitetura. Confira o espaço livre e `git --version` no ambiente do InstallApps. Em caso de conflito, preserve o rascunho, compare com a versão salva e reabra o perfil.
+Confira se o nome e o código foram preenchidos e se há um destino escolhido. Use **Validar script**. Em requisitos, separe nomes simples por vírgulas, sem caminhos ou opções. Use minúsculas para distribuição e arquitetura. Confira o espaço livre e `git --version` no ambiente do InstallApps. Em caso de conflito, preserve o rascunho, compare com a versão salva e reabra o perfil.
 
 ## O destino está bloqueado
 

@@ -30,6 +30,10 @@ impl Command {
             w.set_tooltip_text(Some(&format!("{key} · {tip}")));
         }
     }
+    pub fn bind_editor_review(w: Button) {
+        Self::Review.bind(w.clone());
+        w.set_widget_name("editor-review");
+    }
     fn invoke(self, u: &Ui) {
         let root = u.body.clone().upcast();
         let scope = if matches!(self, Self::Rename) {
@@ -44,19 +48,41 @@ impl Command {
         } else {
             root
         };
-        if let Some(button) = find(&scope, self.binding().0)
-            .and_downcast::<Button>()
-            .or_else(|| {
-                u.frames
-                    .borrow()
-                    .last()?
-                    .details
-                    .control(self.binding().0)
-                    .and_downcast()
-            })
-            && button.is_sensitive()
-            && button.get_visible()
-        {
+        let name = self.binding().0;
+        let central = || find(&scope, name).and_downcast::<Button>();
+        let contextual = || {
+            u.frames
+                .borrow()
+                .last()?
+                .details
+                .control(name)
+                .and_downcast::<Button>()
+        };
+        let active = |button: &Button| button.is_sensitive() && button.is_mapped();
+        let focus_in_context = gtk::prelude::GtkWindowExt::focus(&u.win)
+            .is_some_and(|w| w.is_ancestor(&u.context_panel));
+        let button = if matches!(self, Self::Review) && focus_in_context {
+            contextual()
+                .filter(active)
+                .or_else(|| central().filter(active))
+        } else {
+            central()
+                .filter(active)
+                .or_else(|| contextual().filter(active))
+        };
+        let editor_review = || {
+            if !matches!(self, Self::Review) {
+                return None;
+            }
+            u.frames
+                .borrow()
+                .last()?
+                .details
+                .control("editor-review")
+                .and_downcast::<Button>()
+                .filter(|w| w.get_visible() && w.is_sensitive())
+        };
+        if let Some(button) = button.or_else(editor_review) {
             button.emit_clicked();
         } else if matches!(self, Self::Refresh)
             && u.section.get() != 6

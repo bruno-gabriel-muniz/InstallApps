@@ -13,6 +13,14 @@ set -eu
 cd "$(dirname "$0")"
 case "$2" in
   exec)
+    if [[ $6 == "$(printf %064d 1)" && $* == *' -n -s' ]] &&
+       mv plan-delay plan-started 2>/dev/null; then
+      for _ in {1..60}; do
+        [[ ! -f plan-release ]] || break
+        sleep 0.05
+      done
+      touch plan-finished
+    fi
     if [[ -f started && $6 == "$(printf %064d 3)" ]]; then
       [[ $* == *' probe '* ]] && { printf 'aarch64\ndnf\nID=fedora\nVERSION_ID="42"\n'; exit 0; }
       [[ $* == *' -n -s' ]] && exec /bin/bash -n -s
