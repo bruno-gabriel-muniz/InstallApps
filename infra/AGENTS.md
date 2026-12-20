@@ -8,3 +8,5 @@
   separate approval. Preserve cancellation and output limits.
 - Keep Ollama on loopback. Use temporary stores, the fake runtime and
   a disposable HTTP server in integration tests.
+- Check the line coverage minimum for this crate in
+  `scripts/coverage-limits.tsv` with `./scripts/coverage.sh --strict`.

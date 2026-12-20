@@ -11,3 +11,5 @@
   confirmation for each plan. Shortcuts must respect these choices.
 - Exercise affected journeys by keyboard through AT-SPI. Check accessible
   names, focus return and contrast.
+- Check the line coverage minimum for this crate in
+  `scripts/coverage-limits.tsv` with `./scripts/coverage.sh --strict`.

@@ -7,3 +7,5 @@
 - Compose only authorized fields. Keep proposal, save and execution separate.
 - Test observable behavior with port spies. Check the external consumer
   against the frozen reference whenever a change touches a contract boundary.
+- Check the line coverage minimum for this crate in
+  `scripts/coverage-limits.tsv` with `./scripts/coverage.sh --strict`.
