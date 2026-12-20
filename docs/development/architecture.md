@@ -34,6 +34,59 @@ O Git bare por UUID usa ambiente limpo, identidade técnica, sem modelos, filtro
 
 Regressão de reabertura imediata com descritor duplicado durante criação de processo. O fechamento implícito do original podia manter o bloqueio até o último descritor fechar. Db agora desbloqueia explicitamente ao sair. A segunda instância continua impedida enquanto a primeira vive.
 
+### Esquema físico e arquivos
+
+```mermaid
+erDiagram
+    profiles ||--o{ versions : "FK profile"
+    profiles ||--o{ runs : "FK profile"
+    versions ||--o| revision_capabilities : "FK composta"
+    profiles {
+        text id PK
+        text name
+        text normalized UK
+        integer generation
+        text catalog "JSON do catálogo"
+        text context "JSON opcional"
+    }
+    versions {
+        text profile PK, FK
+        text id PK
+        text script "UUID lógico"
+        text revision "JSON"
+    }
+    runs {
+        text profile PK, FK
+        text id PK
+        text data "JSON de execução e resultados"
+        integer active
+    }
+    revision_capabilities {
+        text profile PK, FK
+        text revision PK, FK
+        text data "JSON de capacidades e confirmação"
+    }
+```
+
+As FKs são `versions.profile → profiles.id`, `runs.profile → profiles.id`
+e `revision_capabilities(profile, revision) → versions(profile, id)`.
+Os dois primeiros campos `profile` são anuláveis no DDL 001 e a
+aplicação sempre grava um perfil. SQLite permite que essas duas FKs
+tenham valor nulo. A associação entre `versions.script` e um script
+do catálogo JSON é lógica. O mesmo vale para a identidade de revisão
+nos resultados de uma execução. Grupos, scripts, agentes, preferências,
+vínculos e resultados são coleções ou campos serializados.
+
+A migração 002 transforma os dados de execuções em Rust e preserva o
+DDL 001. A 003 acrescenta a relação composta de capacidades e atualiza
+o JSON do histórico. `PRAGMA user_version` identifica a revisão do
+esquema. [DDL 001](../../infra/src/001.sql) · [DDL 003](../../infra/src/003.sql) · [Migração 002](../../infra/src/store.rs)
+
+O diretório XDG de dados do InstallApps guarda SQLite, os repositórios
+Git privados e a seleção do último perfil. O diretório XDG de cache
+contém o índice Flatpak descartável. Arquivos JSON exportados são criados
+no caminho escolhido pela pessoa usuária.
+
 ## Histórico e destino
 
 Cada Run contém um Outcome por passo, inclusive passos pendentes ou ignorados. Outcome.script é o ID do script e Outcome.revision identifica os bytes revisados. A migração 002 roda na transação de abertura após adquirir o bloqueio e antes da recuperação de execuções interrompidas. O banco parte de 001 e avança para user_version 2. A leitura percorre uma execução por vez e a chave primária (perfil, revisão) identifica no máximo uma versão. São conferidos os IDs da execução e do perfil, a associação entre colunas e JSON da versão e a classe de destino. Em caso de ausência ou divergência, o campo script fica ausente no JSON e Id::nil() sinaliza ausência em memória. O domínio proíbe nil como ID de script. O log original permanece disponível. A migração não modifica cabeças, grupos, Git ou o formato portátil.

@@ -43,11 +43,120 @@ A compatibilidade depende da distribuição, da arquitetura e dos comandos de ca
 
 As [verificações ainda pendentes](docs/development/testing.md#verificações-manuais-pendentes) incluem o uso no Bazzite com uma caixa real, a integração com uma instalação de teste do Ollama e a navegação com leitor de tela. Se encontrar um problema, consulte o [guia de diagnóstico](docs/user/troubleshooting.md).
 
+## Como o InstallApps funciona
+
+A interface GTK chama a fachada InstallApps. O Core valida as regras de
+perfis, versões, planos e autorização. As portas pertencem ao Core e os
+adaptadores de Infra as implementam. O Desktop compõe a aplicação.
+
+```mermaid
+flowchart LR
+    User["Pessoa usuária"] --> Desktop["Desktop GTK4"]
+    Desktop --> Facade["Fachada InstallApps"]
+    subgraph Core["Core"]
+        Facade --> Ports["Sete portas"]
+    end
+    Desktop -->|compõe| Infra["Adaptadores de Infra"]
+    Infra -->|implementa| Ports
+    Infra --> SQL["SQLite"]
+    Infra --> Git["Git local"]
+    Infra --> Flatpak["Flatpak de usuário"]
+    Infra --> Podman["Podman e Distrobox"]
+    Infra --> Bash["Execução Bash"]
+    Infra --> Agent["Agente de IA via Ollama local"]
+```
+
+<details>
+<summary>Como os dados são guardados</summary>
+
+```mermaid
+erDiagram
+    profiles ||--o{ versions : "FK profile"
+    profiles ||--o{ runs : "FK profile"
+    versions ||--o| revision_capabilities : "FK profile e revision"
+    profiles {
+        text id PK
+        integer generation
+        text catalog "JSON"
+        text context "JSON"
+    }
+    versions {
+        text profile PK, FK
+        text id PK
+        text script
+        text revision "JSON"
+    }
+    runs {
+        text profile PK, FK
+        text id PK
+        text data "JSON"
+    }
+    revision_capabilities {
+        text profile PK, FK
+        text revision PK, FK
+        text data "JSON"
+    }
+```
+
+SQLite guarda o catálogo, o contexto privado, os metadados das revisões e
+o histórico de execuções. O Git local guarda o Bash e os metadados
+versionados. SQLite e Git ficam nos diretórios de dados XDG da conta.
+A exportação portátil é um JSON separado. [Persistência e migrações](docs/development/architecture.md#persistência)
+
+</details>
+
+<details>
+<summary>Da descoberta ao histórico</summary>
+
+```mermaid
+flowchart LR
+    Discover["Descoberta ou biblioteca"] --> Draft["Rascunho Bash"]
+    Draft --> Review["Revisão e validação"]
+    Review --> Save["Salvar versão no Git"]
+    Save --> Caps["Declarar e confirmar capacidades"]
+    Save --> Plan["Preparar plano"]
+    Caps --> Plan
+    Plan --> Consent["Autorizar a execução"]
+    Consent --> Run["Executar"]
+    Run --> History["Histórico"]
+```
+
+As capacidades opcionais são confirmadas para a revisão salva. Cada
+execução tem autorização própria. [Ciclo de vida v1.4](docs/development/contracts-v1.4.md)
+
+</details>
+
 ## Como o projeto é desenvolvido
 
 O InstallApps também é meu experimento pessoal de desenvolvimento assistido por IA. Uso o ChatGPT para explorar o desenho da aplicação e planejar mudanças. Participo das decisões de [arquitetura](docs/development/architecture.md), defino com essa ajuda os [contratos entre as partes do programa](docs/development/contracts.md) e aprovo as mudanças nesses contratos.
 
 Uso o Codex para implementar e testar. Quando o trabalho é dividido entre agentes, o coordenador integra as mudanças, o agente **GUI** cuida da interface GTK e o **Backend** trabalha no núcleo e na infraestrutura. O [histórico dos prompts](docs/prompts/README.md) reúne pedidos originais, especificações, decisões posteriores e commits.
+
+<details>
+<summary>Como os agentes de desenvolvimento colaboram</summary>
+
+```mermaid
+flowchart LR
+    Bruno["Bruno define objetivos e aprova decisões"] --> Design["ChatGPT auxilia no desenho e na arquitetura"]
+    Design --> Bruno
+    Bruno --> Contracts["Contratos públicos aprovados"]
+    Bruno --> Codex["Codex coordena e integra"]
+    Contracts --> Codex
+    Codex --> GUI["Agente GUI implementa Desktop"]
+    Codex --> Backend["Agente Backend implementa Core e Infra"]
+    Contracts --> GUI
+    Contracts --> Backend
+    GUI --> Validate["Testes e documentação"]
+    Backend --> Validate
+    Codex --> Validate
+    Validate --> Git["Histórico Git"]
+```
+
+Os agentes desse fluxo atuam no desenvolvimento do projeto. Os agentes
+configurados no aplicativo ajudam a preparar propostas de scripts durante
+o uso, com revisão e consentimento da pessoa usuária. [Agentes e privacidade](docs/user/getting-started.md#agentes-e-privacidade)
+
+</details>
 
 Sugestões, relatos de uso e contribuições são bem-vindos. Veja [como contribuir](CONTRIBUTING.md) ou consulte o [índice da documentação](docs/README.md).
 
