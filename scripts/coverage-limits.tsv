@@ -1,0 +1,5 @@
+# layer   minimum   objective   current CI gate during rollout
+core      97        99          95
+infra     95        97          90
+desktop   95        97          0
+workspace 95        97          85

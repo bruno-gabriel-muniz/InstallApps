@@ -86,7 +86,9 @@ Prioritize maintainability, testability and usability. Keep changes small.
 - Launch with `cargo run --locked -p installapps`.
 - Use `cargo fmt --all` and `cargo clippy --workspace --all-targets --locked -- -D warnings`.
 - Run `cargo test --workspace --locked` and `./scripts/test-e2e.sh`.
-- Use `./scripts/coverage.sh` for the coverage report.
+- Use `./scripts/coverage.sh --strict` to verify the current line coverage
+  minimums in `scripts/coverage-limits.tsv`. See the rollout status in
+  `docs/development/testing.md`.
 
 ## Testing and Code Quality
 

@@ -21,7 +21,7 @@ jobs:
           cargo clippy --workspace --all-targets --locked -- -D warnings
           cargo build --workspace --locked
           cargo doc --workspace --no-deps --locked
-      - name: Tests and coverage
+      - name: Tests and coverage with per-layer targets
         env:
           INSTALLAPPS_TEST_LIBFLATPAK: "1"
         run: ./scripts/coverage.sh

@@ -96,7 +96,13 @@ cargo install cargo-llvm-cov --version 0.9.4 --locked
 
 Consulte `coverage/summary.txt`, `coverage/report.txt` e `coverage/workspace.lcov`. Veja a [configuração da CI](../../.github/workflows/linux.yml).
 
-A CI no Ubuntu 24.04 fixa Rust e cargo-llvm-cov, compila a documentação e executa `scripts/coverage.sh`. A medição usa `show-env` para instrumentar os pacotes, os testes e o binário executado sob AT-SPI. O relatório agrupa LF e LH de cada arquivo LCOV, com todas as linhas de produção, inclusive a GUI. A tabela `report.txt` permite conferir a soma global. Metas são 95% no núcleo, 90% em infra e 85% no conjunto. Não há piso isolado no desktop. A CI publica os artefatos mesmo em falha.
+A CI no Ubuntu 24.04 fixa Rust e cargo-llvm-cov, compila a documentação e executa `scripts/coverage.sh`. A medição usa `show-env` para instrumentar os pacotes, os testes e o binário executado sob AT-SPI. O relatório agrupa LF e LH de cada arquivo LCOV, com todas as linhas de produção, inclusive a GUI. A tabela `report.txt` permite conferir a soma global. Os mínimos novos são Core 97%, Infra 95%, Desktop 95% e Workspace 95%.
+Os objetivos são Core 99% e 97% nas outras camadas.
+`./scripts/coverage.sh --strict --hotspots 7` aplica os mínimos sem
+arredondar e lista os arquivos com mais linhas descobertas. Os valores
+estão em [coverage-limits.tsv](../../scripts/coverage-limits.tsv).
+Durante a transição, a CI exibe os mínimos novos e bloqueia apenas
+pelos critérios anteriores. A CI publica os artefatos mesmo em falha.
 
 As jornadas principal, v0.3 e v0.4 usam o binário instrumentado e gravam perfis `installapps-gtk-principal-*.profraw`, `installapps-gtk-v03-*.profraw` e `installapps-gtk-v04-*.profraw` no diretório indicado por `LLVM_PROFILE_FILE`. O script exige pelo menos um perfil não vazio de cada jornada antes de produzir o relatório. As três encerram o aplicativo pelo atalho Ctrl+Q e conferem a saída com código zero. O encerramento forçado fica no tratamento de falhas e no cenário que simula a interrupção do processo. O ensaio com Distrobox simulado usa uma compilação própria com fixtures e é verificado à parte.
 
