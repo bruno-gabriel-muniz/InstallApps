@@ -277,6 +277,12 @@ impl Runner for Bash {
         let mut cmd;
         let mut input = None;
         let selected = step.site.selected_box.as_ref();
+        let args: &[_] = match step.invocation {
+            Invocation::NoArguments => &[],
+            Invocation::Install => &["--install"],
+            Invocation::Check => &["--check"],
+            Invocation::Uninstall => &["--uninstall"],
+        };
         if let Some(b) = selected {
             cmd = self.0.inside(b)?;
             cmd.args([
@@ -304,6 +310,7 @@ impl Runner for Bash {
                     script.as_raw_fd()
                 ));
         }
+        cmd.args(args);
         let mut confirmed = true;
         let out = supervise(&mut cmd, input, timeout, cancel, output, true, || {
             if let Some(b) = selected {
@@ -337,6 +344,8 @@ impl Runner for Bash {
             script: r.script,
             revision: r.id,
             destination: r.content.target.destination,
+            operation: step.operation,
+            invocation: step.invocation,
             status: out.status,
             code: out.code,
             log: out.log,

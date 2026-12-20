@@ -608,6 +608,8 @@ fn single_step_summary() {
             script: Id::new_v4(),
             revision: Id::new_v4(),
             destination: Destination::Direct,
+            operation: Operation::Install,
+            invocation: Invocation::NoArguments,
             status: Status::Succeeded,
             code: Some(0),
             log: String::new(),

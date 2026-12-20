@@ -78,3 +78,5 @@ Pedido integral recebido durante a integração v1.3. A regra de retomada está 
 ## 2026-12-19 · [Contratos v1.4 e continuidade](contratos-v1.4/pedido.md)
 
 Pedido integral da conversa com referência em `cb68403`. Aprova a [proposta v1.4](../development/contracts-v1.4-proposal.md). O [contrato e o diff registrados antes da implementação](../development/contracts-v1.4.md) estão em `d915870`. A [política de continuidade por etapas](../../AGENTS.md#checkpoints) substitui a instrução sobre aviso de franquia em `50c9697`.
+
+Implementado na fachada, na Infra e no consumidor externo. A seleção de operações individuais fica disponível para a integração futura da GUI. Consulte a [evidência de testes e cobertura](../development/testing.md#evidência-local-dos-contratos-v14).

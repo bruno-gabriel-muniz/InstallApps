@@ -8,7 +8,7 @@ const LIMIT: u64 = 16 * 1024 * 1024;
 fn invalid() -> Failure {
     error(
         Kind::Invalid,
-        "Confira formato v1, versões e limites do arquivo (16 MiB).",
+        "Confira formato, versões e limites do arquivo (v1 ou v2, 16 MiB).",
     )
 }
 
@@ -62,6 +62,18 @@ struct Version {
     distros: Vec<String>,
     arches: Vec<String>,
     requires: Vec<String>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "declaration"
+    )]
+    capabilities: Option<CapabilityDeclaration>,
+}
+
+fn declaration<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> std::result::Result<Option<CapabilityDeclaration>, D::Error> {
+    CapabilityDeclaration::deserialize(deserializer).map(Some)
 }
 
 impl Document {
@@ -69,7 +81,7 @@ impl Document {
         let l = &p.data;
         let s = &l.settings;
         Self {
-            schema_version: 1,
+            schema_version: 2,
             name: l.profile.name.clone(),
             theme: s.theme,
             preamble: s.preamble.clone(),
@@ -123,6 +135,11 @@ impl Document {
                                 distros: t.distros.clone(),
                                 arches: t.arches.clone(),
                                 requires: t.requires.clone(),
+                                capabilities: p
+                                    .capabilities
+                                    .iter()
+                                    .find(|d| d.revision == r.id)
+                                    .cloned(),
                             }
                         })
                         .collect(),
@@ -131,7 +148,7 @@ impl Document {
         }
     }
     fn decode(self) -> Result<Portable> {
-        if self.schema_version != 1
+        if !matches!(self.schema_version, 1 | 2)
             || self.agents.len() > 50
             || self.groups.len() > 200
             || self.scripts.len() > 500
@@ -141,11 +158,23 @@ impl Document {
         }
         let mut versions = vec![];
         let mut scripts = vec![];
+        let mut capabilities = vec![];
         for s in self.scripts {
             if s.versions.last().map(|v| v.id) != Some(s.head) {
                 return Err(invalid());
             }
             for v in s.versions {
+                if let Some(declaration) = v.capabilities {
+                    if self.schema_version != 2
+                        || declaration.revision.is_nil()
+                        || declaration.revision != v.id
+                        || declaration.sha256 != v.sha256
+                        || declaration.sha256 != format!("{:x}", Sha256::digest(v.bash.as_bytes()))
+                    {
+                        return Err(invalid());
+                    }
+                    capabilities.push(declaration);
+                }
                 versions.push(Revision {
                     id: v.id,
                     created_utc: v.created_utc,
@@ -174,6 +203,7 @@ impl Document {
         }
         Ok(Portable {
             versions,
+            capabilities,
             data: Library {
                 profile: Profile {
                     id: Id::new_v4(),
@@ -260,6 +290,7 @@ impl Archive for JsonFile {
 mod tests {
     use super::*;
     use proptest::prelude::*;
+    use serde_json::{Value, json};
     #[test]
     fn example_and_collision() {
         let dir = tempfile::tempdir().unwrap();
@@ -272,6 +303,71 @@ mod tests {
         let link = dir.path().join("link");
         std::os::unix::fs::symlink(&path, &link).unwrap();
         assert!(JsonFile.read(&link).is_err());
+    }
+    #[test]
+    fn accepts_only_a_bound_declaration_in_schema_two() {
+        let f = tempfile::NamedTempFile::new().unwrap();
+        let read = |doc: &Value| {
+            fs::write(f.path(), doc.to_string()).unwrap();
+            JsonFile.read(f.path()).map(|(p, _)| p)
+        };
+        let mut doc: Value =
+            serde_json::from_str(include_str!("../../docs/example.installapps.json")).unwrap();
+        let revision = Id::new_v4();
+        let bash = "printf '%s\\n' 'ação'\r\n";
+        let sha256 = format!("{:x}", Sha256::digest(bash.as_bytes()));
+        doc["scripts"] = json!([{
+            "id": Id::new_v4(), "agent": null, "head": revision,
+            "versions": [{
+                "id": revision, "created_utc": 1, "name": "Exemplo",
+                "description": "", "bash": bash, "author": "Manual", "sha256": sha256,
+                "destination": "Direct", "distros": [], "arches": [], "requires": []
+            }]
+        }]);
+        assert!(read(&doc).unwrap().capabilities.is_empty());
+        let declaration = json!({
+            "revision": revision, "sha256": sha256, "capabilities": {
+                "FlagsV1": { "check": true, "uninstall": false }
+            }
+        });
+        let version = "/scripts/0/versions/0";
+        doc.pointer_mut(version).unwrap()["capabilities"] = declaration.clone();
+        assert_eq!(read(&doc).unwrap_err().kind, Kind::Invalid);
+        doc.pointer_mut(version).unwrap()["capabilities"] = Value::Null;
+        assert_eq!(read(&doc).unwrap_err().kind, Kind::Invalid);
+        doc["schema_version"] = json!(2);
+        doc.pointer_mut(version).unwrap()["capabilities"] = declaration.clone();
+        let portable = read(&doc).unwrap();
+        assert_eq!(portable.versions[0].content.bash, bash);
+        assert_eq!(
+            serde_json::to_value(&portable.capabilities[0]).unwrap(),
+            declaration
+        );
+        for (pointer, field, invalid) in [
+            (version.into(), "capabilities", Value::Null),
+            (version.into(), "bash", json!("true\n")),
+            (version.into(), "locally_confirmed", json!(true)),
+            (
+                format!("{version}/capabilities"),
+                "revision",
+                json!(Id::new_v4()),
+            ),
+            (format!("{version}/capabilities"), "sha256", json!("0")),
+            (
+                format!("{version}/capabilities"),
+                "locally_confirmed",
+                json!(true),
+            ),
+            (
+                format!("{version}/capabilities/capabilities/FlagsV1"),
+                "locally_confirmed",
+                json!(true),
+            ),
+        ] {
+            let mut bad = doc.clone();
+            bad.pointer_mut(&pointer).unwrap()[field] = invalid;
+            assert_eq!(read(&bad).unwrap_err().kind, Kind::Invalid, "{bad}");
+        }
     }
     proptest! {
     #[test]

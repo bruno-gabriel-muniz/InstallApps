@@ -7,6 +7,7 @@ use std::{
 #[derive(Default, Clone)]
 struct Spy {
     catalog: Arc<Mutex<Option<Snapshot>>>,
+    capabilities: Arc<Mutex<HashMap<Id, RevisionCapabilities>>>,
     context: Arc<Mutex<Option<LocalContext>>>,
     stopped: Arc<AtomicBool>,
     renamed: Arc<AtomicBool>,
@@ -59,6 +60,26 @@ impl Store for Spy {
             .filter(|x| x.id == s)
             .map(|x| x.head)
             .collect())
+    }
+    fn revision_capabilities(&self, _: Id, r: Id) -> Result<Option<RevisionCapabilities>> {
+        Ok(self.capabilities.lock().unwrap().get(&r).cloned())
+    }
+    fn set_revision_capabilities(
+        &self,
+        profile: Id,
+        generation: u64,
+        capabilities: &RevisionCapabilities,
+    ) -> Result<Snapshot> {
+        self.capabilities
+            .lock()
+            .unwrap()
+            .insert(capabilities.declaration.revision, capabilities.clone());
+        self.save(Write {
+            data: self.load(profile)?.data,
+            expected_generation: generation,
+            revision: None,
+            context_update: None,
+        })
     }
     fn local_context(&self, _: Id) -> Result<Option<LocalContext>> {
         Ok(Some(self.context.lock().unwrap().clone().unwrap_or_else(
@@ -255,6 +276,8 @@ impl Runner for Spy {
             script: s.revision.script,
             revision: s.revision.id,
             destination,
+            operation: s.operation,
+            invocation: s.invocation,
             status: Status::Succeeded,
             code: Some(0),
             log: String::new(),
@@ -375,6 +398,9 @@ fn one_shot_mixed_plan_rechecks_runtime() {
     .unwrap();
     assert!(run(stale).is_err());
     let p = plan();
+    assert!(p.steps.iter().all(|step| {
+        step.operation == Operation::Install && step.invocation == Invocation::NoArguments
+    }));
     spy.box_changed.store(true, SeqCst);
     assert!(run(approve(p)).is_err());
     assert!(spy.ran.lock().unwrap().is_empty());
@@ -1040,5 +1066,207 @@ fn discovery_preserves_catalog_states_and_rejects_unverified_flatpak_origins() {
     assert_eq!(
         *spy.discovery_calls.lock().unwrap(),
         ["local", "local", "local", "local", "local", "flatpak"]
+    );
+}
+
+#[test]
+fn individual_lifecycle_binds_capabilities_requirements_and_consent_to_revision() {
+    let spy = Spy::default();
+    let app = spy.app();
+    let profile = app.create("Operações").unwrap().data.profile.id;
+    let script = Id::new_v4();
+    let draft = Draft {
+        name: "Exemplo".into(),
+        description: String::new(),
+        author: "Manual".into(),
+        bash: "printf '%s' '--check --uninstall'".into(),
+        target: Target {
+            destination: Destination::Distrobox,
+            distros: vec!["ubuntu".into()],
+            arches: vec!["x86_64".into()],
+            requires: vec!["curl".into()],
+        },
+    };
+    let save = |generation, expected_head, draft| {
+        app.apply(
+            profile,
+            generation,
+            Change::Save {
+                script,
+                expected_head,
+                draft,
+                agent: None,
+                selection: BoxSelection::Preferred,
+            },
+        )
+        .unwrap()
+    };
+    let revision = save(0, None, draft.clone()).data.scripts.remove(0).head;
+    let request = |operation| OperationRequest {
+        script,
+        expected_revision: revision.id,
+        operation,
+    };
+    let plan = |operation| app.plan_operation(profile, request(operation));
+    let run = |consent| app.execute(consent, &AtomicBool::new(false), &mut |_| {});
+    let capabilities = || app.capabilities(profile, script, revision.id).unwrap();
+    let legacy = capabilities();
+    assert_eq!(legacy.declaration.capabilities, ScriptCapabilities::Legacy);
+    assert!(!legacy.locally_confirmed);
+    assert_eq!(
+        plan(Operation::Install).unwrap().steps[0].invocation,
+        Invocation::NoArguments
+    );
+    assert_eq!(plan(Operation::Check).unwrap_err().kind, Kind::Unavailable);
+    assert_eq!(
+        app.inspect(profile, script, &draft, &BoxSelection::Keep)
+            .unwrap()
+            .blockers,
+        ["curl"]
+    );
+    assert!(spy.ran.lock().unwrap().is_empty());
+
+    let declare = |generation, declaration| {
+        app.declare_capabilities(profile, generation, script, declaration)
+    };
+    let confirm = |generation, declaration| {
+        app.confirm_capabilities(profile, generation, script, declaration)
+    };
+    let check_only = CapabilityDeclaration {
+        capabilities: ScriptCapabilities::FlagsV1 {
+            check: true,
+            uninstall: false,
+        },
+        ..legacy.declaration
+    };
+    let both = CapabilityDeclaration {
+        capabilities: ScriptCapabilities::FlagsV1 {
+            check: true,
+            uninstall: true,
+        },
+        ..check_only.clone()
+    };
+    assert!(confirm(1, check_only.clone()).is_err());
+    assert!(
+        declare(
+            1,
+            CapabilityDeclaration {
+                sha256: "0".repeat(64),
+                ..check_only.clone()
+            }
+        )
+        .is_err()
+    );
+    assert_eq!(declare(1, check_only.clone()).unwrap().generation, 2);
+    assert_eq!(plan(Operation::Check).unwrap_err().kind, Kind::Unavailable);
+    assert!(confirm(1, check_only.clone()).is_err());
+    assert!(confirm(2, both.clone()).is_err());
+    let pending = approve(plan(Operation::Install).unwrap());
+    assert_eq!(confirm(2, check_only).unwrap().generation, 3);
+    assert!(run(pending).is_err());
+    assert!(plan(Operation::Uninstall).is_err());
+
+    let p = plan(Operation::Install).unwrap();
+    assert_eq!(p.steps[0].invocation, Invocation::Install);
+    assert_eq!(p.steps[0].check.blockers, ["curl"]);
+    let install_digest = p.digest.clone();
+    assert!(run(approve(p)).is_err());
+    assert_eq!(
+        app.plan(profile, &[script, script]).unwrap().steps[0].invocation,
+        Invocation::NoArguments
+    );
+    let check = plan(Operation::Check).unwrap();
+    assert!(check.steps[0].check.blockers.is_empty());
+    assert!(check.steps[0].check.warnings[0].contains("curl"));
+    let digest = |mut p: Plan| {
+        p.digest.clear();
+        hash(&serde_json::to_vec(&p).unwrap())
+    };
+    assert_eq!(digest(check.clone()), check.digest);
+    let mut altered = check.clone();
+    altered.steps[0].operation = Operation::Uninstall;
+    assert_ne!(digest(altered), check.digest);
+    let mut altered = check.clone();
+    altered.steps[0].invocation = Invocation::Uninstall;
+    assert_ne!(digest(altered), check.digest);
+    assert!(
+        run(Consent {
+            plan: check.id,
+            digest: install_digest,
+        })
+        .is_err()
+    );
+    assert!(run(approve(check)).is_err());
+    let consent = approve(plan(Operation::Check).unwrap());
+    let result = run(consent.clone()).unwrap().results.remove(0);
+    assert_eq!(result.operation, Operation::Check);
+    assert_eq!(result.invocation, Invocation::Check);
+    assert!(run(consent).is_err());
+
+    assert_eq!(declare(3, both.clone()).unwrap().generation, 4);
+    assert!(!capabilities().locally_confirmed);
+    assert_eq!(confirm(4, both.clone()).unwrap().generation, 5);
+    let stale = approve(plan(Operation::Uninstall).unwrap());
+    spy.box_changed.store(true, SeqCst);
+    assert!(run(stale).is_err());
+    let interrupted = app
+        .execute(
+            approve(plan(Operation::Uninstall).unwrap()),
+            &AtomicBool::new(false),
+            &mut |event| {
+                if matches!(event, Event::Started(_)) {
+                    spy.box_changed.store(false, SeqCst);
+                }
+            },
+        )
+        .unwrap();
+    assert_eq!(interrupted.status, Status::Failed);
+    assert_eq!(interrupted.results[0].invocation, Invocation::Uninstall);
+    let result = run(approve(plan(Operation::Uninstall).unwrap()))
+        .unwrap()
+        .results
+        .remove(0);
+    assert_eq!(result.operation, Operation::Uninstall);
+    assert_eq!(result.invocation, Invocation::Uninstall);
+    assert_eq!(*spy.ran.lock().unwrap(), [Destination::Distrobox; 2]);
+
+    let stale = approve(plan(Operation::Uninstall).unwrap());
+    let edited = save(
+        5,
+        Some(revision.id),
+        Draft {
+            bash: "true".into(),
+            target: Target {
+                destination: Destination::Direct,
+                ..draft.target
+            },
+            ..draft
+        },
+    )
+    .data
+    .scripts
+    .remove(0)
+    .head;
+    assert!(run(stale).is_err());
+    assert_eq!(plan(Operation::Install).unwrap_err().kind, Kind::Conflict);
+    assert_eq!(confirm(6, both).unwrap_err().kind, Kind::Conflict);
+    assert_eq!(
+        app.capabilities(profile, script, edited.id)
+            .unwrap()
+            .declaration
+            .capabilities,
+        ScriptCapabilities::Legacy
+    );
+    assert_eq!(
+        app.plan_operation(
+            profile,
+            OperationRequest {
+                expected_revision: edited.id,
+                ..request(Operation::Uninstall)
+            }
+        )
+        .unwrap_err()
+        .kind,
+        Kind::Unavailable
     );
 }

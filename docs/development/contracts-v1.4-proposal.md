@@ -1,6 +1,6 @@
 # Proposta v1.4 · Operações de scripts vinculadas à revisão
 
-Proposta para aprovação de Bruno. O [contrato público v1.3](../../core/src/contracts.rs) continua vigente. A GUI executa a instalação tradicional, sem argumentos.
+Proposta original aprovada por Bruno para a implementação do [contrato público v1.4](contracts-v1.4.md). A seleção de operações pela GUI descrita nesta proposta fica para uma etapa posterior. A GUI v0.3 continua a usar a instalação tradicional, sem argumentos.
 
 ## Lacuna reproduzível em v1.3
 

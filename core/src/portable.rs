@@ -21,6 +21,7 @@ fn validate(p: &Portable) -> Result<()> {
         .chain([l.profile.id, Id::nil()])
         .collect();
     let mut latest = HashMap::new();
+    let mut revisions = HashMap::new();
     for r in &p.versions {
         draft(&r.content)?;
         ensure(
@@ -30,6 +31,17 @@ fn validate(p: &Portable) -> Result<()> {
             "Versão duplicada, ausente ou hash inválido.",
         )?;
         latest.insert(r.script, r);
+        revisions.insert(r.id, r);
+    }
+    let mut declarations = HashSet::new();
+    for declaration in &p.capabilities {
+        ensure(
+            declarations.insert(declaration.revision)
+                && revisions
+                    .get(&declaration.revision)
+                    .is_some_and(|r| capabilities::matches_revision(declaration, r)),
+            "Declaração de capacidades duplicada ou vinculada à revisão errada.",
+        )?;
     }
     ensure(
         l.scripts
@@ -51,7 +63,17 @@ impl Service {
         for s in &data.scripts {
             versions.extend(self.db.versions(id, s.id)?.into_iter().rev())
         }
-        let p = Portable { data, versions };
+        let mut capabilities = vec![];
+        for r in &versions {
+            if let Some(state) = self.db.revision_capabilities(id, r.id)? {
+                capabilities.push(state.declaration);
+            }
+        }
+        let p = Portable {
+            data,
+            versions,
+            capabilities,
+        };
         validate(&p)?;
         self.archive.write(path, &p)?;
         Ok(())
@@ -71,6 +93,7 @@ impl Service {
             map.insert(old, a.id);
         }
         l.settings.default_agent = l.settings.default_agent.map(|a| map[&a]);
+        let mut revisions = HashMap::new();
         for s in &mut l.scripts {
             let old = s.id;
             s.id = (self.id)();
@@ -78,12 +101,17 @@ impl Service {
             s.agent = s.agent.map(|a| map[&a]);
             let mut parent = None;
             for r in p.versions.iter_mut().filter(|r| r.script == old) {
+                let old_revision = r.id;
                 r.id = (self.id)();
+                revisions.insert(old_revision, r.id);
                 r.script = s.id;
                 r.commit = self.git.commit(id, s.id, parent.as_deref(), &r.content)?;
                 parent = Some(r.commit.clone());
                 s.head = r.clone();
             }
+        }
+        for declaration in &mut p.capabilities {
+            declaration.revision = revisions[&declaration.revision];
         }
         for g in &mut l.groups {
             g.id = (self.id)();

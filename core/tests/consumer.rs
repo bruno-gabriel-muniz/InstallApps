@@ -44,3 +44,43 @@ fn approved_discovery_methods() {
     }
     let _ = (catalog, prepare, verify);
 }
+
+#[test]
+fn approved_lifecycle_methods() {
+    fn capabilities(
+        app: &dyn InstallApps,
+        profile: Id,
+        script: Id,
+        revision: Id,
+    ) -> Result<RevisionCapabilities> {
+        app.capabilities(profile, script, revision)
+    }
+    fn declare(
+        app: &dyn InstallApps,
+        profile: Id,
+        generation: u64,
+        script: Id,
+        declaration: CapabilityDeclaration,
+    ) -> Result<Snapshot> {
+        app.declare_capabilities(profile, generation, script, declaration)
+    }
+    fn confirm(
+        app: &dyn InstallApps,
+        profile: Id,
+        generation: u64,
+        script: Id,
+        declaration: CapabilityDeclaration,
+    ) -> Result<Snapshot> {
+        app.confirm_capabilities(profile, generation, script, declaration)
+    }
+    fn operation(app: &dyn InstallApps, profile: Id, request: OperationRequest) -> Result<Plan> {
+        app.plan_operation(profile, request)
+    }
+    fn step_fields(step: &Step, outcome: &Outcome) -> [(Operation, Invocation); 2] {
+        [
+            (step.operation, step.invocation),
+            (outcome.operation, outcome.invocation),
+        ]
+    }
+    let _ = (capabilities, declare, confirm, operation, step_fields);
+}

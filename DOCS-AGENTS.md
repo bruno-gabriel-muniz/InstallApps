@@ -17,7 +17,7 @@ Para relatar consumo, use a telemetria disponível da própria tarefa. Em regist
 
 ## Contratos e integração
 
-- [Arquitetura](docs/development/architecture.md) e [contrato vigente](core/src/contracts.rs) v1.3 com catálogo, preparo Flatpak e verificação OCI. Confira a [referência congelada](core/tests/approved.txt) com `cargo test --locked -p installapps-core --test consumer`.
+- [Arquitetura](docs/development/architecture.md), [contrato vigente](core/src/contracts.rs) e [ciclo de vida de scripts v1.4](docs/development/contracts-v1.4.md). Confira a [referência congelada](core/tests/approved.txt) com `cargo test --locked -p installapps-core --test consumer`.
 - Em caso de lacuna, siga o [procedimento para Bruno](AGENTS.md#architectural-contracts). Consulte as [capacidades da GUI](docs/development/contracts.md) e as limitações do runtime.
 
 ## Domínio e casos de uso
@@ -33,6 +33,7 @@ Para relatar consumo, use a telemetria disponível da própria tarefa. Em regist
 | Pedido à IA e privacidade | [Agentes e privacidade](docs/user/getting-started.md#agentes-e-privacidade) | `prompt.rs`, `preamble.txt` | `prompt`, `only_authorized_fields_and_no_traffic` |
 | Versões, histórico e destino | [Histórico e destino](docs/development/architecture.md#histórico-e-destino) | `lib.rs`, `catalog.rs` | `resolve_before_save` |
 | Ordem, revisão e autorização | [Regras da fachada](docs/development/architecture.md#regras-da-fachada) | `plan.rs`, `lib.rs` | `keeps_first`, `one_shot_mixed_plan` |
+| Ciclo de vida | [Contratos v1.4](docs/development/contracts-v1.4.md) | `capabilities.rs`, `plan.rs` | `individual_lifecycle` |
 
 ## Adaptadores e persistência
 
@@ -40,7 +41,7 @@ Para relatar consumo, use a telemetria disponível da própria tarefa. Em regist
 
 | Porta | Referência | Em `infra/src` | Teste ou filtro |
 |---|---|---|---|
-| Store, VersionControl | [Persistência](docs/development/architecture.md#persistência), [migração 002](docs/development/architecture.md#histórico-e-destino) | `store::Db`, `001.sql`, `store::migrate_history`, `git::Git` | `orphan`, `failed_sqlite`, `legacy_history` |
+| Store, VersionControl | [Persistência](docs/development/architecture.md#persistência), [migrações 002 e 003](docs/development/architecture.md#histórico-e-destino) | `store::Db`, `001.sql`, `003.sql`, `git::Git` | `orphan`, `failed_sqlite`, `legacy_history`, `migration_rolls_back` |
 | Archive | [Formato portátil](docs/development/architecture.md#arquivo-portátil), [exemplo](docs/example.installapps.json) | `archive::JsonFile` e [validação no núcleo](core/src/portable.rs) | `archive`, `independent_copy` |
 | AgentClient | [Ollama](docs/development/architecture.md#integração-com-ollama) | `ollama::Ollama` | `isolated_http` |
 | Environment, catálogo Flatpak | [Catálogo e preparo](docs/development/contracts.md#catálogo-e-preparo-flatpak) | `flatpak` | `flatpak::` |

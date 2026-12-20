@@ -12,12 +12,61 @@ fn digest(plan: &Plan) -> String {
     hash(&serde_json::to_vec(&p).expect("plano serializável"))
 }
 
+pub(super) struct ReviewedPlan {
+    plan: Plan,
+    request: Option<OperationRequest>,
+}
+
+fn invocation(
+    request: Option<OperationRequest>,
+    revision: &Revision,
+    capabilities: RevisionCapabilities,
+) -> Result<(Operation, Invocation)> {
+    let Some(request) = request else {
+        return Ok((Operation::Install, Invocation::NoArguments));
+    };
+    if request.expected_revision != revision.id {
+        return Err(conflict());
+    }
+    let invocation = match (request.operation, capabilities.declaration.capabilities) {
+        (Operation::Install, ScriptCapabilities::FlagsV1 { .. })
+            if capabilities.locally_confirmed =>
+        {
+            Invocation::Install
+        }
+        (Operation::Install, _) => Invocation::NoArguments,
+        (Operation::Check, ScriptCapabilities::FlagsV1 { check: true, .. })
+            if capabilities.locally_confirmed =>
+        {
+            Invocation::Check
+        }
+        (
+            Operation::Uninstall,
+            ScriptCapabilities::FlagsV1 {
+                uninstall: true, ..
+            },
+        ) if capabilities.locally_confirmed => Invocation::Uninstall,
+        _ => {
+            return Err(fail(
+                Kind::Unavailable,
+                "Operação não confirmada para esta revisão.",
+            ));
+        }
+    };
+    Ok((request.operation, invocation))
+}
+
 impl Service {
-    fn step(&self, id: Id, s: &Script) -> Result<Step> {
+    fn step(&self, id: Id, s: &Script, request: Option<OperationRequest>) -> Result<Step> {
         let revision = s.head.clone();
         ensure(
             self.db.versions(id, s.id)?.first() == Some(&revision),
             "Histórico divergente.",
+        )?;
+        let (operation, invocation) = invocation(
+            request,
+            &revision,
+            self.revision_capabilities(id, &revision)?,
         )?;
         let site = self.resolve_draft(
             id,
@@ -25,14 +74,34 @@ impl Service {
             revision.content.target.destination,
             &BoxSelection::Keep,
         )?;
-        let check = self.env.check(&site, &revision.content)?;
+        let mut draft = revision.content.clone();
+        let installation_requirements = if operation == Operation::Install {
+            vec![]
+        } else {
+            std::mem::take(&mut draft.target.requires)
+        };
+        let mut check = self.env.check(&site, &draft)?;
+        if !installation_requirements.is_empty() {
+            check.warnings.push(format!(
+                "Requisitos aplicados somente à instalação: {}.",
+                installation_requirements.join(", ")
+            ));
+        }
         Ok(Step {
             revision,
             site,
             check,
+            operation,
+            invocation,
         })
     }
-    fn build(&self, id: Id, profile: Id, ids: &[Id]) -> Result<Plan> {
+    fn build(
+        &self,
+        id: Id,
+        profile: Id,
+        ids: &[Id],
+        request: Option<OperationRequest>,
+    ) -> Result<Plan> {
         ensure(!ids.is_empty(), "Selecione pelo menos um script.")?;
         let snap = self.open(profile)?;
         let host = self.detect()?;
@@ -44,7 +113,7 @@ impl Service {
                 .iter()
                 .find(|s| s.id == i)
                 .ok_or_else(missing)?;
-            steps.push(self.step(profile, s)?);
+            steps.push(self.step(profile, s, request)?);
         }
         let mut p = Plan {
             id,
@@ -58,14 +127,25 @@ impl Service {
         p.digest = digest(&p);
         Ok(p)
     }
-    pub(super) fn review(&self, profile: Id, ids: &[Id]) -> Result<Plan> {
+    pub(super) fn review(
+        &self,
+        profile: Id,
+        ids: &[Id],
+        request: Option<OperationRequest>,
+    ) -> Result<Plan> {
         let mut state = self.state.lock().unwrap();
         state.plans.remove(&profile);
         if state.active.is_some() {
             return Err(conflict());
         }
-        let p = self.build((self.id)(), profile, ids)?;
-        state.plans.insert(profile, p.clone());
+        let p = self.build((self.id)(), profile, ids, request)?;
+        state.plans.insert(
+            profile,
+            ReviewedPlan {
+                plan: p.clone(),
+                request,
+            },
+        );
         Ok(p)
     }
     pub(super) fn start(
@@ -74,35 +154,42 @@ impl Service {
         cancel: &AtomicBool,
         emit: &mut dyn FnMut(Event),
     ) -> Result<Run> {
-        let p = {
+        let reviewed = {
             let mut state = self.state.lock().unwrap();
             let profile = *state
                 .plans
                 .iter()
-                .find(|(_, p)| p.id == c.plan)
+                .find(|(_, reviewed)| reviewed.plan.id == c.plan)
                 .map(|(i, _)| i)
                 .ok_or_else(conflict)?;
-            let p = state.plans.remove(&profile).unwrap();
+            let reviewed = state.plans.remove(&profile).unwrap();
+            let p = &reviewed.plan;
             if state.active.is_some() || p.digest != c.digest {
                 return Err(conflict());
             }
             let ids: Vec<_> = p.steps.iter().map(|s| s.revision.script).collect();
-            if self.build(p.id, profile, &ids)? != p {
+            if self.build(p.id, profile, &ids, reviewed.request)? != *p {
                 return Err(conflict());
             }
             ensure(
                 p.steps.iter().all(|s| s.check.blockers.is_empty()),
-                "Resolva os bloqueios antes de instalar.",
+                "Resolva os bloqueios antes de executar a operação.",
             )?;
             state.active = Some(profile);
-            p
+            reviewed
         };
-        let result = self.sequence(&p, cancel, emit);
+        let result = self.sequence(&reviewed, cancel, emit);
         self.state.lock().unwrap().active = None;
         result
     }
-    fn sequence(&self, p: &Plan, cancel: &AtomicBool, emit: &mut dyn FnMut(Event)) -> Result<Run> {
+    fn sequence(
+        &self,
+        reviewed: &ReviewedPlan,
+        cancel: &AtomicBool,
+        emit: &mut dyn FnMut(Event),
+    ) -> Result<Run> {
         use Status::*;
+        let p = &reviewed.plan;
         let mut run = Run {
             id: (self.id)(),
             profile: p.profile,
@@ -116,6 +203,8 @@ impl Service {
                     script: s.revision.script,
                     revision: s.revision.id,
                     destination: s.revision.content.target.destination,
+                    operation: s.operation,
+                    invocation: s.invocation,
                     status: Pending,
                     code: None,
                     log: String::new(),
@@ -130,7 +219,7 @@ impl Service {
             if cancel.load(Ordering::Acquire) {
                 out.status = Cancelled
             } else if self
-                .build(p.id, p.profile, &[step.revision.script])
+                .build(p.id, p.profile, &[step.revision.script], reviewed.request)
                 .map_or(true, |q| {
                     q.generation != p.generation || q.host != p.host || q.steps[0] != *step
                 })

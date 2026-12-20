@@ -534,6 +534,8 @@ mod tests {
         Step {
             site,
             check,
+            operation: Operation::Install,
+            invocation: Invocation::NoArguments,
             revision: Revision {
                 id: Id::new_v4(),
                 script: Id::new_v4(),
@@ -542,6 +544,64 @@ mod tests {
                 commit: String::new(),
                 created_utc: 0,
             },
+        }
+    }
+    #[test]
+    fn runner_passes_only_the_reviewed_positional_arguments() {
+        let (_tmp, env) = fixture();
+        let selected = env.boxes().unwrap().remove(0);
+        let boxed = env
+            .resolve(Destination::Distrobox, Some(&selected))
+            .unwrap();
+        let direct = env.resolve(Destination::Direct, None).unwrap();
+        let runner = process::Bash(env.clone());
+        let body = "printf 'zero=%s\ncount=%s\nfirst=%s\n' \"$0\" \"$#\" \"${1-absent}\"\n";
+        for site in [direct, boxed] {
+            let mut step = step(&env, site, body);
+            let direct = step.site.selected_box.is_none();
+            if direct {
+                let target = &mut step.revision.content.target;
+                target.destination = Destination::Direct;
+                target.distros.clear();
+                target.arches.clear();
+                target.requires.clear();
+                step.check = env.check(&step.site, &step.revision.content).unwrap();
+            }
+            for (operation, invocation, count, first) in [
+                (Operation::Install, Invocation::NoArguments, 0, "absent"),
+                (Operation::Install, Invocation::Install, 1, "--install"),
+                (Operation::Check, Invocation::Check, 1, "--check"),
+                (
+                    Operation::Uninstall,
+                    Invocation::Uninstall,
+                    1,
+                    "--uninstall",
+                ),
+            ] {
+                step.operation = operation;
+                step.invocation = invocation;
+                let outcome = runner
+                    .run(&step, 10, &AtomicBool::new(false), &mut |_| {})
+                    .unwrap();
+                assert_eq!(outcome.status, Status::Succeeded, "{outcome:?}");
+                assert_eq!(outcome.operation, operation);
+                assert_eq!(outcome.invocation, invocation);
+                let zero = outcome
+                    .log
+                    .split_once("zero=")
+                    .unwrap()
+                    .1
+                    .lines()
+                    .next()
+                    .unwrap();
+                if direct {
+                    assert!(zero.starts_with(&format!("/proc/{}/fd/", std::process::id())));
+                } else {
+                    assert_eq!(zero, "/proc/self/fd/3");
+                }
+                assert!(outcome.log.contains(&format!("count={count}\n")));
+                assert!(outcome.log.contains(&format!("first={first}\n")));
+            }
         }
     }
     #[test]

@@ -27,6 +27,7 @@ pub(super) fn empty(profile: Profile) -> Portable {
             groups: vec![],
         },
         versions: vec![],
+        capabilities: vec![],
     }
 }
 fn put<T>(items: &mut Vec<T>, value: T, key: impl Fn(&T) -> Id) {

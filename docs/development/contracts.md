@@ -1,6 +1,6 @@
-# Contratos v1.3 e integração com a GUI
+# Contratos públicos e integração com a GUI
 
-O [contrato aprovado](../../core/src/contracts.rs) e a [referência do consumidor](../../core/tests/approved.txt) incluem as três extensões.
+O [contrato aprovado](../../core/src/contracts.rs) e a [referência do consumidor](../../core/tests/approved.txt) incluem o [ciclo de vida de scripts v1.4](contracts-v1.4.md) e as extensões v1.3 integradas à GUI v0.3.
 
 A [proposta v1.3](contracts-v1.3-proposal.md) registra as decisões que levaram ao [pacote aprovado](../prompts/contratos-v1.3/CODEX.md).
 
@@ -26,7 +26,7 @@ O [teste do consumidor](../../core/tests/consumer.rs) compara o contrato com a r
 - `InstallApps::resolve(&self, profile: Id, destination: Destination, selected: Option<&BoxInfo>) -> Result<ExecutionSite>` e `Environment::resolve`. S03 e S17 verificam o ambiente sem salvar uma versão ou iniciar caixa. Teste `resolve_before_save_checks_profile_and_live_identity`.
 - `inspect` chama `Environment::check` no destino efetivo. `plan` fixa os requisitos por passo e `execute` revalida. O pré-prompt padrão já orienta verificar dependências, evitar sudo, chamadas ao host e criação de caixas.
 
-A seleção de `--check` e `--uninstall` pela biblioteca exige incluir a operação no plano, no consentimento e no histórico. A [proposta v1.4](contracts-v1.4-proposal.md) descreve essa extensão.
+Para integrar ações individuais, consulte `capabilities` com o ID da revisão exibida, use `declare_capabilities` e `confirm_capabilities` para registrar a conferência e chame `plan_operation` com essa revisão esperada. Mostre o Bash completo, a operação e a invocação antes do consentimento. Grupos e as ações atuais da GUI seguem chamando `plan`. Consulte as [combinações disponíveis e as regras de migração](contracts-v1.4.md).
 
 ## Explorar, S03 e S18 · Operações disponíveis
 

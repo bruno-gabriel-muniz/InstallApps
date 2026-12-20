@@ -53,12 +53,10 @@ fn record(db: &Connection, r: &Run) -> Result<()> {
     db.execute("INSERT INTO runs VALUES(?,?,?,?) ON CONFLICT(profile,id) DO UPDATE SET data=excluded.data,active=excluded.active",params![r.profile.to_string(),r.id.to_string(),json(r)?,r.ended_utc.is_none()]).map_err(storage)?;
     Ok(())
 }
-/// Migration 002. The primary key (profile, id) selects at most one revision.
-/// Only rewrite a run when its stored identities and the revision agree.
-fn migrate_history(db: &Connection) -> Result<()> {
-    let mut lookup = db
-        .prepare("SELECT script,revision FROM versions WHERE profile=? AND id=?")
-        .map_err(storage)?;
+fn migrate_runs(
+    db: &Connection,
+    mut update: impl FnMut(&str, &str, &mut Run) -> Result<bool>,
+) -> Result<()> {
     let mut last = i64::MIN;
     // Read one log at a time, without holding a cursor across updates.
     while let Some((row, profile, id, data)) = db
@@ -79,8 +77,25 @@ fn migrate_history(db: &Connection) -> Result<()> {
     {
         last = row;
         let mut run: Run = parse(&data)?;
+        if update(&profile, &id, &mut run)? {
+            db.execute(
+                "UPDATE runs SET data=? WHERE rowid=?",
+                params![json(&run)?, row],
+            )
+            .map_err(storage)?;
+        }
+    }
+    Ok(())
+}
+/// Migration 002. The primary key (profile, id) selects at most one revision.
+/// Only rewrite a run when its stored identities and the revision agree.
+fn migrate_history(db: &Connection) -> Result<()> {
+    let mut lookup = db
+        .prepare("SELECT script,revision FROM versions WHERE profile=? AND id=?")
+        .map_err(storage)?;
+    migrate_runs(db, |profile, id, run| {
         if profile != run.profile.to_string() || id != run.id.to_string() {
-            continue;
+            return Ok(false);
         }
         let mut changed = false;
         for step in &mut run.results {
@@ -104,15 +119,28 @@ fn migrate_history(db: &Connection) -> Result<()> {
                 changed = true;
             }
         }
-        if changed {
-            db.execute(
-                "UPDATE runs SET data=? WHERE rowid=?",
-                params![json(&run)?, row],
-            )
-            .map_err(storage)?;
-        }
-    }
+        Ok(changed)
+    })?;
     db.pragma_update(None, "user_version", 2).map_err(storage)
+}
+fn migrate_capabilities(db: &Connection) -> Result<()> {
+    db.execute_batch(include_str!("003.sql")).map_err(storage)?;
+    // Outcome deserialization supplies the defaults, including when script is absent.
+    migrate_runs(db, |_, _, _| Ok(true))?;
+    db.pragma_update(None, "user_version", 3).map_err(storage)
+}
+fn write_capabilities(db: &Connection, p: Id, state: &RevisionCapabilities) -> Result<()> {
+    db.execute(
+        "INSERT INTO revision_capabilities(profile,revision,data) VALUES(?,?,?)
+         ON CONFLICT(profile,revision) DO UPDATE SET data=excluded.data",
+        params![
+            p.to_string(),
+            state.declaration.revision.to_string(),
+            json(state)?
+        ],
+    )
+    .map_err(storage)?;
+    Ok(())
 }
 impl Drop for Db {
     fn drop(&mut self) {
@@ -137,17 +165,20 @@ impl Db {
         db.execute_batch("PRAGMA foreign_keys=ON;")
             .map_err(storage)?;
         let tx = db.transaction().map_err(storage)?;
-        match tx
+        let version = tx
             .query_row("PRAGMA user_version", [], |r| r.get::<_, u32>(0))
-            .map_err(storage)?
-        {
-            0 => {
-                tx.execute_batch(include_str!("001.sql")).map_err(storage)?;
-                migrate_history(&tx)?;
-            }
-            1 => migrate_history(&tx)?,
-            2 => (),
-            _ => return Err(error(Kind::Incompatible, "Banco de versão mais recente.")),
+            .map_err(storage)?;
+        if version > 3 {
+            return Err(error(Kind::Incompatible, "Banco de versão mais recente."));
+        }
+        if version == 0 {
+            tx.execute_batch(include_str!("001.sql")).map_err(storage)?;
+        }
+        if version < 2 {
+            migrate_history(&tx)?;
+        }
+        if version < 3 {
+            migrate_capabilities(&tx)?;
         }
         for mut run in list::<Run>(&tx, "SELECT data FROM runs WHERE active=1", [])? {
             run.status = Status::Interrupted;
@@ -201,6 +232,16 @@ impl Store for Db {
         for r in &b.versions {
             append(&tx, p.id, r)?
         }
+        for declaration in &b.capabilities {
+            write_capabilities(
+                &tx,
+                p.id,
+                &RevisionCapabilities {
+                    declaration: declaration.clone(),
+                    locally_confirmed: false,
+                },
+            )?;
+        }
         tx.commit().map_err(storage)?;
         Ok(Snapshot {
             data: b.data.clone(),
@@ -241,6 +282,43 @@ impl Store for Db {
             "SELECT revision FROM versions WHERE profile=? AND script=? ORDER BY rowid DESC",
             [p.to_string(), s.to_string()],
         )
+    }
+    fn revision_capabilities(&self, p: Id, revision: Id) -> Result<Option<RevisionCapabilities>> {
+        self.connection
+            .lock()
+            .unwrap()
+            .query_row(
+                "SELECT data FROM revision_capabilities WHERE profile=? AND revision=?",
+                [p.to_string(), revision.to_string()],
+                |r| r.get::<_, String>(0),
+            )
+            .optional()
+            .map_err(storage)?
+            .map(|data| parse(&data))
+            .transpose()
+    }
+    fn set_revision_capabilities(
+        &self,
+        p: Id,
+        generation: u64,
+        capabilities: &RevisionCapabilities,
+    ) -> Result<Snapshot> {
+        let mut db = self.connection.lock().unwrap();
+        let tx = db.transaction().map_err(storage)?;
+        if tx
+            .execute(
+                "UPDATE profiles SET generation=generation+1 WHERE id=? AND generation=?",
+                params![p.to_string(), generation],
+            )
+            .map_err(storage)?
+            != 1
+        {
+            return Err(conflict());
+        }
+        write_capabilities(&tx, p, capabilities)?;
+        let snapshot = load(&tx, p)?;
+        tx.commit().map_err(storage)?;
+        Ok(snapshot)
     }
     fn local_context(&self, p: Id) -> Result<Option<LocalContext>> {
         self.connection
@@ -324,6 +402,56 @@ mod tests {
     }
 
     #[test]
+    fn migration_rolls_back_schema_and_prior_rows_on_invalid_history() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("catalog.sqlite");
+        let profile = Id::new_v4();
+        let run = Id::new_v4();
+        let broken = Id::new_v4();
+        let legacy_data = serde_json::json!({
+            "id": run, "profile": profile, "started_utc": 1, "ended_utc": 2,
+            "status": "Succeeded", "results": [{
+                "revision": Id::new_v4(), "destination": "Direct", "status": "Succeeded",
+                "code": 0, "log": "histórico"
+            }]
+        })
+        .to_string();
+        let db = Connection::open(&path).unwrap();
+        db.execute_batch(include_str!("001.sql")).unwrap();
+        db.pragma_update(None, "user_version", 2).unwrap();
+        db.execute(
+            "INSERT INTO profiles VALUES(?,'p','p',0,'{}',NULL)",
+            [profile.to_string()],
+        )
+        .unwrap();
+        for (id, data) in [(run, legacy_data.as_str()), (broken, "invalid")] {
+            db.execute(
+                "INSERT INTO runs VALUES(?,?,?,0)",
+                params![profile.to_string(), id.to_string(), data],
+            )
+            .unwrap();
+        }
+        drop(db);
+        assert!(matches!(Db::open(dir.path()), Err(e) if e.kind == Kind::Storage));
+        let db = Connection::open(&path).unwrap();
+        assert_eq!(
+            db.pragma_query_value(None, "user_version", |r| r.get::<_, u32>(0))
+                .unwrap(),
+            2
+        );
+        assert_eq!(
+            db.query_row("SELECT data FROM runs WHERE id=?", [run.to_string()], |r| r
+                .get::<_, String>(0),)
+                .unwrap(),
+            legacy_data
+        );
+        assert!(
+            db.prepare("SELECT data FROM revision_capabilities")
+                .is_err()
+        );
+    }
+
+    #[test]
     fn legacy_context_without_bindings_opens_empty() {
         let dir = tempfile::tempdir().unwrap();
         let db = Db::open(dir.path()).unwrap();
@@ -346,6 +474,7 @@ mod tests {
                 groups: vec![],
             },
             versions: vec![],
+            capabilities: vec![],
         };
         db.insert(&bundle).unwrap();
         db.connection.lock().unwrap().execute("UPDATE profiles SET context=? WHERE id=?", params![r#"{"facts":[],"experience":"Unspecified","preferences":"","strategy":"PreferDistrobox","preferred_box":null}"#, profile.id.to_string()]).unwrap();
@@ -376,6 +505,7 @@ mod tests {
                 groups: vec![],
             },
             versions: vec![],
+            capabilities: vec![],
         };
         db.insert(&bundle).unwrap();
         let old = db.local_context(profile.id).unwrap();

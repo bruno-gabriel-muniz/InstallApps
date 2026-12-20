@@ -36,6 +36,119 @@ fn consent(p: Plan) -> Consent {
     }
 }
 #[test]
+fn capabilities_round_trip_preserves_bash_and_requires_local_confirmation() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = connect(dir.path()).unwrap();
+    let profile = app.create("Origem").unwrap().data.profile.id;
+    let script = Id::new_v4();
+    let content = draft(
+        "Exemplo",
+        "if [[ $# == 0 ]]; then exit 41; fi\nprintf '%s/%s\\n' \"$#\" \"$1\"\n",
+    );
+    assert!(
+        app.inspect(profile, script, &content, &BoxSelection::Preferred)
+            .unwrap()
+            .blockers
+            .is_empty()
+    );
+    assert!(app.history(profile).unwrap().is_empty());
+    let revision = app
+        .apply(profile, 0, save(script, content.clone()))
+        .unwrap()
+        .data
+        .scripts
+        .remove(0)
+        .head;
+    let declaration = CapabilityDeclaration {
+        revision: revision.id,
+        sha256: revision.sha256.clone(),
+        capabilities: ScriptCapabilities::FlagsV1 {
+            check: true,
+            uninstall: true,
+        },
+    };
+    assert_eq!(
+        app.declare_capabilities(profile, 1, script, declaration.clone())
+            .unwrap()
+            .generation,
+        2
+    );
+    assert_eq!(
+        app.confirm_capabilities(profile, 2, script, declaration.clone())
+            .unwrap()
+            .generation,
+        3
+    );
+    drop(app);
+    let app = connect(dir.path()).unwrap();
+    assert_eq!(
+        app.capabilities(profile, script, revision.id).unwrap(),
+        RevisionCapabilities {
+            declaration: declaration.clone(),
+            locally_confirmed: true,
+        }
+    );
+    let request = OperationRequest {
+        script,
+        expected_revision: revision.id,
+        operation: Operation::Check,
+    };
+    let plan = app.plan_operation(profile, request).unwrap();
+    let run = app
+        .execute(consent(plan), &AtomicBool::new(false), &mut |_| {})
+        .unwrap();
+    let outcome = &run.results[0];
+    assert_eq!(outcome.status, Status::Succeeded);
+    assert_eq!(outcome.operation, Operation::Check);
+    assert_eq!(outcome.invocation, Invocation::Check);
+    assert!(outcome.log.contains("1/--check\n"));
+    let path = dir.path().join("profile.installapps.json");
+    app.export(profile, &path).unwrap();
+    let raw = fs::read_to_string(&path).unwrap();
+    let document: serde_json::Value = serde_json::from_str(&raw).unwrap();
+    assert_eq!(document["schema_version"], 2);
+    assert_eq!(
+        document["scripts"][0]["versions"][0]["capabilities"],
+        serde_json::to_value(&declaration).unwrap(),
+    );
+    assert!(!raw.contains("locally_confirmed"));
+    let copy = app
+        .import(&path, &app.preview(&path).unwrap().sha256, "Cópia")
+        .unwrap()
+        .data;
+    let copied = &copy.scripts[0];
+    assert_ne!(copied.id, script);
+    assert_ne!(copied.head.id, revision.id);
+    assert_eq!(copied.head.content, content);
+    let copy_profile = copy.profile.id;
+    assert_eq!(
+        app.capabilities(copy_profile, copied.id, copied.head.id)
+            .unwrap(),
+        RevisionCapabilities {
+            declaration: CapabilityDeclaration {
+                revision: copied.head.id,
+                ..declaration
+            },
+            locally_confirmed: false,
+        }
+    );
+    assert!(
+        app.plan_operation(
+            copy_profile,
+            OperationRequest {
+                script: copied.id,
+                expected_revision: copied.head.id,
+                operation: Operation::Check,
+            }
+        )
+        .is_err()
+    );
+    drop(app);
+    let app = connect(dir.path()).unwrap();
+    assert_eq!(app.history(profile).unwrap(), [run]);
+    assert!(app.history(copy_profile).unwrap().is_empty());
+}
+#[test]
 fn offline() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
@@ -103,7 +216,7 @@ fn offline() {
     for bad in [
         raw.replace(&r.sha256, "0"),
         raw.replace(&s.to_string(), "referência"),
-        raw.replace("\"schema_version\": 1", "\"schema_version\": 2"),
+        raw.replace("\"schema_version\": 2", "\"schema_version\": 3"),
     ] {
         fs::write(&path, bad).unwrap();
         assert!(app.preview(&path).is_err())
@@ -422,7 +535,8 @@ fn legacy_history_is_scoped_and_keeps_unidentified_logs() {
         [profile.to_string(), id.to_string(), data.to_string()],
     )
     .unwrap();
-    db.execute_batch("PRAGMA user_version=1").unwrap();
+    db.execute_batch("DROP TABLE revision_capabilities; PRAGMA user_version=1")
+        .unwrap();
     drop(db);
     for _ in 0..2 {
         let app = connect(dir.path()).unwrap();
@@ -433,6 +547,25 @@ fn legacy_history_is_scoped_and_keeps_unidentified_logs() {
         assert_eq!(steps[0].script, script);
         assert!(steps[1..].iter().all(|o| o.script.is_nil()));
         assert!(steps.iter().all(|o| o.log == "preservado"));
+        assert!(
+            steps
+                .iter()
+                .all(|o| o.operation == Operation::Install
+                    && o.invocation == Invocation::NoArguments)
+        );
         assert!(app.history(other).unwrap().is_empty());
     }
+    let db = rusqlite::Connection::open(dir.path().join("catalog.sqlite")).unwrap();
+    let version: u32 = db
+        .pragma_query_value(None, "user_version", |r| r.get(0))
+        .unwrap();
+    assert_eq!(version, 3);
+    let data: String = db
+        .query_row("SELECT data FROM runs", [], |r| r.get(0))
+        .unwrap();
+    let data: serde_json::Value = serde_json::from_str(&data).unwrap();
+    assert_eq!(data["results"][0]["script"], script.to_string());
+    assert!(data["results"][1].get("script").is_none());
+    assert_eq!(data["results"][1]["operation"], "Install");
+    assert_eq!(data["results"][1]["invocation"], "NoArguments");
 }

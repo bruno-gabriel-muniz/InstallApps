@@ -27,6 +27,7 @@ mod prompt;
 mod validation;
 
 mod boxes;
+mod capabilities;
 mod catalog;
 mod discovery;
 mod plan;
@@ -50,7 +51,7 @@ fn conflict() -> Failure {
 
 #[derive(Default)]
 struct State {
-    plans: HashMap<Id, Plan>,
+    plans: HashMap<Id, plan::ReviewedPlan>,
     box_plans: HashMap<Id, BoxPlan>,
     active: Option<Id>,
 }
@@ -262,7 +263,38 @@ impl InstallApps for Service {
         self.env.check(&site, d)
     }
     fn plan(&self, id: Id, s: &[Id]) -> Result<Plan> {
-        self.review(id, s)
+        self.review(id, s, None)
+    }
+    fn capabilities(&self, profile: Id, script: Id, revision: Id) -> Result<RevisionCapabilities> {
+        self.open(profile)?;
+        let revision = self
+            .db
+            .versions(profile, script)?
+            .into_iter()
+            .find(|r| r.id == revision)
+            .ok_or_else(missing)?;
+        self.revision_capabilities(profile, &revision)
+    }
+    fn declare_capabilities(
+        &self,
+        profile: Id,
+        generation: u64,
+        script: Id,
+        declaration: CapabilityDeclaration,
+    ) -> Result<Snapshot> {
+        self.update_capabilities(profile, generation, script, declaration, false)
+    }
+    fn confirm_capabilities(
+        &self,
+        profile: Id,
+        generation: u64,
+        script: Id,
+        declaration: CapabilityDeclaration,
+    ) -> Result<Snapshot> {
+        self.update_capabilities(profile, generation, script, declaration, true)
+    }
+    fn plan_operation(&self, profile: Id, request: OperationRequest) -> Result<Plan> {
+        self.review(profile, &[request.script], Some(request))
     }
     fn execute(&self, c: Consent, cancel: &AtomicBool, e: &mut dyn FnMut(Event)) -> Result<Run> {
         self.start(c, cancel, e)
