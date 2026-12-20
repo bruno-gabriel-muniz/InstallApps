@@ -11,7 +11,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential pkg-config libgtk-4-dev desktop-file-utils file squashfs-tools
+          sudo apt-get install -y build-essential pkg-config libgtk-4-dev desktop-file-utils file gnupg squashfs-tools
           rustup toolchain install 1.100.1 --profile minimal
           rustup override set 1.100.1
       - name: Build and verify packages
