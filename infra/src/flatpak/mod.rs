@@ -259,6 +259,10 @@ fn fingerprint(
 }
 
 fn cache_lock(path: &Path, work: &Work) -> Result<Flock<File>> {
+    fs::create_dir_all(path).map_err(storage)?;
+    if !fs::symlink_metadata(path).map_err(storage)?.is_dir() {
+        return Err(error(Kind::Storage, "Diretório do cache Flatpak inválido."));
+    }
     super::private(path)?;
     let mut file = OpenOptions::new()
         .write(true)
@@ -284,8 +288,8 @@ fn cache_lock(path: &Path, work: &Work) -> Result<Flock<File>> {
     }
 }
 
-fn native_cli() -> bool {
-    super::process::PATH
+fn native_cli(path_dirs: &str) -> bool {
+    path_dirs
         .split(':')
         .find_map(|dir| {
             let path = Path::new(dir).join("flatpak");
@@ -323,7 +327,7 @@ fn locations() -> Result<(PathBuf, PathBuf)> {
 pub(super) fn apps(mode: CatalogMode, cancel: &AtomicBool) -> Result<AppCatalog> {
     let work = Work::new(cancel, if mode == CatalogMode::Local { 5 } else { 30 });
     work.poll()?;
-    let Some(api) = api::Api::open().filter(|_| native_cli()) else {
+    let Some(api) = api::Api::open().filter(|_| native_cli(super::process::PATH)) else {
         return Ok(empty(CatalogState::NoFlatpak));
     };
     let (installation, cache) = locations()?;
@@ -351,7 +355,7 @@ pub(super) fn check(selected: &FlatpakRef, cancel: &AtomicBool) -> Result<()> {
         ));
     }
     let api = api::Api::open()
-        .filter(|_| native_cli())
+        .filter(|_| native_cli(super::process::PATH))
         .ok_or_else(unavailable)?;
     let (installation, cache) = locations()?;
     catalog::check(&api, &installation, &cache, selected, &work)
@@ -430,6 +434,73 @@ mod tests {
         assert_ne!(read(baseline), Some(original));
         fs::write(&keyring, []).unwrap();
         assert_eq!(read(baseline), None);
+    }
+
+    #[test]
+    fn cli_recognition_reads_the_first_executable_without_running_it() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let temp = tempfile::tempdir().unwrap();
+        let first = temp.path().join("first");
+        let second = temp.path().join("second");
+        for dir in [&first, &second] {
+            fs::create_dir(dir).unwrap();
+        }
+        let wrapper = first.join("flatpak");
+        let elf = second.join("flatpak");
+        fs::write(&wrapper, b"#!/bin/sh\nexit 19").unwrap();
+        fs::write(&elf, b"\x7fELF").unwrap();
+        for file in [&wrapper, &elf] {
+            fs::set_permissions(file, fs::Permissions::from_mode(0o700)).unwrap();
+        }
+        let search = format!("{}:{}", first.display(), second.display());
+        assert!(!native_cli(&search));
+        assert!(native_cli(second.to_str().unwrap()));
+        fs::set_permissions(&wrapper, fs::Permissions::from_mode(0o600)).unwrap();
+        assert!(native_cli(&search));
+        fs::remove_file(elf).unwrap();
+        assert!(!native_cli(&search));
+    }
+
+    #[test]
+    fn rejects_links_in_private_cache_and_leaves_their_targets_untouched() {
+        use std::os::unix::fs::{PermissionsExt as _, symlink};
+        let temp = tempfile::tempdir().unwrap();
+        let real = temp.path().join("external");
+        let cache = temp.path().join("cache");
+        fs::create_dir(&real).unwrap();
+        fs::set_permissions(&real, fs::Permissions::from_mode(0o755)).unwrap();
+        symlink(&real, &cache).unwrap();
+        let stop = AtomicBool::new(false);
+        let work = Work::new(&stop, 5);
+        assert_eq!(cache_lock(&cache, &work).err().unwrap().kind, Kind::Storage);
+        assert_eq!(real.metadata().unwrap().permissions().mode() & 0o777, 0o755);
+        assert!(!real.join("flatpak.lock").exists());
+        fs::remove_file(&cache).unwrap();
+        fs::create_dir(&cache).unwrap();
+        let sentinel = real.join("file");
+        fs::write(&sentinel, b"intacto").unwrap();
+        symlink(&sentinel, cache.join("flatpak.lock")).unwrap();
+        assert_eq!(cache_lock(&cache, &work).err().unwrap().kind, Kind::Storage);
+        assert_eq!(fs::read(sentinel).unwrap(), b"intacto");
+    }
+
+    #[test]
+    fn cancels_a_libflatpak_call_through_its_gio_cancellable() {
+        let stop = AtomicBool::new(false);
+        let work = Work::new(&stop, 5);
+        let result = work.with_gio(|cancel| {
+            let (sent, received) = std::sync::mpsc::channel();
+            let _handler = cancel.connect_cancelled(move |_| {
+                sent.send(()).unwrap();
+            });
+            stop.store(true, Ordering::Release);
+            received
+                .recv_timeout(std::time::Duration::from_secs(2))
+                .unwrap();
+            assert!(cancel.is_cancelled());
+            Ok(())
+        });
+        assert_eq!(result.unwrap_err().kind, Kind::Cancelled);
     }
 
     #[test]

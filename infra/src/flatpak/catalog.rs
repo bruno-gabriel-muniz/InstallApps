@@ -1198,6 +1198,50 @@ mod tests {
     }
 
     #[test]
+    fn rejects_linked_oversized_and_trailing_appstream_files() {
+        let fixture = Fixture::new();
+        let stop = AtomicBool::new(false);
+        let work = Work::new(&stop, 5);
+        let checkout = fixture.dir().join("a".repeat(64));
+        deploy(&fixture.dir(), 'a', XML, false);
+        let xml = checkout.join("appstream.xml");
+        let outside = fixture._root.path().join("sentinel");
+        fs::rename(&xml, &outside).unwrap();
+        symlink(&outside, &xml).unwrap();
+        let rejects = || {
+            assert_eq!(
+                fixture.read(CatalogMode::Local, &work).unwrap_err().kind,
+                Kind::Invalid
+            );
+            assert!(!fixture.cache.join(CACHE).exists());
+        };
+        rejects();
+        assert_eq!(fs::read_to_string(outside).unwrap(), XML);
+        fs::remove_file(&xml).unwrap();
+        File::create(&xml)
+            .unwrap()
+            .set_len(input::XML_LIMIT as u64 + 1)
+            .unwrap();
+        rejects();
+        fs::remove_file(&xml).unwrap();
+
+        let gzip = checkout.join("appstream.xml.gz");
+        File::create(&gzip)
+            .unwrap()
+            .set_len(input::COMPRESSED_LIMIT as u64 + 1)
+            .unwrap();
+        rejects();
+        deploy(&fixture.dir(), 'a', XML, true);
+        OpenOptions::new()
+            .append(true)
+            .open(gzip)
+            .unwrap()
+            .write_all(b"trailing")
+            .unwrap();
+        rejects();
+    }
+
+    #[test]
     fn rejects_hostile_appstream_and_option_like_identifiers() {
         let stop = AtomicBool::new(false);
         let work = Work::new(&stop, 5);
