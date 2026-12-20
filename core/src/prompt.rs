@@ -169,6 +169,7 @@ mod tests {
         for bad in [
             "",
             "~~~",
+            "\x60\x60\x60bash\x60\x60\x60",
             &response.repeat(2),
             &response.replace("bash", "js"),
         ] {

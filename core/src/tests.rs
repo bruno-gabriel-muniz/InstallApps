@@ -1070,6 +1070,28 @@ fn discovery_preserves_catalog_states_and_rejects_unverified_flatpak_origins() {
 }
 
 #[test]
+fn discovery_rejects_catalogs_with_ambiguous_sources_and_packages() {
+    let (spy, profile, _) = discovery_fixture();
+    let app = spy.app();
+    let original = app.open(profile).unwrap();
+    let catalog = spy.discovery.lock().unwrap().clone().unwrap();
+    let mut duplicate_source = catalog.clone();
+    duplicate_source.remotes.push(catalog.remotes[0].clone());
+    let mut missing_label = catalog.clone();
+    missing_label.entries[0].name.clear();
+    let mut duplicate_package = catalog.clone();
+    duplicate_package.entries[1].package = catalog.entries[0].package.clone();
+    for invalid in [duplicate_source, missing_label, duplicate_package] {
+        *spy.discovery.lock().unwrap() = Some(invalid);
+        let err = app
+            .apps(profile, CatalogMode::Local, &AtomicBool::new(false))
+            .unwrap_err();
+        assert_eq!(err.kind, Kind::Invalid);
+    }
+    assert_eq!(app.open(profile).unwrap(), original);
+}
+
+#[test]
 fn discovery_skips_untrusted_catalog_states_without_modifying_the_library() {
     let (spy, profile, _) = discovery_fixture();
     let app = spy.app();
