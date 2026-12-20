@@ -1242,6 +1242,134 @@ mod tests {
     }
 
     #[test]
+    fn missing_checkout_and_rejected_deployment_are_distinct() {
+        let fixture = Fixture::new();
+        let stop = AtomicBool::new(false);
+        let work = Work::new(&stop, 5);
+        let appstream = fixture.dir();
+        fs::create_dir_all(&appstream).unwrap();
+        let link = appstream.join("active");
+        let commit = "a".repeat(64);
+        let checkout = appstream.join(&commit);
+        symlink(&commit, &link).unwrap();
+        assert_eq!(
+            fixture.read(CatalogMode::Local, &work).unwrap().state,
+            CatalogState::NoMetadata
+        );
+
+        let outside = fixture._root.path().join("outside");
+        fs::create_dir(&outside).unwrap();
+        fs::write(outside.join("appstream.xml"), XML).unwrap();
+        symlink(&outside, &checkout).unwrap();
+        assert_eq!(
+            fixture.read(CatalogMode::Local, &work).unwrap_err().kind,
+            Kind::Invalid
+        );
+        fs::remove_file(&checkout).unwrap();
+        fs::create_dir(&checkout).unwrap();
+
+        let candidate = checkout.join("appstream.xml");
+        fs::create_dir(&candidate).unwrap();
+        assert_eq!(
+            fixture.read(CatalogMode::Local, &work).unwrap_err().kind,
+            Kind::Invalid
+        );
+        fs::remove_dir(&candidate).unwrap();
+        fs::remove_file(&link).unwrap();
+        fs::write(&link, &commit).unwrap();
+        assert_eq!(
+            fixture.read(CatalogMode::Local, &work).unwrap_err().kind,
+            Kind::Invalid
+        );
+        assert!(!fixture.cache.join(CACHE).exists());
+        assert_eq!(
+            fs::read_to_string(outside.join("appstream.xml")).unwrap(),
+            XML
+        );
+    }
+
+    #[test]
+    fn interrupted_refresh_does_not_publish_a_new_index() {
+        let fixture = Fixture::new();
+        let stop = AtomicBool::new(false);
+        let work = Work::new(&stop, 5);
+        deploy(&fixture.dir(), 'a', XML, false);
+        fixture.read(CatalogMode::Local, &work).unwrap();
+        let cache = fixture.cache.join(CACHE);
+        let original = fs::read(&cache).unwrap();
+        fixture.update.set(Some(|_, source, _| {
+            deploy(&source.dir, 'b', "<components/>", false);
+            Err(error(Kind::Timeout, "Teste de prazo da atualização."))
+        }));
+        assert_eq!(
+            fixture.read(CatalogMode::Refresh, &work).unwrap_err().kind,
+            Kind::Timeout
+        );
+        assert_eq!(fs::read(cache).unwrap(), original);
+    }
+
+    #[test]
+    fn cache_publish_failure_preserves_the_target_directory() {
+        let fixture = Fixture::new();
+        let stop = AtomicBool::new(false);
+        let work = Work::new(&stop, 5);
+        deploy(&fixture.dir(), 'a', XML, false);
+        let cache = fixture.cache.join(CACHE);
+        fs::create_dir_all(&cache).unwrap();
+        let sentinel = cache.join("previous");
+        fs::write(&sentinel, "intacto").unwrap();
+        assert_eq!(
+            fixture.read(CatalogMode::Local, &work).unwrap_err().kind,
+            Kind::Storage
+        );
+        assert_eq!(fs::read_to_string(sentinel).unwrap(), "intacto");
+        assert_eq!(fs::read_dir(&fixture.cache).unwrap().count(), 2);
+    }
+
+    #[test]
+    fn preparation_rechecks_deployment_after_reading_the_reference() {
+        struct RemoveAfterRead<'a> {
+            fixture: &'a Fixture,
+            calls: std::cell::Cell<usize>,
+        }
+
+        impl Flatpak for RemoveAfterRead<'_> {
+            fn sources(&self, installation: &Path, arch: &str, work: &Work) -> Result<Vec<Source>> {
+                if self.calls.replace(self.calls.get() + 1) != 0 {
+                    fs::remove_file(self.fixture.dir().join("active")).unwrap();
+                }
+                self.fixture.sources(installation, arch, work)
+            }
+            fn refresh(&self, _: &Path, _: &Source, _: &str, _: &Work) -> Result<()> {
+                panic!("preparation must use local data");
+            }
+        }
+
+        let fixture = Fixture::new();
+        let stop = AtomicBool::new(false);
+        let work = Work::new(&stop, 5);
+        deploy(&fixture.dir(), 'a', XML, false);
+        let catalog = fixture.read(CatalogMode::Local, &work).unwrap();
+        let selected = catalog
+            .entries
+            .iter()
+            .find_map(|entry| entry.package.as_ref())
+            .unwrap();
+        let race = RemoveAfterRead {
+            fixture: &fixture,
+            calls: std::cell::Cell::new(0),
+        };
+        assert_eq!(
+            check(&race, &fixture.install, &fixture.cache, selected, &work)
+                .unwrap_err()
+                .kind,
+            Kind::Conflict
+        );
+        assert_eq!(race.calls.get(), 2);
+        assert_eq!(fixture.read(CatalogMode::Local, &work).unwrap(), catalog);
+    }
+
+    #[test]
     fn rejects_hostile_appstream_and_option_like_identifiers() {
         let stop = AtomicBool::new(false);
         let work = Work::new(&stop, 5);

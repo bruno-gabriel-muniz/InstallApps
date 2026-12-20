@@ -547,6 +547,50 @@ mod tests {
         }
     }
     #[test]
+    fn scoped_tool_probe_rejects_incomplete_and_unrecognized_runtime_answers() {
+        let (tmp, mut env) = fixture();
+        let selected = env.boxes().unwrap().remove(0);
+        let site = env
+            .resolve(Destination::Distrobox, Some(&selected))
+            .unwrap();
+        let broken = tmp.path().join("probe");
+        File::create(&broken)
+            .unwrap()
+            .set_permissions(fs::Permissions::from_mode(0o700))
+            .unwrap();
+        env.binary = broken.to_str().unwrap().into();
+        for response in ["yes", "unexpected"] {
+            fs::write(&broken, format!("#!/bin/sh\nprintf '%s\\n' '{response}'\n")).unwrap();
+            assert_eq!(env.tools(&site).unwrap_err().kind, Kind::Unavailable);
+        }
+        fs::remove_file(broken).unwrap();
+        assert_eq!(env.tools(&site).unwrap_err().kind, Kind::Process);
+    }
+
+    #[test]
+    fn cancelled_flatpak_calls_stop_at_the_environment_boundary() {
+        let (_tmp, env) = fixture();
+        let stop = AtomicBool::new(true);
+        assert_eq!(
+            env.apps(CatalogMode::Local, &stop).unwrap_err().kind,
+            Kind::Cancelled
+        );
+        let selected = FlatpakRef {
+            remote: UserRemote {
+                name: "fixture".into(),
+                fingerprint: "a".repeat(64),
+            },
+            app_id: "org.example.Editor".into(),
+            arch: std::env::consts::ARCH.into(),
+            branch: "stable".into(),
+        };
+        assert_eq!(
+            env.check_flatpak(&selected, &stop).unwrap_err().kind,
+            Kind::Cancelled
+        );
+    }
+
+    #[test]
     fn runner_passes_only_the_reviewed_positional_arguments() {
         let (_tmp, env) = fixture();
         let selected = env.boxes().unwrap().remove(0);

@@ -437,6 +437,49 @@ mod tests {
     }
 
     #[test]
+    fn repository_configuration_rejects_unreadable_and_invalid_data() {
+        let root = tempfile::tempdir().unwrap();
+        let stop = AtomicBool::new(false);
+        let work = Work::new(&stop, 5);
+        let repo = root.path().join("repo");
+        fs::create_dir(&repo).unwrap();
+        let config = repo.join("config");
+        let load = || repo_config(root.path(), &work);
+        assert_eq!(load().unwrap_err().kind, Kind::Unavailable);
+        fs::create_dir(&config).unwrap();
+        assert_eq!(load().unwrap_err().kind, Kind::Storage);
+        fs::remove_dir(&config).unwrap();
+
+        for bytes in [
+            b"[repo]\nx=\xff".as_slice(),
+            b"[repo]\nx=\0",
+            b"invalid-key-file",
+        ] {
+            fs::write(&config, bytes).unwrap();
+            assert_eq!(load().unwrap_err().kind, Kind::Invalid);
+        }
+        fs::write(
+            &config,
+            "[remote \"origin\"]\nurl=https://origin.invalid/\ngpg-verify=true\n",
+        )
+        .unwrap();
+        let baseline = load().unwrap();
+        for name in ["-invalid", "temporary.flatpak", "unknown"] {
+            assert!(
+                fingerprint(root.path(), &baseline, name, &work)
+                    .unwrap()
+                    .is_none()
+            );
+        }
+        fs::write(&config, "[remote \"origin\"]\ngpg-verify=true\n").unwrap();
+        assert!(
+            fingerprint(root.path(), &load().unwrap(), "origin", &work)
+                .unwrap()
+                .is_none()
+        );
+    }
+
+    #[test]
     fn cli_recognition_reads_the_first_executable_without_running_it() {
         use std::os::unix::fs::PermissionsExt as _;
         let temp = tempfile::tempdir().unwrap();

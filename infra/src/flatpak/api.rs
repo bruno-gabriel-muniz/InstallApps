@@ -266,6 +266,22 @@ mod tests {
             catalog::read(&api, &path, &dir, arch, crate::CatalogMode::Local, &work).unwrap();
         assert!(updated.entries.is_empty());
         assert_ne!(updated.remotes, catalog.remotes);
+        {
+            use std::fmt::Write as _;
+            let mut many = base;
+            for n in 0..129 {
+                writeln!(
+                    many,
+                    "\n[remote \"fixture-{n}\"]\nurl=https://origin.invalid/\ngpg-verify=true"
+                )
+                .unwrap();
+            }
+            fs::write(&conf, many).unwrap();
+            assert_eq!(
+                api.sources(&path, arch, &work).unwrap_err().kind,
+                Kind::Invalid
+            );
+        }
         fs::write(&conf, "[core]\nrepo_version=1\nmode=bare-user-only\n").unwrap();
         assert_eq!(
             catalog::read(&api, &path, &dir, arch, crate::CatalogMode::Local, &work).unwrap(),

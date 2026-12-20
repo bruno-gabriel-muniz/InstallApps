@@ -352,3 +352,58 @@ impl Runner for Bash {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn shell(body: &str) -> Command {
+        let mut cmd = command("/bin/sh");
+        cmd.args(["-c", body]);
+        cmd
+    }
+
+    #[test]
+    fn command_probe_distinguishes_absence_from_failure() {
+        assert!(exists(&mut shell("exit 0")).unwrap());
+        assert!(!exists(&mut shell("exit 1")).unwrap());
+        for body in ["printf failure >&2; exit 1", "exit 2"] {
+            assert_eq!(exists(&mut shell(body)).unwrap_err().kind, Kind::Process);
+        }
+
+        let root = tempfile::tempdir().unwrap();
+        let mut missing = Command::new(root.path().join("missing"));
+        assert_eq!(query(&mut missing, None).unwrap_err().kind, Kind::Process);
+    }
+
+    #[test]
+    fn query_output_removes_terminal_title_and_colour_sequences() {
+        let mut cmd = shell(r"printf '\033]0;hidden\007\033[31mvisible\033[0m\r\n'");
+        assert_eq!(query(&mut cmd, None).unwrap(), "visible\n");
+    }
+
+    #[test]
+    fn effect_reports_timeouts_and_cancellation() {
+        let stop = AtomicBool::new(false);
+        assert_eq!(
+            effect(&mut shell("exec sleep 20"), 0, &stop)
+                .unwrap_err()
+                .kind,
+            Kind::Timeout
+        );
+        stop.store(true, Ordering::Release);
+        assert_eq!(
+            effect(&mut shell("exec sleep 20"), 1, &stop)
+                .unwrap_err()
+                .kind,
+            Kind::Cancelled
+        );
+        stop.store(false, Ordering::Release);
+        assert_eq!(
+            effect(&mut shell("exec sleep 20"), 1, &stop)
+                .unwrap_err()
+                .kind,
+            Kind::Timeout
+        );
+    }
+}
