@@ -42,6 +42,20 @@ Em Explorar e no seletor de distribuições, Esc fecha primeiro a ficha selecion
 
 No organizador, a ordem ocupa a área principal. Selecionar scripts abre a lista de caixas de seleção na direita ou alterna entre áreas em janela compacta. Retirar atualiza a marca mesmo com o painel fechado. Além dos botões, arrastar um membro para outro ponto reposiciona somente IDs que já estão na fila. A regressão da fila de grupos verifica se Remover da seleção desmarca o grupo na lista original. Antes, a fila mudava sem refletir no controle.
 
+### Biblioteca, Explorar e editor
+
+Em Explorar, os dados técnicos ficam em uma seção recolhível. **Gerenciar
+script** abre os detalhes da revisão salva e permite retornar à pesquisa
+com o filtro e o foco preservados. A indisponibilidade do catálogo
+Flatpak não impede pesquisar a biblioteca nem criar um rascunho.
+
+No editor Bash, **Operações disponíveis**, **Compatibilidade e requisitos**,
+**Configurações de IA** e **Informações técnicas** podem ser abertas
+conforme a tarefa. A validação expande os requisitos quando encontra um
+bloqueio de compatibilidade. A biblioteca mostra as operações indisponíveis
+com o motivo. Declarar suporte e conferir a revisão salva são passos
+distintos e seguem o contrato v1.4.
+
 ## Estado e confirmação
 
 S02 consulta `capabilities` pelo script e revisão exibidos. As opções mutuamente exclusivas começam em Instalar. Verificar instalação e Desinstalar só aparecem quando declaradas e conferidas no perfil. Um pedido individual envia `OperationRequest` a `plan_operation`. Grupos e seleção de lote conservam `plan`, com instalação sem argumentos. S09 recalcula com o mesmo pedido, inclusive a revisão esperada e a operação, e desabilita a autorização anterior durante a consulta.

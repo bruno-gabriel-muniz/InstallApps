@@ -1,5 +1,6 @@
 """Driver externo. Ações de teclado via X11 e observações via AT-SPI."""
 import os
+import signal
 import subprocess
 import time
 import pyatspi as at
@@ -64,7 +65,22 @@ def launch():
     global app,window
     app=subprocess.Popen([os.environ["INSTALLAPPS_BIN"]],cwd=os.environ["XDG_RUNTIME_DIR"],start_new_session=True)
     wait(lambda: any(w.getRoleName()=="frame" for w in all_nodes()))
-    window=wait(lambda:subprocess.check_output(["xdotool","search","--onlyvisible","--all","--pid",str(app.pid),"--name","InstallApps$"],text=True).splitlines()[0])
+    def app_window():
+        matches=subprocess.run(["xdotool","search","--onlyvisible","--name","InstallApps$"],
+                               text=True,capture_output=True,check=False,timeout=2).stdout
+        for candidate in matches.splitlines():
+            pid=subprocess.run(["xdotool","getwindowpid",candidate], text=True,
+                               capture_output=True,check=False,timeout=2).stdout.strip()
+            if pid and os.getsid(int(pid))==app.pid:
+                return candidate
+    window=wait(app_window)
+
+def stop_app(signum):
+    try:
+        os.killpg(app.pid,signum)
+    except ProcessLookupError:
+        pass
+    app.wait(5)
 
 def focused():
     return next((w for w in nodes(desktop) if focus(w)),None)
@@ -240,6 +256,7 @@ def main():
     seen("Nome")
     go("Nome")
     type_text("Exemplo")
+    press("Configurações de IA")
     press("Gerenciar agentes")
     seen("Editar agente")
     press("Editar agente")
@@ -252,13 +269,7 @@ def main():
     key("alt+Left")
     field=go("Nome").queryText()
     assert field.getText(0,field.characterCount)=="Exemplo"
-    key("Tab")
-    key("Tab")
-    key("Tab")
-    key("Tab")
-    key("space")
-    key("Down")
-    key("Return")
+    select("Destino de execução",1)
     press("Pedir à IA")
     seen("Preparar solicitação")
     go("O que deseja instalar ou mudar?")
@@ -306,6 +317,7 @@ def main():
     screen("S04-D")
     press("Usar no editor")
     seen("Salvar versão")
+    press("Informações técnicas")
     contains("Autoria: Meu chat · Base: nova")
     go("Escrever código Bash")
     key("ctrl+End")
@@ -511,7 +523,7 @@ def workspace():
     go("Exemplo · Meu chat")
     key("F2")
     seen("Editar script")
-    seen("Distribuições")
+    assert not any(w.name=="Distribuições" for w in all_nodes())
     go("Escrever código Bash")
     key("F6")
     wait(lambda:focused().name=="Copia  ▾")
@@ -562,7 +574,7 @@ def workspace():
         else:
             screen("S03-"+str(width))
         assert seen("Fechar").queryComponent().getExtents(at.WINDOW_COORDS)[0] > width-420
-    x("windowsize",window,"640","480")
+    size(640,480)
     seen("Menu")
     field=go("Distribuições").queryText()
     assert field.getText(0,field.characterCount)=="manual",repr(field.getText(0,field.characterCount))
@@ -643,6 +655,21 @@ def preferences_preview():
     key("Escape")
     key("Escape")
     seen("Salvar preferências")
+    press("Sobre e atualizações")
+    seen("Consultar versões e alterações")
+    contains("licença MIT")
+    contains("Compilação ")
+    press("Ver diagnóstico")
+    seen("Diagnóstico do InstallApps")
+    diagnosis=go("Instalação e compilação").queryText()
+    assert "version=" in diagnosis.getText(0,diagnosis.characterCount)
+    press("Copiar diagnóstico sanitizado")
+    contains("Diagnóstico sanitizado copiado.")
+    key("Escape")
+    refocus()
+    wait(lambda:focused().name=="Ver diagnóstico")
+    key("Escape")
+
 
 def theme_editor(name):
     x("windowsize",window,"1440","960")
@@ -1049,6 +1076,7 @@ def model():
                 press("Continuar editando")
                 refocus()
                 press("Usar no editor")
+                press("Informações técnicas")
                 contains("Autoria: Modelo + edição")
                 assert "extra" in go("Escrever código Bash").queryText().getText(0,-1)
                 assert "teste2" in go("Escrever código Bash").queryText().getText(0,-1)
@@ -1132,6 +1160,7 @@ def blocked_and_timed_out():
     select("Destino de execução",1)
     go("Escrever código Bash")
     type_text("true")
+    press("Compatibilidade e requisitos")
     go("Comandos necessários")
     type_text("installapps-requisito-inexistente")
     key("ctrl+s")
@@ -1167,8 +1196,7 @@ def interruption():
     press("Revisar operação")
     execute()
     pid=waiting_process()
-    app.kill()
-    app.wait(5)
+    stop_app(signal.SIGKILL)
     launch()
     seen("Bruno  ▾")
     key("alt+5")
@@ -1282,7 +1310,25 @@ def gui_v03():
         wait(lambda:focused().name=="Buscar aplicativos")
         key("Return")
         seen("Preparar instalação")
-        contains("Versão Git")
+        assert not any(w.name=="Versão Git" for w in all_nodes())
+        if theme=="grafite":
+            press("Informações técnicas")
+            contains("Versão Git")
+            press("Informações técnicas")
+            query_before=seen("Buscar aplicativos").queryText()
+            query_before=query_before.getText(0,query_before.characterCount)
+            press("Gerenciar script")
+            seen("Operação individual")
+            seen("Verificar instalação")
+            seen("Desinstalar")
+            key("Escape")
+            wait(lambda:focused().name=="Gerenciar script")
+            query_after=seen("Buscar aplicativos").queryText()
+            actual=query_after.getText(0,query_after.characterCount)
+            assert actual==query_before,(query_before,actual)
+            key("Escape")
+            wait(lambda:focused().name=="VS Code")
+            key("Return")
         wait(lambda:focused().name=="Script da biblioteca")
         matrix("02",theme,"Preparar instalação",True)
         if theme=="grafite":
@@ -1304,7 +1350,7 @@ def gui_v03():
             select("Todas as fontes",1)
             key("ctrl+f")
             type_text("Novo")
-            seen("Nenhum script encontrado com esses filtros.")
+            seen("Nenhum script da biblioteca corresponde à pesquisa.")
             assert not any(w.name=="Criar a partir da pesquisa" for w in all_nodes())
             select("Biblioteca",-1)
             select("Disponibilidade",2)
@@ -1315,8 +1361,7 @@ def gui_v03():
             assert go("Escrever código Bash").queryText().characterCount==0
             key("alt+Left")
             wait(lambda:focused().name=="Preparar instalação")
-            key("shift+Tab")
-            wait(lambda:focused().name=="Escrever um script")
+            go("Escrever um script")
             key("Up")
             wait(lambda:focused().name=="Pedir à IA")
             press("Preparar instalação")
@@ -1354,7 +1399,16 @@ def gui_v03():
                 "# Exemplo de revisão\n"
                 "printf '%s\\n' 'Concluído'")
         paste_text(clipboard,sample)
+        assert not any(w.name=="Comandos necessários" for w in all_nodes())
+        press("Compatibilidade e requisitos")
         go("Comandos necessários")
+        type_text("installapps-comando-ausente")
+        press("Compatibilidade e requisitos")
+        press("Validar script")
+        contains("Comando ausente: installapps-comando-ausente")
+        command=go("Comandos necessários").queryText()
+        assert command.getText(0,command.characterCount)=="installapps-comando-ausente"
+        key("ctrl+a")
         type_text("bash")
         seen("Rascunho alterado")
         editor_navigation("Editar script")
@@ -1527,7 +1581,10 @@ printf '%s\\n' "${{1:-traditional}}"
         else:
             seen("Operações padronizadas · conferidas neste perfil")
         side=seen("Área contextual")
-        visible={w.name for w in nodes(side) if w.name in operations}
+        controls={w.name:w for w in nodes(side) if w.name in operations
+                  and w.getRoleName() in {"check box","radio button"}}
+        assert set(controls)==set(operations)
+        visible={name for name,w in controls.items() if w.getState().contains(at.STATE_SENSITIVE)}
         assert visible==set(available),(visible,available)
 
     def radio(name,choices):
@@ -1544,7 +1601,9 @@ printf '%s\\n' "${{1:-traditional}}"
 
     def choose(operation):
         side=seen("Área contextual")
-        available=tuple(name for name in operations if any(w.name==name for w in nodes(side)))
+        available=tuple(name for name in operations if any(
+            w.name==name and w.getRoleName() in {"check box","radio button"}
+            and w.getState().contains(at.STATE_SENSITIVE) for w in nodes(side)))
         radio(operation,available)
         for name in operations:
             widget=next((w for w in nodes(side) if w.name==name),None)
@@ -1762,7 +1821,7 @@ printf '%s\\n' "${{1:-traditional}}"
         matrix("01",theme,"Salvar versão",prefix="v04-S03")
         press("Operações disponíveis")
         if os.getenv("CAPTURE"):
-            go("Conferir capacidades")
+            go("Declarar capacidades")
             def options_in_view():
                 _,top,_,_=bounds("Operações disponíveis")
                 _,bottom,_,height=bounds("Conferir capacidades","push button")
@@ -1823,6 +1882,9 @@ def box_journey():
 
     key("alt+8")
     go("Buscar aplicativos")
+    type_text("aplicativo inexistente")
+    seen("Nenhum aplicativo ou script corresponde à pesquisa.")
+    key("ctrl+a")
     type_text("audio")
     seen("Reprodutor Livre")
     seen("Alternativas relacionadas")
@@ -1852,6 +1914,7 @@ def box_journey():
     wait(lambda:focused().name=="Editor de Som")
     key("Return")
     seen("Flatpak de usuário")
+    press("Informações técnicas")
     contains("org.example.Sound")
     (root/"flatpak-delay").touch()
     press("Preparar instalação")
@@ -1887,7 +1950,10 @@ def box_journey():
     press("Detalhes do script")
     seen("Script tradicional · instalação sem argumentos")
     side=seen("Área contextual")
-    assert not any(w.name=="Desinstalar" for w in nodes(side))
+    unavailable=next(w for w in nodes(side)
+                     if w.name=="Desinstalar" and w.getRoleName() in {"check box","radio button"})
+    assert not unavailable.getState().contains(at.STATE_SENSITIVE)
+    contains("Script tradicional sem suporte declarado")
     press("Arquivar",side)
     press("Arquivar script")
     refocus()
@@ -2131,5 +2197,7 @@ if __name__=="__main__":
         print("AT-SPI OK")
     finally:
         if app.poll() is None:
-            app.terminate()
-            app.wait(5)
+            try:
+                stop_app(signal.SIGTERM)
+            except subprocess.TimeoutExpired:
+                stop_app(signal.SIGKILL)

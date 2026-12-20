@@ -28,17 +28,34 @@ pub(super) fn summary(state: &RevisionCapabilities) -> &'static str {
     }
 }
 
-pub(super) fn supports(state: &RevisionCapabilities, operation: Operation) -> bool {
+pub(super) fn declares(state: &RevisionCapabilities, operation: Operation) -> bool {
     match (state.declaration.capabilities, operation) {
         (_, Operation::Install) => true,
-        (ScriptCapabilities::FlagsV1 { check, .. }, Operation::Check) => {
-            check && state.locally_confirmed
-        }
-        (ScriptCapabilities::FlagsV1 { uninstall, .. }, Operation::Uninstall) => {
-            uninstall && state.locally_confirmed
-        }
+        (ScriptCapabilities::FlagsV1 { check, .. }, Operation::Check) => check,
+        (ScriptCapabilities::FlagsV1 { uninstall, .. }, Operation::Uninstall) => uninstall,
         _ => false,
     }
+}
+
+pub(super) fn unavailable(
+    state: &RevisionCapabilities,
+    operation: Operation,
+) -> Option<&'static str> {
+    if operation == Operation::Install {
+        None
+    } else if state.declaration.capabilities == ScriptCapabilities::Legacy {
+        Some("Script tradicional sem suporte declarado para esta operação.")
+    } else if !declares(state, operation) {
+        Some("Esta capacidade ainda não foi declarada nesta revisão.")
+    } else if !state.locally_confirmed {
+        Some("A capacidade declarada aguarda conferência local.")
+    } else {
+        None
+    }
+}
+
+pub(super) fn supports(state: &RevisionCapabilities, operation: Operation) -> bool {
+    unavailable(state, operation).is_none()
 }
 
 // As capacidades só alteram o Snapshot. Preserve o contexto e o histórico já carregados.

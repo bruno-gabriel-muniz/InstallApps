@@ -102,6 +102,15 @@ pub fn attribute(parent: &Panel, key: &str, value: &str) -> gtk::Label {
 pub fn heading(b: &Panel, s: &str) {
     label(b, s).add_css_class("brand")
 }
+pub fn disclosure(parent: &Panel, title: &str) -> (gtk::Expander, Panel) {
+    let expander = gtk::Expander::new(Some(title));
+    describe(&expander, title);
+    let content = col();
+    content.set_margin_top(8);
+    expander.set_child(Some(&content));
+    parent.append(&expander);
+    (expander, content)
+}
 pub fn describe(w: &impl IsA<gtk::Widget>, s: &str) {
     let tip = help::hint(s);
     w.set_tooltip_text(Some(&tip));

@@ -52,6 +52,14 @@ pub fn checks(c: &Check) -> String {
         c.warnings.join(" · ")
     )
 }
+fn inspection_message(error: Failure) -> String {
+    match error.kind {
+        Kind::Unavailable => format!("Ambiente indisponível. {}", error.message),
+        Kind::Incompatible => format!("Ambiente incompatível. {}", error.message),
+        _ => error.message,
+    }
+}
+
 pub fn scripts(u: &Ui, focus: Option<Id>) {
     let b = u.page(
         "Scripts",
@@ -189,7 +197,7 @@ pub fn scripts(u: &Ui, focus: Option<Id>) {
                 });
                 result.set_text(&format!(
                     "Versão {n} · {}",
-                    r.map_or_else(|e| e.message, |c| checks(&c))
+                    r.map_or_else(inspection_message, |c| checks(&c))
                 ));
                 refresh()
             },
@@ -218,7 +226,17 @@ pub fn scripts(u: &Ui, focus: Option<Id>) {
                 s.head.commit.chars().take(10).collect::<String>()
             ),
         );
-        let picker = operation_picker(u, &side, id, &s.head, &selection, &count, &selection_epoch);
+        let picker = operation_picker(u, &side, &s);
+        let visibility = cb!(selection,picker=>{
+            let individual = selection.borrow().len() <= 1;
+            picker.scope.set_visible(individual);
+            picker.review.set_visible(individual);
+            picker.state.invalidate();
+            if !individual { picker.install.set_active(true); }
+        });
+        visibility();
+        count.connect_label_notify(move |_| visibility());
+        let picker = picker.state;
         operations.insert(script, (s.head.id, picker));
         let r = row();
         primary(&r, "Editar script", cb!(u,s=>edit(&u,Some(s.clone()),None)));
@@ -298,15 +316,59 @@ impl OperationPicker {
     }
 }
 
-fn operation_picker(
-    u: &Ui,
-    side: &workspace::Page,
-    profile: Id,
-    revision: &Revision,
-    selection: &Rc<RefCell<Vec<Id>>>,
-    count: &gtk::Label,
-    selection_epoch: &Rc<Cell<u64>>,
-) -> Rc<OperationPicker> {
+#[derive(Clone)]
+struct IndividualControls {
+    scope: Panel,
+    review: Button,
+    install: gtk::CheckButton,
+    state: Rc<OperationPicker>,
+}
+
+pub(super) fn manage_revision(u: &Ui, script: Id, revision: Id) {
+    let data = u.data();
+    let Some(s) = data
+        .scripts
+        .iter()
+        .find(|s| s.id == script && s.head.id == revision)
+    else {
+        historical_version(u, script, revision);
+        return;
+    };
+    let page = u.page("Detalhes do script", "");
+    page.identify(&s.head.content.name);
+    label(&page, &s.head.content.description);
+    attribute(&page, "Destino", target(s.head.content.target.destination));
+    operation_picker(u, &page, s);
+    validation_details(u, &page, data.profile.id, &s.head);
+    let (_, technical) = disclosure(&page, "Informações técnicas");
+    attribute(&technical, "Revisão", &revision.to_string());
+    attribute(&technical, "Git", &s.head.commit);
+    attribute(&technical, "SHA-256", &s.head.sha256);
+    actions(page.actions(), |bar| {
+        button(
+            bar,
+            "Editar script",
+            cb!(u,s=>edit(&u,Some(s.clone()),None)),
+        );
+        button(bar, "Versões", cb!(u=>versions(&u,script,Some(revision))));
+    });
+}
+
+fn validation_details(u: &Ui, page: &workspace::Page, profile: Id, revision: &Revision) {
+    let status = label(page, "Validando ambiente e requisitos…");
+    let script = revision.script;
+    let draft = revision.content.clone();
+    u.task(
+        move |api| Ok(api.inspect(profile, script, &draft, &BoxSelection::Keep)),
+        move |_, result| {
+            status.set_text(&result.map_or_else(inspection_message, |c| checks(&c)));
+        },
+    );
+}
+
+fn operation_picker(u: &Ui, side: &workspace::Page, script_info: &Script) -> IndividualControls {
+    let profile = u.data().profile.id;
+    let revision = script_info.head.clone();
     let script = revision.script;
     let expected_revision = revision.id;
     let scope = col();
@@ -315,15 +377,18 @@ fn operation_picker(
     let state = Rc::new(OperationPicker::default());
     let status = label(&scope, "Consultando capacidades…");
     let install = check(&scope, operation_label(Operation::Install), true);
-    let options = [Operation::Check, Operation::Uninstall].map(|operation| {
+    let operations = [Operation::Check, Operation::Uninstall];
+    let options = operations.map(|operation| {
         let option = check(&scope, operation_label(operation), false);
         option.set_group(Some(&install));
-        option.set_visible(false);
-        option
+        option.set_sensitive(false);
+        let reason = label(&scope, "");
+        reason.add_css_class("muted");
+        (option, reason)
     });
     for (operation, option) in [Operation::Install, Operation::Check, Operation::Uninstall]
         .into_iter()
-        .zip([&install, &options[0], &options[1]])
+        .zip([&install, &options[0].0, &options[1].0])
     {
         let state = state.clone();
         option.connect_toggled(move |w| {
@@ -333,48 +398,35 @@ fn operation_picker(
             }
         });
     }
-    let capabilities = Rc::new(RefCell::new(None::<RevisionCapabilities>));
-    let confer = button(
+    let declare = button(
         &scope,
-        "Conferir capacidades",
-        cb!(u,capabilities,revision=>{
-            if let Some(current) = capabilities.borrow().as_ref() {
-                lifecycle::confirm(&u, profile, &revision, current, move |u| {
-                    u.reset_to(1, Some(script));
-                    u.say("Capacidades confirmadas neste perfil. Escolha uma operação para revisar.");
-                });
-            }
+        "Declarar operações",
+        cb!(u,script_info=>{
+            editor(&u, Some(script_info.clone()), None, None, None)
+                .capabilities.expander.set_expanded(true);
         }),
     );
+    let confer = compact("Conferir capacidades");
+    scope.append(&confer);
+    declare.set_visible(false);
     confer.set_visible(false);
+    let capabilities = Rc::new(RefCell::new(None::<RevisionCapabilities>));
     let review = primary(
         side.actions(),
         "Revisar operação",
-        cb!(u,state,scope,selection_epoch=>{
+        cb!(u,state,scope=>{
             let serial = state.serial.get();
-            let epoch = selection_epoch.get();
-            let selection_epoch = selection_epoch.clone();
             let scope = scope.downgrade();
             let state = state.clone();
             review::plan_operation_if(&u, OperationRequest {
                 script, expected_revision, operation: state.operation.get(),
-            }, move |_| serial == state.serial.get() && epoch == selection_epoch.get()
+            }, move |_| serial == state.serial.get()
                 && scope.upgrade().is_some_and(|w| w.is_mapped()));
         }),
     );
     Command::Review.bind(review.clone());
-    let visibility = cb!(selection,scope,review,install=>{
-        let scripts = selection.borrow();
-        let individual = scripts.len() <= 1;
-        scope.set_visible(individual);
-        review.set_visible(individual);
-        if !individual { install.set_active(true); }
-    });
-    visibility();
-    count.connect_label_notify(move |_| visibility());
 
-    // Query when the detail actually opens, and again after navigation.
-    // The weak root and token exclude deliveries for a closed or remounted panel.
+    // A resposta pertence ao quadro, à revisão e à geração consultados.
     let query = Query::default();
     side.root.connect_unmap({
         let query = query.clone();
@@ -386,22 +438,29 @@ fn operation_picker(
             install.set_active(true);
         }
     });
-    side.root.connect_map({
+    let load = {
         let u = u.clone();
         let root = side.root.downgrade();
-        move |_| {
+        let confer = confer.downgrade();
+        let capabilities = capabilities.clone();
+        Rc::new(move || {
+            let Some(confer) = confer.upgrade() else {
+                return;
+            };
             let token = query.start(&u);
             let query = query.clone();
             let root = root.clone();
             let status = status.clone();
             let options = options.clone();
-            let confer = confer.clone();
+            let declare = declare.clone();
             let capabilities = capabilities.clone();
             let generation = u.data().snap.generation;
             status.set_text("Consultando capacidades…");
-            for option in &options {
-                option.set_visible(false);
+            for (option, reason) in &options {
+                option.set_sensitive(false);
+                reason.set_visible(false);
             }
+            declare.set_visible(false);
             confer.set_visible(false);
             capabilities.replace(None);
             u.task(
@@ -416,12 +475,16 @@ fn operation_picker(
                     match result {
                         Ok(current) => {
                             status.set_text(lifecycle::summary(&current));
-                            for (operation, option) in [Operation::Check, Operation::Uninstall]
-                                .into_iter()
-                                .zip(options)
+                            let mut undeclared = false;
+                            for (operation, (option, reason)) in operations.into_iter().zip(options)
                             {
-                                option.set_visible(lifecycle::supports(&current, operation));
+                                let missing = lifecycle::unavailable(&current, operation);
+                                option.set_sensitive(lifecycle::supports(&current, operation));
+                                reason.set_visible(missing.is_some());
+                                reason.set_text(missing.unwrap_or_default());
+                                undeclared |= !lifecycle::declares(&current, operation);
                             }
+                            declare.set_visible(undeclared);
                             confer.set_visible(lifecycle::pending(&current));
                             capabilities.replace(Some(current));
                         }
@@ -432,9 +495,31 @@ fn operation_picker(
                     }
                 },
             );
+        })
+    };
+    side.root.connect_map({
+        let load = load.clone();
+        move |_| load()
+    });
+    if side.root.is_mapped() {
+        load();
+    }
+    let confirm = cb!(u,capabilities,revision,load=> {
+        if let Some(current) = capabilities.borrow().as_ref() {
+            let load = load.clone();
+            lifecycle::confirm(&u, profile, &revision, current, move |u| {
+                load();
+                u.say("Capacidades confirmadas neste perfil. Escolha uma operação para revisar.");
+            });
         }
     });
-    state
+    confer.connect_clicked(move |_| confirm());
+    IndividualControls {
+        scope,
+        review,
+        install,
+        state,
+    }
 }
 
 pub fn historical_version(u: &Ui, script: Id, revision: Id) {
@@ -539,6 +624,7 @@ struct Form {
     description: Entry,
     code: gtk::TextView,
     dest: gtk::DropDown,
+    compatibility: gtk::Expander,
     distros: Entry,
     arches: Entry,
     requires: Entry,
@@ -593,9 +679,12 @@ impl Form {
             u.say("Escolha explicitamente o destino de execução.");
             return None;
         };
+        Some(self.draft(destination))
+    }
+    fn draft(&self, destination: Destination) -> Draft {
         let bash = text(&self.code);
         let author = draft_author(&self.author.borrow(), &bash);
-        Some(Draft {
+        Draft {
             name: self.name.text().into(),
             description: self.description.text().into(),
             bash,
@@ -606,7 +695,7 @@ impl Form {
                 arches: split(&self.arches),
                 requires: split(&self.requires),
             },
-        })
+        }
     }
 }
 fn fill_target(u: &Ui, f: &Form, probe: &machine::Probe, origin: &gtk::Label) {
@@ -729,12 +818,6 @@ fn editor(
     name.set_halign(gtk::Align::Fill);
     name.grab_focus();
     let description = entry(&b, "Descrição", "");
-    let agent = agents_list(
-        &b,
-        &m,
-        s.as_ref().map_or(m.settings.default_agent, |s| s.agent),
-    );
-    button(&b, "Gerenciar agentes", cb!(u=>profiles::agents(&u)));
     let prefer_box = m.context.strategy == Strategy::PreferDistrobox
         && m.context.preferred_box.is_some()
         && !m.host.container;
@@ -808,26 +891,36 @@ fn editor(
     let code = area(&side, "Escrever código Bash", "", true);
     line_numbers(&code);
     let r = row();
-    r.append(&ask);
     button(&r, "Desfazer", cb!(code=>code.buffer().undo()));
     button(&r, "Refazer", cb!(code=>code.buffer().redo()));
     let tools = wrap_actions(&side, &r);
     side.reorder_child_after(&tools, None::<&gtk::Widget>);
-    heading(&b, "Compatibilidade e requisitos");
+    let preparation = u.frames.borrow().last().unwrap().preparation.clone();
+    let base = s.as_ref().map(|s| s.head.clone());
+    let restoring = base.is_some() && override_draft.is_some();
+    let capabilities = CapabilityForm::new(&b, preparation, prepared, restoring);
+    let (compatibility, requirements) = disclosure(&b, "Compatibilidade e requisitos");
     label(
-        &b,
+        &requirements,
         "Separe valores por vírgula. Vazio aceita qualquer sistema ou dispensa comandos extras.",
     )
     .add_css_class("muted");
-    let distros = entry(&b, "Distribuições", "");
-    let arches = entry(&b, "Arquiteturas", "");
-    let requires = entry(&b, "Comandos necessários", "");
+    let distros = entry(&requirements, "Distribuições", "");
+    let arches = entry(&requirements, "Arquiteturas", "");
+    let requires = entry(&requirements, "Comandos necessários", "");
+    let (_, ai) = disclosure(&b, "Configurações de IA");
+    let agent = agents_list(
+        &ai,
+        &m,
+        s.as_ref().map_or(m.settings.default_agent, |s| s.agent),
+    );
+    button(&ai, "Gerenciar agentes", cb!(u=>profiles::agents(&u)));
+    let (_, technical) = disclosure(&b, "Informações técnicas");
     for field in [&distros, &arches, &requires] {
         field.set_halign(gtk::Align::Fill);
     }
     dest.set_halign(gtk::Align::Fill);
     agent.set_halign(gtk::Align::Fill);
-    let base = s.as_ref().map(|s| s.head.clone());
     let mut a = ("Manual".into(), String::new());
     if let Some(d) = override_draft
         .as_ref()
@@ -876,6 +969,13 @@ fn editor(
         });
     });
     dirty.set(override_draft.is_some());
+    // Os filhos recolhidos podem ficar fora da árvore observada por watch.
+    for field in [&distros, &arches, &requires] {
+        let dirty = dirty.clone();
+        field.connect_changed(move |_| dirty.set(true));
+    }
+    let agent_dirty = dirty.clone();
+    agent.connect_selected_notify(move |_| agent_dirty.set(true));
     let changed = dirty.clone();
     status.set_wrap(false);
     status.set_ellipsize(gtk::pango::EllipsizeMode::End);
@@ -927,9 +1027,6 @@ fn editor(
             }),
         );
     });
-    let preparation = u.frames.borrow().last().unwrap().preparation.clone();
-    let restoring = base.is_some() && override_draft.is_some();
-    let capabilities = CapabilityForm::new(&b, preparation, prepared, restoring);
     let form = Form {
         capabilities,
         selection,
@@ -938,6 +1035,7 @@ fn editor(
         description,
         code,
         dest,
+        compatibility: compatibility.clone(),
         distros,
         arches,
         requires,
@@ -956,23 +1054,46 @@ fn editor(
         let origin = origin.clone();
         field.connect_changed(move |_| origin.set_text("Compatibilidade preenchida manualmente."));
     }
+    let validation = label(&verification, "");
     let checks_row = row();
     button(
         &checks_row,
         "Usar ambiente escolhido",
-        cb!(u,form,probe,origin=>fill_target(&u,&form,&probe,&origin)),
+        cb!(u,form,probe,origin,compatibility=>{
+            compatibility.set_expanded(true);
+            fill_target(&u,&form,&probe,&origin);
+        }),
     );
     Command::Refresh.bind(button(
         &checks_row,
         "Validar script",
-        cb!(u,form=>{
+        cb!(u,form,compatibility,validation=>{
             if let Some(d)=form.read(&u){
+                validation.set_text("Validando script…");
+                let (compatibility, validation) = (compatibility.clone(), validation.clone());
                 let submitted=d.clone();
                 let f=form.clone();
                 let selection=form.selection(d.target.destination);let requested=selection.clone();
-                u.task(move|a|Ok(a.inspect(id,script,&d,&selection)),move|u,result|{
-                    if f.read(u).as_ref()==Some(&submitted)&&f.selection(submitted.target.destination)==requested{
-                        match result{Ok(c)=>u.say(&checks(&c)),Err(e)=>u.error(e)}
+                u.task(move|a|Ok(a.inspect(id,script,&d,&selection)),move|_,result|{
+                    let dest = submitted.target.destination;
+                    if f.destination() == Some(dest) && f.draft(dest) == submitted && f.selection(dest) == requested {
+                        match result {
+                            Ok(c) => {
+                                if c.blockers.iter().any(|message| [
+                                    "Distribuição incompatível:", "Arquitetura incompatível:", "Comando ausente:",
+                                ].iter().any(|prefix| message.starts_with(prefix))) {
+                                    compatibility.set_expanded(true);
+                                }
+                                let outcome = checks(&c);
+                                validation.set_text(&outcome);
+                            }
+                            Err(e) => {
+                                if requirement_error(&e) { compatibility.set_expanded(true); }
+                                validation.set_text(&inspection_message(e));
+                            }
+                        }
+                    } else {
+                        validation.set_text("");
                     }
                 })
             }
@@ -982,7 +1103,7 @@ fn editor(
     let source = form.author.clone();
     let base = form.base.as_ref().map_or("nova", |r| &r.commit).to_owned();
     let caption = move |name: &str| format!("Autoria: {name} · Base: {base}");
-    let authorship = label(&b, &caption(&source.borrow().0));
+    let authorship = label(&technical, &caption(&source.borrow().0));
     form.code.buffer().connect_changed(move |buf| {
         let bash = buf.text(&buf.start_iter(), &buf.end_iter(), true);
         authorship.set_text(&caption(&draft_author(&source.borrow(), &bash)));
@@ -1022,8 +1143,9 @@ fn editor(
     let bar = wrap_actions(b.actions(), &controls);
     bar.set_max_children_per_line(2);
     bar.set_homogeneous(true);
+    let code_actions = row();
     Command::bind_editor_review(button(
-        side.actions(),
+        &code_actions,
         "Revisar instalação",
         cb!(u,form=>{
             if form.capabilities.prepared.get() && !form.dirty.get() && form.base.is_some() {
@@ -1040,12 +1162,54 @@ fn editor(
             }
         }),
     ));
+    let code_bar = wrap_actions(side.actions(), &code_actions);
+    // The same command follows the editor when the compact layout shows one panel.
+    let move_ask = {
+        let (main, code) = (b.header.downgrade(), code_bar.downgrade());
+        move |show_code| {
+            let (Some(main), Some(code)) = (main.upgrade(), code.upgrade()) else {
+                return;
+            };
+            if show_code {
+                if ask.parent().as_ref() == Some(main.upcast_ref()) {
+                    main.remove(&ask);
+                }
+                if ask.parent().is_none() {
+                    code.insert(&ask, -1);
+                    if let Some(child) = ask.parent() {
+                        child.set_focusable(false);
+                    }
+                }
+            } else {
+                if let Some(child) = ask.parent().and_downcast::<gtk::FlowBoxChild>() {
+                    code.remove(&child);
+                    child.set_child(None::<&gtk::Widget>);
+                }
+                if ask.parent().is_none() {
+                    main.append(&ask);
+                }
+            }
+        }
+    };
+    move_ask(side.root.is_mapped());
+    side.root.connect_map({
+        let move_ask = move_ask.clone();
+        move |_| move_ask(true)
+    });
+    side.root.connect_unmap(move |_| move_ask(false));
     save.connect_clicked({
         let form = form.clone();
         let u = u.clone();
         move |_| save_draft(&u, &form, script, false)
     });
     form
+}
+
+fn requirement_error(error: &Failure) -> bool {
+    error.kind == Kind::Invalid
+        && ["Requisitos devem ser", "Use minúsculas na arquitetura"]
+            .iter()
+            .any(|prefix| error.message.starts_with(prefix))
 }
 
 fn save_draft(u: &Ui, form: &Form, script: Id, review_after: bool) {
@@ -1070,15 +1234,24 @@ fn save_draft(u: &Ui, form: &Form, script: Id, review_after: bool) {
         u.say("Aguarde a execução ou interrompa antes de salvar a versão.");
         return;
     }
+    let compatibility = form.compatibility.clone();
     u.task_delivery(
-        move |api| {
-            let snapshot = api.apply(profile, generation, change).map_err(|mut error| {
-                error.message = format!("Falha ao salvar a versão. {}", error.message);
-                error
-            })?;
-            Ok((snapshot, api.context(profile)))
-        },
-        move |u, (snapshot, context), current| {
+        move |api| Ok(api.apply(profile, generation, change)
+            .map(|snapshot| (snapshot, api.context(profile)))),
+        move |u, result, current| {
+            let (snapshot, context) = match result {
+                Ok(saved) => saved,
+                Err(mut error) => {
+                    if current {
+                        if requirement_error(&error) {
+                            compatibility.set_expanded(true);
+                        }
+                        error.message = format!("Falha ao salvar a versão. {}", error.message);
+                        u.error(error);
+                    }
+                    return;
+                }
+            };
             let data = u.data();
             if data.profile.id != profile || data.snap.generation > snapshot.generation { return; }
             let saved = snapshot.data.scripts.iter().find(|s| s.id == script).cloned();
@@ -1123,6 +1296,7 @@ struct CapabilityForm {
     options: Panel,
     status: gtk::Label,
     controls: Panel,
+    confirm: Button,
     saved: Rc<RefCell<Option<RevisionCapabilities>>>,
     prepared: Rc<Cell<bool>>,
     syncing: Rc<Cell<bool>>,
@@ -1136,9 +1310,7 @@ impl CapabilityForm {
         choice: Option<ScriptCapabilities>,
         restoring: bool,
     ) -> Self {
-        let expander = gtk::Expander::new(Some("Operações disponíveis"));
-        let content = col();
-        content.set_margin_top(8);
+        let (expander, content) = disclosure(b, "Operações disponíveis");
         let legacy = check(&content, "Script tradicional", true);
         let flags = check(&content, "Script com operações padronizadas", false);
         flags.set_group(Some(&legacy));
@@ -1168,9 +1340,9 @@ impl CapabilityForm {
             },
         );
         let controls = col();
+        let confirm = compact("Conferir capacidades");
+        confirm.set_sensitive(false);
         content.append(&controls);
-        expander.set_child(Some(&content));
-        b.append(&expander);
         let form = Self {
             expander,
             legacy,
@@ -1180,6 +1352,7 @@ impl CapabilityForm {
             options,
             status,
             controls,
+            confirm,
             saved: Rc::default(),
             prepared,
             syncing: Rc::default(),
@@ -1226,6 +1399,8 @@ impl CapabilityForm {
         self.status.set_text(lifecycle::summary(&current));
         self.prepared
             .set(self.read() != current.declaration.capabilities);
+        self.confirm
+            .set_sensitive(lifecycle::pending(&current) && !self.prepared.get());
         self.saved.replace(Some(current));
     }
 
@@ -1237,12 +1412,14 @@ impl CapabilityForm {
                     return;
                 }
                 this.options.set_visible(this.flags.is_active());
-                let saved = this
-                    .saved
-                    .borrow()
+                let current = this.saved.borrow();
+                let saved = current
                     .as_ref()
                     .map_or(ScriptCapabilities::Legacy, |v| v.declaration.capabilities);
                 this.prepared.set(this.read() != saved);
+                this.confirm.set_sensitive(
+                    !this.prepared.get() && current.as_ref().is_some_and(lifecycle::pending),
+                );
             });
         }
         let Some(base) = form.base.clone() else {
@@ -1326,41 +1503,34 @@ impl CapabilityForm {
                     });
                 }),
             );
-            button(
-                bar,
-                "Conferir capacidades",
-                cb!(u,form,base=>{
-                    let this = form.capabilities.clone();
-                    if form.dirty.get() || this.prepared.get() {
-                        u.say("Salve a revisão e declare as mudanças antes da conferência.");
-                        return;
+            bar.append(&self.confirm);
+            let confirm = cb!(u,form,base=>{
+                let this = form.capabilities.clone();
+                if form.dirty.get() || this.prepared.get() {
+                    u.say("Salve a revisão e declare as mudanças antes da conferência.");
+                    return;
+                }
+                let Some(current) = this.saved.borrow().clone() else { return; };
+                lifecycle::confirm(&u, profile, &base, &current, {
+                    let mut confirmed = current.clone();
+                    confirmed.locally_confirmed = true;
+                    move |u| {
+                        this.show(confirmed.clone());
+                        u.say("Capacidades confirmadas neste perfil.");
                     }
-                    let Some(current) = this.saved.borrow().clone() else { return; };
-                    lifecycle::confirm(&u, profile, &base, &current, {
-                        let mut confirmed = current.clone();
-                        confirmed.locally_confirmed = true;
-                        move |u| {
-                            this.show(confirmed.clone());
-                            u.say("Capacidades confirmadas neste perfil.");
-                        }
-                    });
-                }),
-            );
+                });
+            });
+            self.confirm.connect_clicked(move |_| confirm());
         });
     }
 }
 
 fn assistant(u: &Ui, f: Form, objective: &str) {
-    if objective.is_empty() && f.read(u).is_none() {
-        return;
-    }
     let m = u.data();
     let b=u.page("1 de 4 · Pedido","Na próxima etapa você escolhe se quer informar o destino ao agente. O nome da caixa fica neste computador.");
     b.identify(&f.name.text());
     let goal = area(&b, "O que deseja instalar ou mudar?", objective, true);
-    if !objective.is_empty() {
-        goal.grab_focus();
-    }
+    goal.grab_focus();
     u.watch_text(&goal);
     let agents = agents_list(&b, &m, selected(&m, &f.agent).map(|a| a.id));
     button(&b, "Cadastrar agente", cb!(u=>profiles::agent(&u,None)));
@@ -1483,8 +1653,7 @@ fn confer(u: &Ui, f: Form, preview: machine::PreviewText, summary: String) {
         "Analisar resposta",
         cb!(u=>{
         let raw=text(&response);let mode=pure.is_active();let f=f.clone();let a=p.agent.clone();let id=u.data().profile.id;
-        let Some(mut draft)=f.read(&u) else{return};
-        draft.target.destination=dest;
+        let mut draft=f.draft(dest);
         let script=f.script;let selection=f.selection(dest);
         u.task(move|api|{
         let mut v=api.parse(&raw)?;
