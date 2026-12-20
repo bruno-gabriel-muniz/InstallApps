@@ -161,6 +161,21 @@ O relatório inicialmente mediu 88,66% na Infra em um ambiente sem a libflatpak.
 | Desktop | 5260 / 6079 | 86,53% |
 | Workspace | 10791 / 11953 | 90,28% |
 
+## Evidência local da GUI v0.4
+
+A integração GTK em `4dc13e3` passou pela jornada principal também com o pacote Linux instalado em prefixo temporário. A jornada v0.4 passou com o pacote recompilado em `32467f3` e verificou a preservação do catálogo após a remoção do executável. A galeria de 41 capturas inclui a biblioteca, o editor e a revisão de desinstalação nos três temas e nos quatro tamanhos da matriz. A conferência de capacidades e a autorização de desinstalação também foram registradas. [Reproduzir a galeria](gallery.md#ciclo-de-vida-na-v04)
+
+A validação local usou Ubuntu 24.04, GTK 4.14.5, Rust 1.100.1, cargo-llvm-cov 0.9.4 e libflatpak 1.14.6. Passaram rustfmt, Clippy, compilação, Rustdoc, 83 testes Rust, a instalação temporária e as jornadas GTK principal, v0.3, v0.4 e com Distrobox simulada. Entre os testes Rust passaram o consumidor do contrato e a leitura nativa de AppStream. O ensaio opcional com Distrobox real permaneceu ignorado. O sandbox bloqueou sockets locais na primeira tentativa. Os testes foram reexecutados com autorização para abrir esses sockets. As jornadas usaram Xvfb, com diagnósticos de foco do GTK e de cache do AT-SPI.
+
+A execução final de `coverage.sh` mesclou os testes Rust com quatro perfis LLVM da jornada principal, um da v0.3 e um da v0.4. O ensaio GTK com Distrobox simulada passou em compilação própria. Todos os pisos de cobertura foram atingidos.
+
+| Área | Linhas cobertas / medidas | Cobertura |
+|---|---:|---:|
+| Core | 1712 / 1765 | 97,00% |
+| Infra | 3837 / 4109 | 93,38% |
+| Desktop | 6277 / 7159 | 87,68% |
+| Workspace | 11826 / 13033 | 90,74% |
+
 ## Evidência local da alpha.1
 
 Ubuntu 24.04 x86_64 em contêiner, GTK 4.14.5, Git CLI, Rust 1.100.1 e cargo-llvm-cov 0.9.4. A execução local da GUI v0.2 com contratos v1.2 teve 41 testes Rust aprovados e um ensaio optativo com Distrobox real ignorado. Passaram compilação de release, Clippy, rustfmt, Rustdoc, instalação em prefixo temporário e validação do lançador com GIO. O ensaio AT-SPI com Xvfb também passou com o pacote extraído, incluindo reabertura do histórico arquivado e remoção com preservação dos dados. A sessão virtual avisou que DRI3 não estava disponível e registrou avisos transitórios do cache AT-SPI. O driver concluiu com renderização Cairo. Esses resultados locais foram registrados em `ee4c9d2` e não atestam a execução da CI remota.

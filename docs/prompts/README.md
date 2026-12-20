@@ -83,4 +83,4 @@ Implementado na fachada, na Infra e no consumidor externo. A seleção de opera�
 
 ## 2026-12-19 · [GUI v0.4 e ciclo de vida dos scripts](2026-12-19-gui-v0.4.md)
 
-Pedido integral recebido na conversa. Integra os contratos v1.4, implementados em `d24c7ca`, à biblioteca, ao editor, à revisão, à execução e ao histórico GTK. A implementação e a validação estão em andamento.
+Pedido integral recebido na conversa e arquivado em `e8efec0`. A GUI integra os contratos v1.4 de `d24c7ca` à biblioteca, ao editor, à revisão, à execução e ao histórico GTK. A implementação está em `4dc13e3` e o ajuste para novos rascunhos Flatpak em `32467f3`. [Evidência local da GUI v0.4](../development/testing.md#evidência-local-da-gui-v04)
