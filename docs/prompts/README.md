@@ -80,3 +80,7 @@ Pedido integral recebido durante a integração v1.3. A regra de retomada está 
 Pedido integral da conversa com referência em `cb68403`. Aprova a [proposta v1.4](../development/contracts-v1.4-proposal.md). O [contrato e o diff registrados antes da implementação](../development/contracts-v1.4.md) estão em `d915870`. A [política de continuidade por etapas](../../AGENTS.md#checkpoints) substitui a instrução sobre aviso de franquia em `50c9697`.
 
 Implementado na fachada, na Infra e no consumidor externo. A seleção de operações individuais fica disponível para a integração futura da GUI. Consulte a [evidência de testes e cobertura](../development/testing.md#evidência-local-dos-contratos-v14).
+
+## 2026-12-19 · [GUI v0.4 e ciclo de vida dos scripts](2026-12-19-gui-v0.4.md)
+
+Pedido integral recebido na conversa. Integra os contratos v1.4, implementados em `d24c7ca`, à biblioteca, ao editor, à revisão, à execução e ao histórico GTK. A implementação e a validação estão em andamento.
