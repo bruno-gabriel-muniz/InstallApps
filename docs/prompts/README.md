@@ -84,3 +84,15 @@ Implementado na fachada, na Infra e no consumidor externo. A seleção de opera�
 ## 2026-12-19 · [GUI v0.4 e ciclo de vida dos scripts](2026-12-19-gui-v0.4.md)
 
 Pedido integral recebido na conversa e arquivado em `e8efec0`. A GUI integra os contratos v1.4 de `d24c7ca` à biblioteca, ao editor, à revisão, à execução e ao histórico GTK. A implementação está em `4dc13e3` e o ajuste para novos rascunhos Flatpak em `32467f3`. [Evidência local da GUI v0.4](../development/testing.md#evidência-local-da-gui-v04)
+
+## 2026-12-20 · [Distribuição, atualização e documentação](2026-12-20-distribution.md)
+
+Pedido original de diagnóstico da instalação, identificação da compilação,
+instalador nativo, AppImage, manutenção e diagramas. Implementação iniciada
+sobre `5318ac7` e retomada no complemento abaixo.
+
+## 2026-12-20 · [Catálogo Flatpak, usabilidade e cobertura](2026-12-20-flatpak-usability-and-coverage.md)
+
+Complemento com o diagnóstico em Bazzite, novos critérios de cobertura e
+prioridade para corrigir o catálogo e simplificar a interface. Mantém os
+contratos v1.4 e as entregas de distribuição do pedido original.
