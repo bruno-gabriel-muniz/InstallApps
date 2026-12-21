@@ -306,6 +306,35 @@ e o workspace a 13.800/14.481 (95,30%). Os novos cenários cobriram
 61 linhas adicionais no Desktop. O modo estrito ainda falha no Desktop,
 onde faltam sete linhas para 95%. A CI continua com os pisos da transição.
 
+## Validação da Etapa 02A
+
+Na Distrobox Ubuntu 24.04, os testes Rust e as quatro jornadas GTK
+passaram com a infraestrutura de `3d2e378`. A primeira medição consolidou
+os perfis e a retomada reproduziu os quatro relatórios byte a byte.
+O modo estrito retornou 1, com Infra em 91,85% e Workspace em 94,27%.
+O teste nativo de AppStream havia retornado cedo porque a libflatpak
+estava indisponível na caixa.
+
+A segunda medição exigiu o teste nativo com
+`INSTALLAPPS_TEST_LIBFLATPAK=1`. A libflatpak 1.14.6 e as dependências
+Ubuntu foram extraídas em diretório privado e carregadas apenas na
+sessão de teste. A execução `run.CVog0POd` e sua retomada passaram em
+modo estrito. A retomada reaproveitou as seis etapas e reproduziu
+`workspace.lcov`, `box-desktop.lcov`, `report.txt` e `summary.txt`
+byte a byte.
+
+| Camada | Linhas cobertas / medidas | Cobertura |
+| --- | ---: | ---: |
+| Core | 1.732 / 1.778 | 97,41% |
+| Infra | 4.951 / 5.203 | 95,16% |
+| Desktop | 7.612 / 8.001 | 95,14% |
+| Workspace | 14.295 / 14.982 | 95,41% |
+
+Em comparação com o relatório local anterior, cuja revisão exata não
+foi confirmada, o resultado tem uma linha coberta a menos em
+`infra/src/process.rs`. Os avisos de foco GTK, cache AT-SPI e DRI3
+persistiram nas sessões Xvfb.
+
 ## Evidência local da alpha.1
 
 Ubuntu 24.04 x86_64 em contêiner, GTK 4.14.5, Git CLI, Rust 1.100.1 e cargo-llvm-cov 0.9.4. A execução local da GUI v0.2 com contratos v1.2 teve 41 testes Rust aprovados e um ensaio optativo com Distrobox real ignorado. Passaram compilação de release, Clippy, rustfmt, Rustdoc, instalação em prefixo temporário e validação do lançador com GIO. O ensaio AT-SPI com Xvfb também passou com o pacote extraído, incluindo reabertura do histórico arquivado e remoção com preservação dos dados. A sessão virtual avisou que DRI3 não estava disponível e registrou avisos transitórios do cache AT-SPI. O driver concluiu com renderização Cairo. Esses resultados locais foram registrados em `ee4c9d2` e não atestam a execução da CI remota.

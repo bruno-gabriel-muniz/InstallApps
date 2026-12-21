@@ -127,5 +127,6 @@ cobertura de linhas no Desktop.
 
 Pedido integral da conversa. Acrescenta o diagnóstico modular, a retomada
 de cobertura e o acompanhamento por objetivos após a etapa 01 (`dc1ba1e`).
-Diagnóstico implementado em `1f1e706`. A revisão documental da etapa 02
-continua como objetivo separado. [Guia técnico](../development/diagnostics.md)
+Diagnóstico em `1f1e706`, instruções em `ac6f46a` e cobertura retomável em
+`3d2e378`. A revisão documental da etapa 02 continua como objetivo separado.
+[Guia técnico](../development/diagnostics.md)
