@@ -75,6 +75,18 @@ Prioritize maintainability, testability and usability. Keep changes small.
   workspace checks once relevant changes are consolidated. Keep the
   quality criteria in force regardless of the remaining token allowance.
 
+## Local Development Metrics
+
+- Start [local metrics](docs/development/metrics.md) before substantive work.
+  Record initial complexity, the classification criterion and verifiable objectives.
+  Keep the task ID in the checkpoint and reuse it with a new session ID on resume.
+  Record scope changes separately.
+- Record relevant diagnostics, check outcomes and their tested revisions as work
+  progresses. Preserve interrupted reports independently of the checkpoint.
+  Finish the session after consolidating evidence and declaring attributable commits.
+- Use inexpensive, task-scoped evidence and mark missing metrics as unavailable.
+  Small requests and explanatory answers only need the relevant facts.
+
 ## Usage Reporting
 
 - When available, report each agent's model, reasoning effort, input tokens,
@@ -128,7 +140,9 @@ Prioritize maintainability, testability and usability. Keep changes small.
 - For substantial work, summarize objective status, changes and technical
   decisions, errors and corrections, validation, coverage before and after,
   outstanding risks, commits and repository status, available incremental
-  usage, and the recommended next objective.
+  usage, and the recommended next objective. Include initial complexity,
+  elapsed time and resumptions, rework and prevention opportunities, and
+  the local JSON report path. Write the summary in Brazilian Portuguese.
 - Report failed checks even after a successful commit. Cite evidence for
   successful validation. Omit irrelevant sections for small tasks.
 

@@ -34,6 +34,8 @@ INSTALLAPPS_GUI_V04=1 ./scripts/test-e2e.sh
 
 O [índice técnico](../../DOCS-AGENTS.md) relaciona cada área aos testes específicos. O teste do [JSON de exemplo](../example.installapps.json) lê o arquivo diretamente da árvore do projeto.
 
+Para registrar verificações e associar a cobertura à revisão medida, consulte o [guia de métricas locais](metrics.md#testes-diagnóstico-e-cobertura). Teste o coletor com `PYTHONDONTWRITEBYTECODE=1 python3 scripts/test-metrics.py`.
+
 ## Ensaio de caixa
 
 A jornada GTK `./scripts/test-boxes.sh` usa uma cópia temporária das crates com runtime simulado e respostas locais de catálogo Flatpak e metadados OCI. O binário fica em `target/box-journey`. A fachada, as validações e a navegação percorrem o caminho normal. O teste confere busca, métodos, cancelamento, rascunho Flatpak e a referência fixada das cinco imagens até D11. O simulador exige o comando de criação esperado e registra as chamadas. A jornada também cobre tentativa inválida, criação parada, retorno ao rascunho, reabertura, troca para execução direta e a conferência dos dados nos três temas. A CI usa o binário de produção instrumentado na cobertura e executa a jornada simulada em uma etapa própria.

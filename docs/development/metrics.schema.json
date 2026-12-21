@@ -1,0 +1,653 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "InstallApps development metrics — relatório persistido",
+  "$ref": "#/$defs/report",
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$"},
+    "note": {"type": "string", "minLength": 1, "maxLength": 240},
+    "count": {"type": "integer", "minimum": 0},
+    "revision": {"type": "string", "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"},
+    "timestamp": {"type": "string", "format": "date-time"},
+    "provenance": {"enum": ["measured", "derived", "reported", "estimated", "unavailable", "not_applicable"]},
+    "counters": {
+      "type": "object",
+      "properties": {
+        "calls": {"anyOf": [{"$ref": "#/$defs/count"}, {"type": "null"}]},
+        "input_tokens": {"anyOf": [{"$ref": "#/$defs/count"}, {"type": "null"}]},
+        "cached_input_tokens": {"anyOf": [{"$ref": "#/$defs/count"}, {"type": "null"}]},
+        "output_tokens": {"anyOf": [{"$ref": "#/$defs/count"}, {"type": "null"}]},
+        "reasoning_output_tokens": {"anyOf": [{"$ref": "#/$defs/count"}, {"type": "null"}]},
+        "compactions": {"anyOf": [{"$ref": "#/$defs/count"}, {"type": "null"}]}
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "agent": {
+      "type": "object",
+      "properties": {
+        "agent": {"$ref": "#/$defs/id"},
+        "model": {"anyOf": [{"$ref": "#/$defs/id"}, {"type": "null"}]},
+        "effort": {"anyOf": [{"$ref": "#/$defs/id"}, {"type": "null"}]}
+      },
+      "required": ["agent"],
+      "additionalProperties": false
+    },
+    "baseline": {
+      "type": "object",
+      "properties": {
+        "agent": {"$ref": "#/$defs/id"},
+        "stream": {"$ref": "#/$defs/id"},
+        "counters": {"$ref": "#/$defs/counters"}
+      },
+      "required": ["agent", "stream", "counters"],
+      "additionalProperties": false
+    },
+    "usage": {
+      "type": "object",
+      "properties": {
+        "agent": {"$ref": "#/$defs/id"},
+        "stream": {"$ref": "#/$defs/id"},
+        "mode": {"enum": ["cumulative", "event"]},
+        "counters": {"$ref": "#/$defs/counters"},
+        "duration_seconds": {"anyOf": [{"$ref": "#/$defs/count"}, {"type": "null"}]},
+        "limit": {"anyOf": [{"$ref": "#/$defs/note"}, {"type": "null"}]}
+      },
+      "required": ["agent", "stream", "mode", "counters"],
+      "additionalProperties": false
+    },
+    "context": {
+      "type": "object",
+      "properties": {
+        "files_read": {"anyOf": [{"$ref": "#/$defs/count"}, {"type": "null"}]},
+        "files_reread": {"anyOf": [{"$ref": "#/$defs/count"}, {"type": "null"}]},
+        "commands": {"anyOf": [{"$ref": "#/$defs/count"}, {"type": "null"}]},
+        "repeated_commands": {"anyOf": [{"$ref": "#/$defs/count"}, {"type": "null"}]},
+        "output_bytes": {"anyOf": [{"$ref": "#/$defs/count"}, {"type": "null"}]},
+        "documents_read": {"anyOf": [{"$ref": "#/$defs/count"}, {"type": "null"}]},
+        "compactions": {"anyOf": [{"$ref": "#/$defs/count"}, {"type": "null"}]},
+        "recovered_steps": {"anyOf": [{"$ref": "#/$defs/count"}, {"type": "null"}]},
+        "duplicate_investigations": {"anyOf": [{"$ref": "#/$defs/count"}, {"type": "null"}]},
+        "active_seconds": {"anyOf": [{"$ref": "#/$defs/count"}, {"type": "null"}]}
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "assessment": {
+      "type": "object",
+      "properties": {
+        "requirements": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/id"},
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "state": {"enum": ["completed", "partial", "unmet"]},
+              "reworked": {"anyOf": [{"type": "boolean"}, {"type": "null"}]},
+              "description": {"$ref": "#/$defs/note"}
+            },
+            "required": ["state"],
+            "additionalProperties": false
+          }
+        },
+        "problems_reviewed": {"anyOf": [{"type": "boolean"}, {"type": "null"}]},
+        "scope_changes": {"type": "array", "items": {"$ref": "#/$defs/note"}},
+        "out_of_scope": {"type": "array", "items": {"$ref": "#/$defs/note"}},
+        "blockers": {"type": "array", "items": {"$ref": "#/$defs/note"}},
+        "human_interventions": {"type": "array", "items": {"$ref": "#/$defs/note"}},
+        "rework": {"type": "array", "items": {"$ref": "#/$defs/note"}},
+        "contract_changes": {"type": "array", "items": {"$ref": "#/$defs/note"}}
+      },
+      "required": ["requirements"],
+      "additionalProperties": false
+    },
+    "problem": {
+      "type": "object",
+      "properties": {
+        "category": {
+          "enum": [
+            "ENV",
+            "BUILD",
+            "CODE",
+            "ARCH",
+            "TEST",
+            "COV",
+            "GUI",
+            "CTX",
+            "AGENT",
+            "REQ",
+            "TOOL",
+            "DOC",
+            "CI"
+          ]
+        },
+        "symptom": {"$ref": "#/$defs/note"},
+        "origin": {"enum": ["preexisting", "introduced", "external", "unknown"]},
+        "cause": {"anyOf": [{"$ref": "#/$defs/note"}, {"type": "null"}]},
+        "cause_status": {"enum": ["confirmed", "hypothesis", "unknown"]},
+        "attempts": {"type": "array", "items": {"$ref": "#/$defs/note"}},
+        "correction": {"anyOf": [{"$ref": "#/$defs/note"}, {"type": "null"}]},
+        "validation": {"anyOf": [{"$ref": "#/$defs/note"}, {"type": "null"}]},
+        "state": {"enum": ["open", "mitigated", "resolved"]},
+        "recurrence": {"anyOf": [{"$ref": "#/$defs/note"}, {"type": "null"}]},
+        "prevention": {"anyOf": [{"$ref": "#/$defs/note"}, {"type": "null"}]},
+        "seconds": {"anyOf": [{"$ref": "#/$defs/count"}, {"type": "null"}]}
+      },
+      "required": ["category", "symptom", "origin", "state"],
+      "additionalProperties": false
+    },
+    "execution": {
+      "type": "object",
+      "properties": {
+        "revision": {"anyOf": [{"$ref": "#/$defs/revision"}, {"type": "null"}]},
+        "local_state": {"anyOf": [{"$ref": "#/$defs/note"}, {"type": "null"}]},
+        "origin": {"enum": ["local", "ci"]},
+        "execution": {"enum": ["new", "reused", "historical"]}
+      },
+      "required": ["revision", "local_state", "origin", "execution"],
+      "additionalProperties": false
+    },
+    "coverage": {
+      "type": "object",
+      "properties": {
+        "execution": {"$ref": "#/$defs/execution"},
+        "components": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/id"},
+          "additionalProperties": {
+            "type": "object",
+            "properties": {"covered": {"$ref": "#/$defs/count"}, "found": {"$ref": "#/$defs/count"}},
+            "required": ["covered", "found"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["execution"],
+      "additionalProperties": false
+    },
+    "check": {
+      "type": "object",
+      "properties": {
+        "execution": {"$ref": "#/$defs/execution"},
+        "name": {"$ref": "#/$defs/note"},
+        "result": {"enum": ["passed", "failed", "skipped", "blocked"]},
+        "passed": {"anyOf": [{"$ref": "#/$defs/count"}, {"type": "null"}]},
+        "failed": {"anyOf": [{"$ref": "#/$defs/count"}, {"type": "null"}]},
+        "ignored": {"anyOf": [{"$ref": "#/$defs/count"}, {"type": "null"}]},
+        "executed": {"anyOf": [{"$ref": "#/$defs/count"}, {"type": "null"}]},
+        "tool_version": {"anyOf": [{"$ref": "#/$defs/note"}, {"type": "null"}]}
+      },
+      "required": ["execution", "name", "result"],
+      "additionalProperties": false
+    },
+    "feedback": {
+      "type": "object",
+      "properties": {
+        "first_attempt": {"anyOf": [{"type": "boolean"}, {"type": "null"}]},
+        "later_fixes": {"anyOf": [{"type": "boolean"}, {"type": "null"}]},
+        "regressions": {"anyOf": [{"$ref": "#/$defs/count"}, {"type": "null"}]},
+        "usability": {"anyOf": [{"type": "integer", "minimum": 1, "maximum": 5}, {"type": "null"}]},
+        "adherence": {"anyOf": [{"type": "integer", "minimum": 1, "maximum": 5}, {"type": "null"}]},
+        "another_session": {"anyOf": [{"type": "boolean"}, {"type": "null"}]},
+        "comments": {"anyOf": [{"$ref": "#/$defs/note"}, {"type": "null"}]}
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "evidenceInput": {
+      "type": "object",
+      "properties": {
+        "agent": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/id"},
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "provenance": {"$ref": "#/$defs/provenance"},
+              "source": {"$ref": "#/$defs/note"},
+              "value": {"anyOf": [{"$ref": "#/$defs/agent"}, {"type": "null"}]},
+              "reason": {"anyOf": [{"$ref": "#/$defs/note"}, {"type": "null"}]}
+            },
+            "required": ["provenance", "source", "value"],
+            "additionalProperties": false
+          }
+        },
+        "baseline": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/id"},
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "provenance": {"$ref": "#/$defs/provenance"},
+              "source": {"$ref": "#/$defs/note"},
+              "value": {"anyOf": [{"$ref": "#/$defs/baseline"}, {"type": "null"}]},
+              "reason": {"anyOf": [{"$ref": "#/$defs/note"}, {"type": "null"}]}
+            },
+            "required": ["provenance", "source", "value"],
+            "additionalProperties": false
+          }
+        },
+        "usage": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/id"},
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "provenance": {"$ref": "#/$defs/provenance"},
+              "source": {"$ref": "#/$defs/note"},
+              "value": {"anyOf": [{"$ref": "#/$defs/usage"}, {"type": "null"}]},
+              "reason": {"anyOf": [{"$ref": "#/$defs/note"}, {"type": "null"}]}
+            },
+            "required": ["provenance", "source", "value"],
+            "additionalProperties": false
+          }
+        },
+        "context": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/id"},
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "provenance": {"$ref": "#/$defs/provenance"},
+              "source": {"$ref": "#/$defs/note"},
+              "value": {"anyOf": [{"$ref": "#/$defs/context"}, {"type": "null"}]},
+              "reason": {"anyOf": [{"$ref": "#/$defs/note"}, {"type": "null"}]}
+            },
+            "required": ["provenance", "source", "value"],
+            "additionalProperties": false
+          }
+        },
+        "assessment": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/id"},
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "provenance": {"$ref": "#/$defs/provenance"},
+              "source": {"$ref": "#/$defs/note"},
+              "value": {"anyOf": [{"$ref": "#/$defs/assessment"}, {"type": "null"}]},
+              "reason": {"anyOf": [{"$ref": "#/$defs/note"}, {"type": "null"}]}
+            },
+            "required": ["provenance", "source", "value"],
+            "additionalProperties": false
+          }
+        },
+        "problem": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/id"},
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "provenance": {"$ref": "#/$defs/provenance"},
+              "source": {"$ref": "#/$defs/note"},
+              "value": {"anyOf": [{"$ref": "#/$defs/problem"}, {"type": "null"}]},
+              "reason": {"anyOf": [{"$ref": "#/$defs/note"}, {"type": "null"}]}
+            },
+            "required": ["provenance", "source", "value"],
+            "additionalProperties": false
+          }
+        },
+        "coverage": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/id"},
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "provenance": {"$ref": "#/$defs/provenance"},
+              "source": {"$ref": "#/$defs/note"},
+              "value": {"anyOf": [{"$ref": "#/$defs/coverage"}, {"type": "null"}]},
+              "reason": {"anyOf": [{"$ref": "#/$defs/note"}, {"type": "null"}]}
+            },
+            "required": ["provenance", "source", "value"],
+            "additionalProperties": false
+          }
+        },
+        "check": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/id"},
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "provenance": {"$ref": "#/$defs/provenance"},
+              "source": {"$ref": "#/$defs/note"},
+              "value": {"anyOf": [{"$ref": "#/$defs/check"}, {"type": "null"}]},
+              "reason": {"anyOf": [{"$ref": "#/$defs/note"}, {"type": "null"}]}
+            },
+            "required": ["provenance", "source", "value"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "evidence": {
+      "type": "object",
+      "properties": {
+        "agent": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/id"},
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "provenance": {"$ref": "#/$defs/provenance"},
+              "source": {"$ref": "#/$defs/note"},
+              "value": {"anyOf": [{"$ref": "#/$defs/agent"}, {"type": "null"}]},
+              "reason": {"anyOf": [{"$ref": "#/$defs/note"}, {"type": "null"}]},
+              "session": {"$ref": "#/$defs/id"}
+            },
+            "required": ["provenance", "source", "value"],
+            "additionalProperties": false
+          }
+        },
+        "baseline": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/id"},
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "provenance": {"$ref": "#/$defs/provenance"},
+              "source": {"$ref": "#/$defs/note"},
+              "value": {"anyOf": [{"$ref": "#/$defs/baseline"}, {"type": "null"}]},
+              "reason": {"anyOf": [{"$ref": "#/$defs/note"}, {"type": "null"}]},
+              "session": {"$ref": "#/$defs/id"}
+            },
+            "required": ["provenance", "source", "value"],
+            "additionalProperties": false
+          }
+        },
+        "usage": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/id"},
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "provenance": {"$ref": "#/$defs/provenance"},
+              "source": {"$ref": "#/$defs/note"},
+              "value": {"anyOf": [{"$ref": "#/$defs/usage"}, {"type": "null"}]},
+              "reason": {"anyOf": [{"$ref": "#/$defs/note"}, {"type": "null"}]},
+              "session": {"$ref": "#/$defs/id"}
+            },
+            "required": ["provenance", "source", "value"],
+            "additionalProperties": false
+          }
+        },
+        "context": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/id"},
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "provenance": {"$ref": "#/$defs/provenance"},
+              "source": {"$ref": "#/$defs/note"},
+              "value": {"anyOf": [{"$ref": "#/$defs/context"}, {"type": "null"}]},
+              "reason": {"anyOf": [{"$ref": "#/$defs/note"}, {"type": "null"}]},
+              "session": {"$ref": "#/$defs/id"}
+            },
+            "required": ["provenance", "source", "value"],
+            "additionalProperties": false
+          }
+        },
+        "assessment": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/id"},
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "provenance": {"$ref": "#/$defs/provenance"},
+              "source": {"$ref": "#/$defs/note"},
+              "value": {"anyOf": [{"$ref": "#/$defs/assessment"}, {"type": "null"}]},
+              "reason": {"anyOf": [{"$ref": "#/$defs/note"}, {"type": "null"}]},
+              "session": {"$ref": "#/$defs/id"}
+            },
+            "required": ["provenance", "source", "value"],
+            "additionalProperties": false
+          }
+        },
+        "problem": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/id"},
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "provenance": {"$ref": "#/$defs/provenance"},
+              "source": {"$ref": "#/$defs/note"},
+              "value": {"anyOf": [{"$ref": "#/$defs/problem"}, {"type": "null"}]},
+              "reason": {"anyOf": [{"$ref": "#/$defs/note"}, {"type": "null"}]},
+              "session": {"$ref": "#/$defs/id"}
+            },
+            "required": ["provenance", "source", "value"],
+            "additionalProperties": false
+          }
+        },
+        "coverage": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/id"},
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "provenance": {"$ref": "#/$defs/provenance"},
+              "source": {"$ref": "#/$defs/note"},
+              "value": {"anyOf": [{"$ref": "#/$defs/coverage"}, {"type": "null"}]},
+              "reason": {"anyOf": [{"$ref": "#/$defs/note"}, {"type": "null"}]},
+              "session": {"$ref": "#/$defs/id"}
+            },
+            "required": ["provenance", "source", "value"],
+            "additionalProperties": false
+          }
+        },
+        "check": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/id"},
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "provenance": {"$ref": "#/$defs/provenance"},
+              "source": {"$ref": "#/$defs/note"},
+              "value": {"anyOf": [{"$ref": "#/$defs/check"}, {"type": "null"}]},
+              "reason": {"anyOf": [{"$ref": "#/$defs/note"}, {"type": "null"}]},
+              "session": {"$ref": "#/$defs/id"}
+            },
+            "required": ["provenance", "source", "value"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "git": {
+      "type": "object",
+      "properties": {
+        "provenance": {"$ref": "#/$defs/provenance"},
+        "source": {"$ref": "#/$defs/note"},
+        "reason": {"anyOf": [{"$ref": "#/$defs/note"}, {"type": "null"}]},
+        "head": {"anyOf": [{"$ref": "#/$defs/revision"}, {"type": "null"}]},
+        "branch": {"anyOf": [{"$ref": "#/$defs/note"}, {"type": "null"}]},
+        "changes": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "status": {"type": "string", "minLength": 2, "maxLength": 2},
+                  "path": {"anyOf": [{"$ref": "#/$defs/note"}, {"type": "null"}]}
+                },
+                "required": ["status", "path"],
+                "additionalProperties": false
+              }
+            },
+            {"type": "null"}
+          ]
+        }
+      },
+      "required": ["provenance", "source", "head", "branch", "changes"],
+      "additionalProperties": false
+    },
+    "churn": {
+      "type": "object",
+      "properties": {
+        "commits": {"type": "array", "items": {"$ref": "#/$defs/revision"}},
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {"anyOf": [{"$ref": "#/$defs/note"}, {"type": "null"}]},
+              "category": {"$ref": "#/$defs/id"},
+              "added": {"$ref": "#/$defs/count"},
+              "removed": {"$ref": "#/$defs/count"},
+              "binary_changes": {"$ref": "#/$defs/count"}
+            },
+            "required": ["path", "category", "added", "removed", "binary_changes"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["commits", "files"],
+      "additionalProperties": false
+    },
+    "session": {
+      "type": "object",
+      "properties": {
+        "started_at": {"$ref": "#/$defs/timestamp"},
+        "ended_at": {"anyOf": [{"$ref": "#/$defs/timestamp"}, {"type": "null"}]},
+        "duration_seconds": {"anyOf": [{"$ref": "#/$defs/count"}, {"type": "null"}]},
+        "state": {"enum": ["running", "completed", "blocked", "interrupted", "abandoned"]},
+        "git_initial": {"$ref": "#/$defs/git"},
+        "git_final": {"anyOf": [{"$ref": "#/$defs/git"}, {"type": "null"}]},
+        "commits": {
+          "type": "object",
+          "properties": {
+            "provenance": {"$ref": "#/$defs/provenance"},
+            "source": {"$ref": "#/$defs/note"},
+            "value": {"anyOf": [{"$ref": "#/$defs/churn"}, {"type": "null"}]},
+            "reason": {"anyOf": [{"$ref": "#/$defs/note"}, {"type": "null"}]}
+          },
+          "required": ["provenance", "source", "value"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["started_at", "ended_at", "duration_seconds", "state", "git_initial", "git_final"],
+      "additionalProperties": false
+    },
+    "report": {
+      "type": "object",
+      "properties": {
+        "started_at": {"$ref": "#/$defs/timestamp"},
+        "ended_at": {"anyOf": [{"$ref": "#/$defs/timestamp"}, {"type": "null"}]},
+        "duration_seconds": {"anyOf": [{"$ref": "#/$defs/count"}, {"type": "null"}]},
+        "state": {"enum": ["running", "completed", "blocked", "interrupted", "abandoned"]},
+        "git_initial": {"$ref": "#/$defs/git"},
+        "git_final": {"anyOf": [{"$ref": "#/$defs/git"}, {"type": "null"}]},
+        "schema_version": {"enum": [1]},
+        "task": {"$ref": "#/$defs/id"},
+        "stage": {"anyOf": [{"$ref": "#/$defs/id"}, {"type": "null"}]},
+        "resumptions": {"$ref": "#/$defs/count"},
+        "classification": {
+          "type": "object",
+          "properties": {
+            "provenance": {"$ref": "#/$defs/provenance"},
+            "source": {"$ref": "#/$defs/note"},
+            "value": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "category": {
+                      "enum": [
+                        "documentação",
+                        "correção",
+                        "implementação",
+                        "refatoração",
+                        "arquitetura",
+                        "testes",
+                        "infraestrutura",
+                        "investigação"
+                      ]
+                    },
+                    "complexity": {"type": "integer", "minimum": 1, "maximum": 5},
+                    "criterion": {"$ref": "#/$defs/note"},
+                    "objectives": {"type": "array", "items": {"$ref": "#/$defs/note"}}
+                  },
+                  "required": ["category", "complexity", "criterion", "objectives"],
+                  "additionalProperties": false
+                },
+                {"type": "null"}
+              ]
+            },
+            "reason": {"anyOf": [{"$ref": "#/$defs/note"}, {"type": "null"}]}
+          },
+          "required": ["provenance", "source", "value"],
+          "additionalProperties": false
+        },
+        "tools": {
+          "type": "object",
+          "properties": {
+            "provenance": {"$ref": "#/$defs/provenance"},
+            "source": {"$ref": "#/$defs/note"},
+            "value": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "metrics": {"$ref": "#/$defs/note"},
+                    "python": {"$ref": "#/$defs/note"},
+                    "git": {"anyOf": [{"$ref": "#/$defs/note"}, {"type": "null"}]},
+                    "codex": {"anyOf": [{"$ref": "#/$defs/note"}, {"type": "null"}]}
+                  },
+                  "required": [],
+                  "additionalProperties": false
+                },
+                {"type": "null"}
+              ]
+            },
+            "reason": {"anyOf": [{"$ref": "#/$defs/note"}, {"type": "null"}]}
+          },
+          "required": ["provenance", "source", "value"],
+          "additionalProperties": false
+        },
+        "sessions": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/id"},
+          "additionalProperties": {"$ref": "#/$defs/session"}
+        },
+        "evidence": {"$ref": "#/$defs/evidence"},
+        "feedback": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/id"},
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "provenance": {"$ref": "#/$defs/provenance"},
+              "source": {"$ref": "#/$defs/note"},
+              "value": {"anyOf": [{"$ref": "#/$defs/feedback"}, {"type": "null"}]},
+              "reason": {"anyOf": [{"$ref": "#/$defs/note"}, {"type": "null"}]},
+              "recorded_at": {"$ref": "#/$defs/timestamp"}
+            },
+            "required": ["provenance", "source", "value"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "started_at",
+        "ended_at",
+        "duration_seconds",
+        "state",
+        "git_initial",
+        "git_final",
+        "schema_version",
+        "task",
+        "stage",
+        "classification",
+        "tools",
+        "resumptions",
+        "sessions",
+        "evidence",
+        "feedback"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

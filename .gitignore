@@ -8,3 +8,5 @@
 # Galeria descartável das jornadas GTK
 /docs/.gallery/
 /.codex/checkpoint.md
+
+/.codex/metrics/

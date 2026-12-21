@@ -139,3 +139,9 @@ preparado para `06e1e4b`. A revisão foi reconciliada com a interface de
 `dc1ba1e` e o diagnóstico e a validação da etapa 02A, concluída em `7a7595b`.
 Os guias de uso e o pedido integral foram versionados em `2f29faf`.
 [Primeiros passos](../user/getting-started.md) · [Referência técnica](../../DOCS.md)
+
+## 2026-12-21 · [Etapa 02C — Observabilidade e avaliação](2026-12-21-etapa-02c.md)
+
+Pedido integral da conversa. Implementa métricas locais de desenvolvimento,
+retomadas, comparações, feedback posterior e resumo de verificação da CI.
+[Guia do coletor](../development/metrics.md) · [Esquema](../development/metrics.schema.json)

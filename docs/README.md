@@ -28,6 +28,7 @@ Para montar seu ambiente, escolha um aplicativo em [Explorar](user/getting-start
 - [Como contribuir](../CONTRIBUTING.md) explica contratos, responsabilidades e retomada por checkpoint.
 - [Desenvolvimento e testes](development/testing.md) cobre o ambiente, as jornadas, a cobertura e as verificações manuais pendentes. Veja como [gerar a galeria local](development/gallery.md#reproduzir-as-capturas).
 - [Diagnóstico de desenvolvimento](development/diagnostics.md) mostra qual modo do `doctor.sh` usar e [como recuperar uma medição LLVM interrompida](development/diagnostics.md#instrumentação-llvm-e-retomada).
+- [Métricas locais de desenvolvimento](development/metrics.md) cobre coleta, retomadas, comparações e feedback.
 - [Histórico dos prompts](prompts/README.md) relaciona os pedidos de desenvolvimento às implementações. Para localizar código e testes por tarefa, consulte o [índice dos agentes](../DOCS-AGENTS.md).
 
 [Como contribuir](../CONTRIBUTING.md) · [Página do projeto](../README.md)

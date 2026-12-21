@@ -44,4 +44,6 @@ Em tarefas com agentes, o coordenador integra, valida e faz os commits. O especi
 
 Para retomar trabalho longo, o coordenador guarda um resumo local em `.codex/checkpoint.md`, com a revisão, as verificações concluídas e a próxima ação. Confira o estado do Git e leia só as instruções, arquivos e trechos do histórico que afetam a tarefa. [Regras do checkpoint](AGENTS.md#checkpoints)
 
+Em tarefas substanciais, registre uma execução local e reutilize o identificador ao retomar. [Guia de métricas](docs/development/metrics.md)
+
 O [histórico de desenvolvimento](docs/prompts/README.md) registra pedidos substanciais, especificações e decisões posteriores. Siga as [regras de registro](AGENTS.md#development-prompt-history) desde o primeiro commit da tarefa. Em trabalho coordenado, cabe ao coordenador versionar os textos e conferir sua presença no Git. Os registros antigos servem para entender decisões da época.

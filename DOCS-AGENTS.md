@@ -13,7 +13,7 @@ Em uma nova sessão no projeto confiável, os perfis `gui` e `backend` usam GPT-
 
 Para verificar sem iniciar subagentes, rode `codex app-server --strict-config --print-startup-config` e consulte localmente a descrição de `agent_type` em `codex debug prompt-input`. Confira se os dois perfis aparecem com o modelo e o raciocínio esperados. Compartilhe apenas o resultado da verificação.
 
-Para relatar consumo, use a telemetria disponível da própria tarefa. Em registros JSONL locais, delimite os turnos da tarefa por agente e use o delta de `total_token_usage` ou some valores de `last_token_usage` correspondentes a chamadas distintas. Quando for possível identificar cada chamada, conte-a uma vez. Siga as regras de [relato de consumo](AGENTS.md#usage-reporting) e extraia apenas os campos necessários.
+Para registrar uma tarefa substancial, use o [coletor local](docs/development/metrics.md) e siga as [regras de relato de consumo](AGENTS.md#usage-reporting). O guia descreve fontes do Codex, anexos de testes e cobertura, comparações e feedback.
 
 Para retomar uma tarefa, use o [checkpoint local](AGENTS.md#checkpoints) e confira a revisão antes de reaproveitar verificações. O [guia de contribuição](CONTRIBUTING.md#usar-ia-durante-o-desenvolvimento) resume as responsabilidades e a leitura de contexto.
 
