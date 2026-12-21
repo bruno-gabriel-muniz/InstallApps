@@ -36,6 +36,15 @@
       "required": ["phase", "observed_at", "limit_id", "five_hour", "weekly"],
       "additionalProperties": false
     },
+    "capture": {
+      "type": "object",
+      "properties": {
+        "position": {"$ref": "#/$defs/count"},
+        "digest": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+      },
+      "required": ["position", "digest"],
+      "additionalProperties": false
+    },
     "counters": {
       "type": "object",
       "properties": {
@@ -44,6 +53,7 @@
         "cached_input_tokens": {"anyOf": [{"$ref": "#/$defs/count"}, {"type": "null"}]},
         "output_tokens": {"anyOf": [{"$ref": "#/$defs/count"}, {"type": "null"}]},
         "reasoning_output_tokens": {"anyOf": [{"$ref": "#/$defs/count"}, {"type": "null"}]},
+        "turns": {"anyOf": [{"$ref": "#/$defs/count"}, {"type": "null"}]},
         "compactions": {"anyOf": [{"$ref": "#/$defs/count"}, {"type": "null"}]}
       },
       "required": [],
@@ -62,6 +72,9 @@
     "baseline": {
       "type": "object",
       "properties": {
+        "capture": {"$ref": "#/$defs/capture"},
+        "observed_at": {"$ref": "#/$defs/timestamp"},
+        "incomplete_previous_interval": {"type": "boolean"},
         "agent": {"$ref": "#/$defs/id"},
         "stream": {"$ref": "#/$defs/id"},
         "counters": {"$ref": "#/$defs/counters"}
@@ -72,6 +85,12 @@
     "usage": {
       "type": "object",
       "properties": {
+        "capture": {"$ref": "#/$defs/capture"},
+        "observed_at": {"$ref": "#/$defs/timestamp"},
+        "context_window": {"anyOf": [{"$ref": "#/$defs/count"}, {"type": "null"}]},
+        "models": {"type": "array", "items": {"$ref": "#/$defs/id"}},
+        "efforts": {"type": "array", "items": {"$ref": "#/$defs/id"}},
+        "issues": {"type": "array", "items": {"$ref": "#/$defs/id"}},
         "agent": {"$ref": "#/$defs/id"},
         "stream": {"$ref": "#/$defs/id"},
         "mode": {"enum": ["cumulative", "event"]},

@@ -208,14 +208,14 @@ def parser():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--repo", type=Path, default=ROOT, help="checkout usado para Git e .codex/metrics")
     commands = cli.add_subparsers(dest="command", required=True)
-    for name in ("start", "status", "finish", "report", "compare", "feedback", "quota"):
+    for name in ("start", "status", "finish", "report", "compare", "feedback", "quota", "collect"):
         command = commands.add_parser(name)
         command.add_argument("--format", choices=("json", "markdown"), default="json")
         if name == "compare":
             command.add_argument("selection", nargs="+", help="identificadores no formato tarefa[/sessão]")
             continue
         command.add_argument("task", type=label)
-        if name in ("start", "finish", "quota"):
+        if name in ("start", "finish", "quota", "collect"):
             command.add_argument("--session", type=label, required=True)
         elif name in ("status", "report"):
             command.add_argument("--session", type=label)
@@ -234,6 +234,10 @@ def parser():
             command.add_argument("--state", choices=("completed", "blocked", "interrupted", "abandoned"),
                                  default="completed")
             command.add_argument("--commit", action="append", default=[])
+        if name == "collect":
+            command.add_argument("--source", choices=("rollout",), default="rollout")
+            command.add_argument("--phase", choices=("before", "after"), required=True)
+            command.add_argument("--thread", type=label)
         if name == "quota":
             command.add_argument("--phase", choices=("before", "after"), required=True)
             for window in codex_usage.WINDOWS:
@@ -290,7 +294,7 @@ def finish(task, args, session):
 
 
 COUNTERS = ("calls", "input_tokens", "cached_input_tokens", "output_tokens",
-            "reasoning_output_tokens", "compactions")
+            "reasoning_output_tokens", "turns", "compactions")
 SCHEMA = None
 
 
@@ -525,10 +529,17 @@ def agent_usage(task, session, earlier):
                 "measured", "derived", "reported"
             ):
                 counters, reason = counters_delta(baseline["value"]["counters"], counters)
+                if "counter_reset" in value.get("issues", []):
+                    reason = "reinicialização dentro do intervalo observado"
+                elif "events_out_of_order" in value.get("issues", []):
+                    reason = "eventos fora de ordem no intervalo observado"
                 for row in earlier:
                     previous = row["value"]
                     if previous["mode"] == "cumulative" and previous["stream"] == value["stream"]:
                         _, issue = counters_delta(previous["counters"], baseline["value"]["counters"])
+                        if (baseline["value"].get("capture") and previous.get("capture")
+                                and baseline["value"]["capture"]["position"] < previous["capture"]["position"]):
+                            issue = "sobreposição de intervalos"
                         if issue:
                             counters, reason = {}, "sobreposição ou troca de época sem novo identificador de fluxo"
                 provenance = "reported" if "reported" in (provenance, baseline["provenance"]) else "derived"
@@ -537,6 +548,8 @@ def agent_usage(task, session, earlier):
         samples.setdefault(identity, []).append({
             "counters": counters, "reason": reason, "provenance": provenance, "source": record["source"],
             "duration_seconds": value.get("duration_seconds"), "limit": value.get("limit"),
+            **{field: value.get(field) for field in ("context_window", "models", "efforts", "issues")},
+
         })
 
     summary = {}
@@ -545,13 +558,68 @@ def agent_usage(task, session, earlier):
         counters = {field: sum_known(row["counters"].get(field) for row in records) for field in COUNTERS}
         total, cached = counters["input_tokens"], counters["cached_input_tokens"]
         counters["uncached_input_tokens"] = total - cached if total is not None and cached is not None else None
+        counters["total_tokens"] = sum_known(counters[key] for key in ("input_tokens", "output_tokens"))
+        issues = sorted({issue for row in records for issue in row["issues"] or ()})
+        configuration = {}
+        for field, plural in (("model", "models"), ("effort", "efforts")):
+            recorded = sorted({item for row in records for item in row[plural] or ()})
+            configuration[field] = ", ".join(recorded) if recorded else agent.get(field)
         summary[identity] = {
-            "model": agent.get("model"), "effort": agent.get("effort"), "identity_provenance": agent_provenance,
+            **configuration, "identity_provenance": (
+                "measured" if any(row["models"] or row["efforts"] for row in records) else agent_provenance
+            ),
+            "issues": issues,
+            "telemetry_completeness": ("unavailable" if all(value is None for value in counters.values())
+                                       else "partial" if issues or None in counters.values() else "complete"),
+
             "totals": counters, "samples": records,
             "reason": "dados ausentes para um ou mais contadores" if None in counters.values() else None,
         }
     return group("derived" if summary else "unavailable", "evidências de agentes da sessão",
                  summary or None, None if summary else "nenhum agente ou consumo observado")
+
+
+def collect_rollout(task, args):
+    thread = args.thread or os.environ.get("CODEX_THREAD_ID")
+    source = "rollout experimental Codex " + codex_usage.ROLLOUT_VERSION
+    key = hashlib.sha256(f"{args.session}/{thread}".encode()).hexdigest()
+    kind = "baseline" if args.phase == "before" else "usage"
+    if key in selected(task, kind, args.session):
+        return
+    path = codex_usage.rollout_path(thread)
+    baseline = selected(task, "baseline", args.session).get(key)
+    if kind == "usage" and baseline is None:
+        raise ValueError("referência inicial ausente para essa sessão e thread")
+    if any(row["session"] == args.session and (row["value"] or {}).get("capture")
+           for row in selected(task, kind).values()):
+        raise ValueError("a sessão já está vinculada a outra captura interativa")
+    boundary = baseline["value"]["capture"] if baseline else None
+    snapshot = codex_usage.rollout_snapshot(path, thread, args.repo, boundary)
+    value = {"agent": "root", "stream": thread, "counters": snapshot["counters"],
+             "capture": snapshot["capture"]}
+    if kind == "baseline":
+        if any(row["value"] and row["value"]["stream"] == thread and row["session"] != args.session
+               and old_key not in selected(task, "usage")
+               for old_key, row in selected(task, "baseline").items()):
+            # An interrupted interval has no end. A new baseline starts after it.
+            value["incomplete_previous_interval"] = True
+    else:
+        value.update(mode="cumulative", **{field: snapshot[field] for field in (
+            "context_window", "models", "efforts", "issues"
+        )})
+        if baseline["value"].get("incomplete_previous_interval"):
+            value["issues"].append("previous_interval_open")
+        if datetime.fromisoformat(baseline["value"]["observed_at"]) > datetime.fromisoformat(
+            task["sessions"][args.session]["started_at"]
+        ):
+            value["issues"].append("late_baseline")
+    value["observed_at"] = now()
+    evidence = {kind: {key: group("measured", source, value)}}
+    if snapshot["quota"]:
+        evidence["quota"] = {args.phase + "-" + key: group("measured", source, {
+            **snapshot["quota"], "phase": args.phase,
+        })}
+    add_evidence(task, args.session, evidence, initial=kind == "baseline")
 
 
 def quota_summary(task, session):
@@ -561,9 +629,18 @@ def quota_summary(task, session):
         rows = [row for row in rows if row["session"] == (
             sessions[0] if row["value"]["phase"] == "before" else sessions[-1]
         )]
-    phases = {row["value"]["phase"]: row["value"] for row in rows if row["value"]}
-    return {name: codex_usage.compare_window(phases.get("before"), phases.get("after"), name)
-            for name in codex_usage.WINDOWS}
+    result = {}
+    for name in codex_usage.WINDOWS:
+        pairs = {}
+        for row in rows:
+            value = row["value"]
+            if value and value.get(name):
+                pairs.setdefault(row["source"], {})[value["phase"]] = value
+        source, phases = max(pairs.items(), key=lambda pair: (len(pair[1]), pair[0] == "observação manual"),
+                             default=(None, {}))
+        result[name] = {**codex_usage.compare_window(phases.get("before"), phases.get("after"), name),
+                        "source": source}
+    return result
 
 
 def indicators(task, session=None):
@@ -580,10 +657,17 @@ def indicators(task, session=None):
 
     agents = [agent for usage in relevant.values() for agent in (usage["value"] or {}).values()]
     complete_sessions = all(item["value"] for item in relevant.values())
+    missing_usage = any(not row["value"] for row in selected(task, "usage", session).values())
+    incomplete_interval = missing_usage or any(agent["issues"] for agent in agents)
+    fields = (*COUNTERS, "uncached_input_tokens", "total_tokens")
     counters = {
-        field: sum_known(agent["totals"][field] for agent in agents) if complete_sessions else None
-        for field in (*COUNTERS, "uncached_input_tokens")
+        field: sum_known(agent["totals"][field] for agent in agents)
+        if complete_sessions and not incomplete_interval else None
+        for field in fields
     }
+    observed = {field: sum_known(agent["totals"][field] for agent in agents) for field in fields}
+    completeness = ("unavailable" if all(value is None for value in observed.values())
+                    else "partial" if None in counters.values() else "complete")
     tokens = sum_known(counters[key] for key in ("input_tokens", "output_tokens"))
     evaluation = values("assessment")
     requirements = evaluation[-1]["requirements"] if evaluation else {}
@@ -638,6 +722,12 @@ def indicators(task, session=None):
             None if reviewed else "revisão de problemas não declarada"),
         "agent_usage": relevant,
         "quota": quota_summary(task, session),
+        "telemetry": {
+            "completeness": completeness,
+            "sources": sorted({sample["source"] for agent in agents for sample in agent["samples"]}),
+            "observed_counters": observed,
+            "observed_cache_ratio": ratio(observed["cached_input_tokens"], observed["input_tokens"]),
+        },
     }
 
 
@@ -722,14 +812,16 @@ def run(args):
         session = getattr(args, "session", None)
         evidence_file = getattr(args, "evidence", None)
         evidence = read_json(evidence_file) if evidence_file else None
-        writable = command in ("start", "finish", "feedback", "quota") or (command == "status" and evidence_file)
+        writable = command in ("start", "finish", "feedback", "quota", "collect") or (command == "status" and evidence_file)
         created = False
         if command == "start":
             created = task is None or session not in task["sessions"]
             task = start(task, args, args.repo)
         if session and session not in task["sessions"]:
             raise ValueError("sessão desconhecida")
-        if command == "quota":
+        if command == "collect":
+            collect_rollout(task, args)
+        elif command == "quota":
             key = args.phase + "-" + hashlib.sha256(session.encode()).hexdigest()
             previous = selected(task, "quota").get(key)
             stamp = previous["value"]["observed_at"] if previous else now()

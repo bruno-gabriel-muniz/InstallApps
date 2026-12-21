@@ -234,6 +234,79 @@ class Metrics(unittest.TestCase):
         }), code=2)
         self.assertEqual(self.cli("report", "demo")["report"], result["report"])
 
+    def rollout(self):
+        thread = "01234567-0123-4567-8abc-0123456789ab"
+        storage = Path(self.tmp.name) / "codex"
+        directory = storage / "sessions/2026/12/21"
+        directory.mkdir(parents=True)
+        path = directory / f"rollout-test-{thread}.jsonl"
+        path.touch()
+        self.addCleanup(patch.stopall)
+        patch.dict(os.environ, {"CODEX_HOME": str(storage), "CODEX_THREAD_ID": thread}).start()
+
+        def append(kind, *, stamp="2026-12-21T12:00:00Z", **payload):
+            with path.open("a", encoding="utf-8") as capture:
+                capture.write(json.dumps(dict(type=kind, payload=payload, timestamp=stamp)) + "\n")
+
+        append("session_meta", id=thread, cwd=str(self.repo), cli_version="0.179.0")
+        return path, append
+
+    def test_rollout_delta_configuration_and_redaction(self):
+        self.start()
+        _, append = self.rollout()
+
+        def observe(tokens, output, used):
+            append("event_msg", type="token_count", info={
+                "total_token_usage": dict(input_tokens=tokens, cached_input_tokens=tokens // 2,
+                                          output_tokens=output, reasoning_output_tokens=output // 2,
+                                          total_tokens=tokens + output),
+                "model_context_window": 32000,
+            }, rate_limits={"limit_id": "codex", "primary": {"window_minutes": 300,
+                            "used_percent": used, "resets_at": 1797886800}})
+        observe(10, 4, 20)
+        before = ("collect", "demo", "--session", "a", "--phase", "before")
+        after = ("collect", "demo", "--session", "a", "--phase", "after")
+        self.cli(*before)
+        append("turn_context", model="model-a", effort="low", cwd=str(self.repo))
+        append("event_msg", type="task_started", turn_id="t1")
+        append("response_item", type="message", content="password=fixture-private")
+        observe(20, 8, 21)
+        observe(20, 8, 21)
+        append("event_msg", type="task_complete", turn_id="t1")
+        append("event_msg", type="task_complete", turn_id="t1")
+        append("turn_context", model="model-b", effort="high")
+        append("event_msg", type="task_started", turn_id="t2")
+        observe(30, 12, 22)
+        append("compacted", message="fixture-private")
+        append("event_msg", type="task_complete", turn_id="t2")
+        result = self.cli(*after)
+        self.assertEqual(self.cli(*after), result)
+        agent = result["summary"]["agent_usage"]["a"]["value"]["root"]
+        self.assertEqual(agent["model"], "model-a, model-b")
+        self.assertEqual(agent["effort"], "high, low")
+        self.assertEqual(agent["totals"]["turns"], 2)
+        self.assertEqual(agent["totals"]["compactions"], 1)
+        self.assertEqual(agent["totals"]["total_tokens"], 28)
+        self.assertEqual(agent["totals"]["uncached_input_tokens"], 10)
+        self.assertEqual(agent["totals"]["reasoning_output_tokens"], 4)
+        self.assertIsNone(agent["totals"]["calls"])
+        self.assertEqual(result["summary"]["quota"]["five_hour"]["observed_pp"], 2)
+        self.assertNotIn("fixture-private", self.report_file.read_text())
+
+    def test_rollout_incomplete_and_rewritten_prefix(self):
+        self.start()
+        path, append = self.rollout()
+        after = ("collect", "demo", "--session", "a", "--phase", "after")
+        self.cli(*after, code=2)
+        append("turn_context", model="first", effort="low")
+        self.cli("collect", "demo", "--session", "a", "--phase", "before")
+        state = self.report_file.read_bytes()
+        path.write_text(path.read_text().replace("first", "other"))
+        self.assertIn("prefixo", self.cli(*after, code=2).stderr)
+        self.assertEqual(self.report_file.read_bytes(), state)
+        path.unlink()
+        self.cli(*after, code=2)
+
     def test_manual_quota_after_finish_and_retry(self):
         self.start()
         before = ("quota", "demo", "--session", "a", "--phase", "before",

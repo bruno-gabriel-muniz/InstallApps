@@ -94,6 +94,19 @@ Se o cliente da sessão atual expuser `thread/tokenUsage/updated` do App Server,
 
 Um fluxo deve representar um único agente. Quando a fonte agrega outros agentes, declare indisponível a atribuição individual e evite incluir o agregado junto aos componentes. Use uma única representação por chamada ou turno. Registre configuração de modelo e esforço somente se observada na sessão. Campos para duração e limites ficam nos dados da amostra. Ausência de telemetria é compatível com a finalização. As versões locais de Python, Git, Codex e do coletor ficam no relatório.
 
+### Coletar no Codex interativo
+
+O adaptador experimental lê somente o rollout do CLI 0.179.0 que corresponde a `CODEX_THREAD_ID` ou ao UUID informado em `--thread`, com o diretório do checkout confirmado nos metadados. Use após `start`, antes de trabalhar e perto de `finish`.
+
+```bash
+python3 scripts/metrics.py collect exemplo-42 --session s1 --phase before
+python3 scripts/metrics.py collect exemplo-42 --session s1 --phase after
+```
+
+Cada fase é imutável. Em uma retomada, use outro ID local de sessão e capture uma nova referência. A coleta valida o prefixo original por hash e o formato por versão. Subtrai os contadores cumulativos no mesmo fluxo e preserva as últimas franquias publicadas, com horário, duração, categoria, renovação e percentual usado original. A publicação pode atrasar. Uma referência tardia ou um turno ativo produz cobertura parcial. O último pedido ao modelo e a resposta final podem aparecer após a captura. A configuração do turno informa modelo e esforço selecionados. Roteamento efetivo e chamadas individuais continuam desconhecidos.
+
+A leitura é local, limitada ao arquivo identificado e a 64 MiB, e persiste somente campos permitidos. Registros incompatíveis, de outro checkout, incompletos ou modificados durante a leitura produzem erro sem gravar a observação. Use a alternativa manual se o registro próprio estiver indisponível.
+
 ### Registrar as franquias manualmente
 
 Use os percentuais **restantes** exibidos na conta, por exemplo em `/status` no Codex interativo. Registre cada ponta junto da observação.
