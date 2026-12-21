@@ -75,7 +75,7 @@ Para a GUI v0.3, consulte os [quatro protótipos aprovados](docs/prompts/gui-v0.
 
 ## Ambiente, CI e distribuição
 
-- [Diagnóstico de desenvolvimento](docs/development/diagnostics.md). Use `./scripts/doctor.sh` com o modo da tarefa.
+- [Diagnóstico de desenvolvimento](docs/development/diagnostics.md). Use `./scripts/doctor.sh` com o modo da tarefa. Para espaço e retenção de alvos, veja [armazenamento de desenvolvimento](docs/development/diagnostics.md#armazenamento-de-desenvolvimento) e teste com `python3 scripts/test-artifacts.py`.
 - [Compilação](docs/user/installation.md#1-compilar-na-dev-box) e [pré-requisitos dos testes](docs/development/testing.md#preparar-os-testes). Após mudanças de fluxo rode também `cargo build --workspace --locked` e `cargo doc --workspace --no-deps --locked`.
 - Consulte a [CI Linux](.github/workflows/linux.yml). Para validar os pisos locais de [cobertura](docs/development/testing.md#cobertura), use `./scripts/coverage.sh --strict` e confira LF/LH no LCOV. Para reutilizar estágios concluídos após interrupção, veja [retomada da instrumentação](docs/development/diagnostics.md#instrumentação-llvm-e-retomada).
 - [Instalação e manutenção](docs/user/installation.md) em `data/` e `scripts/install.sh`. Rode `./scripts/build-release.sh` e depois `./scripts/test-install.sh` no mesmo ambiente.

@@ -3,18 +3,19 @@ set -euo pipefail
 cd -- "${BASH_SOURCE[0]%/*}/.."
 
 fail() { printf 'Cobertura: %s\n' "$*" >&2; exit 1; }
-usage() { printf 'Uso: %s [--resume run.ID] [--strict] [--hotspots N]\n' "$0"; }
-base=$PWD/target/coverage-runs
+usage() { printf 'Uso: %s [--resume run.ID] [--strict] [--keep-artifacts] [--hotspots N]\n' "$0"; }
 resume=
+retention=discard
 args=()
 while (($#)); do
   case $1 in
     --resume)
-      if [[ -n $resume || $# -lt 2 || ! $2 =~ ^run\.[a-zA-Z0-9]+$ ]]; then usage >&2; exit 2; fi
+      if [[ -n $resume || $# -lt 2 || ! $2 =~ ^run\.[a-zA-Z0-9_]+$ ]]; then usage >&2; exit 2; fi
       resume=$2
       shift ;;
     --help|-h) usage; exit 0 ;;
     --strict) args+=("$1") ;;
+    --keep-artifacts) retention=keep ;;
     --hotspots)
       if [[ $# -lt 2 || ! $2 =~ ^[0-9]+$ ]]; then usage >&2; exit 2; fi
       args+=("$1" "$2")
@@ -27,16 +28,23 @@ if [[ -v CARGO_LLVM_COV || -v CARGO_LLVM_COV_TARGET_DIR || -v CARGO_LLVM_COV_BUI
   fail 'Ambiente já instrumentado. Abra uma sessão sem cargo llvm-cov show-env.'
 fi
 if [[ -n $resume ]]; then
-  run=$base/$resume
-  [[ -d $run && ! -L $run && -s $run/inputs ]] || fail 'Execução inexistente ou sem identificação.'
+  run=$(python3 scripts/artifacts.py check coverage "$resume") || fail 'Execução inexistente ou inválida.'
 else
-  mkdir -p -- "$base"
-  run=$(mktemp -d "$base/run.XXXXXXXX")
+  run=$(python3 scripts/artifacts.py new coverage)
 fi
 id=${run##*/}
-printf 'Execução LLVM: %s. Retomada: ./scripts/coverage.sh --resume %s\n' "$id" "$id"
-exec 9>"$run/lock"
+exec 9<"$run/lock"
 flock -n 9 || fail 'Esta execução já está em andamento.'
+if [[ -n $resume ]]; then
+  [[ -s $run/inputs ]] || fail 'Execução sem identificação.'
+  [[ -d $run/workspace && ! -L $run/workspace ]] || fail 'Os alvos instrumentados já foram liberados.'
+  if [[ -e $run/completed.json && ! -f $run/keep-artifacts ]]; then
+    fail 'Execução concluída. Consulte o relatório publicado ou finalize a limpeza com clean.sh.'
+  fi
+fi
+if [[ $retention == keep ]]; then touch -- "$run/keep-artifacts"; fi
+if [[ -f $run/keep-artifacts ]]; then retention=keep; fi
+printf 'Execução LLVM: %s. Retomada: ./scripts/coverage.sh --resume %s\n' "$id" "$id"
 trap 'code=$?; if (( code )); then printf "Cobertura %s terminou com código %s. Evidências em target/coverage-runs/%s.\n" "$id" "$code" "$id" >&2; fi' EXIT
 
 export CARGO_TARGET_DIR="$run/workspace"
@@ -54,7 +62,7 @@ export LLVM_COV=${LLVM_COV:-$llvm_bin/llvm-cov}
 
 inputs() {
   local roots=(Cargo.toml Cargo.lock core infra desktop data
-    scripts/{coverage.sh,coverage-summary.py,coverage-limits.tsv,test-boxes.sh,test-e2e.sh,accessibility.py,discovery-fixture.rs})
+    scripts/{artifacts.py,coverage.sh,coverage-summary.py,coverage-limits.tsv,test-boxes.sh,test-e2e.sh,accessibility.py,discovery-fixture.rs})
   if [[ -d .cargo ]]; then roots+=(.cargo); fi
   local cargo_config cargo_home=${CARGO_HOME:-$HOME/.cargo}
   # Hash configuration without recording private environment values.
@@ -214,10 +222,14 @@ result=0
 python3 scripts/coverage-summary.py "$report_dir/workspace.lcov" \
   --box-desktop-lcov "$report_dir/box-desktop.lcov" "${args[@]}" | tee "$report_dir/summary.txt" || result=$?
 if (( result > 1 )); then fail 'Relatórios LCOV incompletos ou incompatíveis.'; fi
+[[ ! -L coverage && ! -L coverage/runs ]] || fail 'Destino dos relatórios usa link simbólico.'
 mkdir -p coverage/runs
 pending=$(mktemp -d 'coverage/.report.XXXXXXXX')
 publication=coverage/runs/$id.${pending##*.}
 cp -- "$report_dir/"{workspace.lcov,box-desktop.lcov,report.txt,summary.txt} "$pending/"
 mv -T -- "$pending" "$publication"
 printf 'Relatórios consolidados: %s\n' "$publication"
+if (( result == 0 )); then
+  python3 scripts/artifacts.py complete coverage "$id" "${publication##*/}" "$retention"
+fi
 exit "$result"

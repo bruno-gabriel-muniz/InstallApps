@@ -146,6 +146,17 @@ Prioritize maintainability, testability and usability. Keep changes small.
 - Report failed checks even after a successful commit. Cite evidence for
   successful validation. Omit irrelevant sections for small tasks.
 
+## Development Storage
+
+- Check free space with `./scripts/doctor.sh --storage` when planning a large
+  build, coverage run or package. Reuse compatible builds and avoid redundant
+  Cargo targets.
+- Release temporary build artifacts after successful validation. Preserve
+  active checkpoints, recoverable runs and evidence of failures.
+- Preview scoped cleanup with `./scripts/clean.sh --dry-run` and the relevant
+  category. Avoid indiscriminate cleanup. Report meaningful storage changes
+  and their measurement source in the final report.
+
 ## Development Environment
 
 - Use stable Rust and the committed Cargo.lock.

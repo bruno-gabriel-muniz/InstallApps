@@ -30,14 +30,18 @@ checked_tool() {
 }
 checked_tool "$tool" "$tool_url" ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
 checked_tool "$runtime" "$runtime_url" 2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
-# A separate Cargo target keeps the native release binary intact.
-CARGO_TARGET_DIR="$target/appimage-build" INSTALLAPPS_BUILD_FORMAT=appimage \
+# O alvo privado isola a variante AppImage do release nativo.
+run=$(python3 scripts/artifacts.py new packaging)
+exec 9<"$run/lock"
+flock -n 9
+printf 'Alvo privado do AppImage: %s\n' "$run"
+CARGO_TARGET_DIR="$run/build" CARGO_BUILD_BUILD_DIR="$run/build" INSTALLAPPS_BUILD_FORMAT=appimage \
   cargo build --locked --release -p installapps
 id=io.github.installapps.InstallApps
 app=$stage/InstallApps.AppDir
 mkdir -p -- "$app/usr/"{bin,share/applications,share/doc/installapps,share/icons/hicolor/scalable/apps}
 install -m755 data/appimage/AppRun "$app/AppRun"
-install -m755 "$target/appimage-build/release/installapps" "$app/usr/bin/"
+install -m755 "$run/build/release/installapps" "$app/usr/bin/"
 install -m644 "data/$id.desktop" "$app/usr/share/applications/"
 install -m644 "data/$id.svg" "$app/usr/share/icons/hicolor/scalable/apps/"
 install -m644 LICENSE "$app/usr/share/doc/installapps/"
@@ -59,3 +63,4 @@ for output in "$name" "$name.sha256" appimage-build-info.txt; do
   mv -fT -- "$stage/$output" "$target/$output"
 done
 printf 'AppImage em %s/%s\n' "$target" "$name"
+python3 scripts/artifacts.py complete packaging "${run##*/}" '' discard

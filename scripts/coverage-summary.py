@@ -95,9 +95,7 @@ def main():
     for layer, minimum, objective, gate in limits():
         covered, found = totals[layer]
         if not covered or not found:
-            print(f"{layer} sem evidência de execução")
-            fail = True
-            continue
+            raise ValueError(f"{layer} sem evidência de execução.")
         meets = 100 * covered >= minimum * found
         print(f"{layer} {covered}/{found} {100 * covered / found:.2f}% "
               f"mínimo {minimum}% objetivo {objective}% {'atingido' if meets else 'abaixo'}")

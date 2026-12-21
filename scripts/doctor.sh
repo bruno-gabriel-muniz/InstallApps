@@ -5,7 +5,7 @@ user_ctype=${LC_ALL:-${LC_CTYPE:-${LANG:-C}}}
 export LC_ALL=C RUSTUP_AUTO_INSTALL=0 CARGO_NET_OFFLINE=true
 
 usage() {
-  printf '%s\n' 'Uso: ./scripts/doctor.sh [--build|--gui|--coverage|--package] [--json]' \
+  printf '%s\n' 'Uso: ./scripts/doctor.sh [--build|--gui|--coverage|--package|--storage] [--json]' \
     'Sem modo, verifica o ambiente e as integrações. --help exibe esta ajuda.' \
     'Saída: 0 pronto, 1 impedimento no modo, 2 argumentos inválidos ou falha interna.'
 }
@@ -16,7 +16,7 @@ while (($#)); do
   case $1 in
     --json) if $json; then usage >&2; exit 2; fi; json=true ;;
     --help) if [[ $mode == environment && $# == 1 ]] && ! $json; then usage; exit 0; fi; usage >&2; exit 2 ;;
-    --build|--gui|--coverage|--package)
+    --build|--gui|--coverage|--package|--storage)
       if [[ $mode != environment ]]; then usage >&2; exit 2; fi
       mode=${1#--} ;;
     *) usage >&2; exit 2 ;;
@@ -24,6 +24,11 @@ while (($#)); do
   shift
 done
 cd -- "${BASH_SOURCE[0]%/*}/.."
+if [[ $mode == storage ]]; then
+  args=(--status)
+  if $json; then args+=(--json); fi
+  exec ./scripts/clean.sh "${args[@]}"
+fi
 
 status=0
 rows=()

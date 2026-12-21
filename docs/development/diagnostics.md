@@ -54,6 +54,29 @@ serviços nem consulta modelos.
 - Use `python3 scripts/test-doctor.py` para validar o diagnóstico com
   ferramentas simuladas. ShellCheck é opcional.
 
+## Armazenamento de desenvolvimento
+
+Use `./scripts/doctor.sh --storage` antes de um build grande ou de uma
+medição de cobertura, quando o espaço for relevante. O modo faz o
+inventário do checkout e dos alvos e aceita `--json`. As verificações
+usuais do doctor fazem apenas as consultas de espaço pertinentes a cada
+modo.
+
+`./scripts/clean.sh` apresenta inventário e ajuda. Use `--status` só para
+o inventário ou escolha `--coverage`, `--tests` ou `--packaging` com
+`--dry-run` para conferir caminhos e motivos antes de remover. A remoção
+requer conclusão registrada e trava exclusiva da execução. Alvos de
+origem incerta, legados sem marcador, link para outro diretório, execução
+ativa, com falha, interrompida ou explicitamente preservada ficam no
+checkout. Relatórios, pacotes finais, ferramentas, perfis convencionais
+e checkpoints ficam fora das categorias de descarte.
+
+O inventário usa blocos alocados de `du -x`. Os totais por categoria são
+calculados em consultas independentes e podem compartilhar blocos ou
+hard links. O volume lógico da limpeza usa o tamanho aparente dos alvos
+removidos. Espaço livre vem de `statvfs` e também varia com a atividade
+no mesmo sistema de arquivos, snapshots e arquivos ainda abertos.
+
 ## Instrumentação LLVM e retomada
 
 1. Rode `./scripts/doctor.sh --coverage` na caixa de desenvolvimento.
@@ -71,7 +94,13 @@ serviços nem consulta modelos.
    `run.ID`. O alvo normal do Cargo pode continuar em uso. A instrumentação
    fica em `target/coverage-runs/run.ID`, com o alvo do workspace separado
    da compilação da jornada Distrobox. Dentro da execução, cada tentativa
-   tem seu próprio diretório de perfis.
+   tem seu próprio diretório de perfis. Com a validação, publicação e
+   registro de conclusão bem-sucedidos, o script remove o build do
+   workspace e os builds da jornada Distrobox. O identificador das
+   entradas, perfis, selos, logs e relatórios ficam disponíveis. Execute
+   `./scripts/coverage.sh --strict --keep-artifacts` para manter os
+   builds e permitir reutilização explícita depois do sucesso. A
+   preservação continua valendo nas retomadas da mesma execução.
 3. Se houver interrupção, confira se o processo terminou e repita
    `./scripts/coverage.sh --resume run.ID --strict` no mesmo checkout e
    ambiente. O script confere as entradas, os objetos instrumentados e

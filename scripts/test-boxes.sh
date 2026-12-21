@@ -69,11 +69,19 @@ sed -i -e 's/super::flatpak::apps(mode, cancel)/{ let _ = cancel; super::discove
 sed -i 's/super::oci::verify(reference, arch, cancel)/{ let _ = cancel; super::discovery_fixture::verify(reference, arch) }/' \
     "$root/infra/src/creator.rs"
 # Evita que a aplicação ou o instalador reutilizem o executável de teste.
-export CARGO_TARGET_DIR="$PWD/target/box-journey"
+run=
+if [[ -z $report || -z ${INSTALLAPPS_BOX_COVERAGE_DIR:-} ]]; then
+  run=$(python3 scripts/artifacts.py new tests)
+  exec 9<"$run/lock"
+  flock -n 9
+  printf 'Alvo privado da jornada: %s\n' "$run"
+  export CARGO_TARGET_DIR="$run/build"
+else
+  export CARGO_TARGET_DIR="$INSTALLAPPS_BOX_COVERAGE_DIR/target"
+fi
+export CARGO_BUILD_BUILD_DIR="$CARGO_TARGET_DIR"
 if [[ -n $report ]]; then
-  evidence=${INSTALLAPPS_BOX_COVERAGE_DIR:-$root}
-  export CARGO_TARGET_DIR="$evidence/target"
-  export CARGO_BUILD_BUILD_DIR="$CARGO_TARGET_DIR"
+  evidence=${INSTALLAPPS_BOX_COVERAGE_DIR:-$run}
   if [[ -z ${CARGO_LLVM_COV:-} ]]; then
     instrument=$(cargo llvm-cov show-env --sh)
     eval "$instrument"
@@ -103,4 +111,7 @@ if [[ -n $report ]]; then
     exit 1
   fi
   grep -q '^SF:' "$report"
+fi
+if [[ -n $run ]]; then
+  python3 scripts/artifacts.py complete tests "${run##*/}" '' discard
 fi

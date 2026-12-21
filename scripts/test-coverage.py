@@ -52,7 +52,7 @@ class CoverageExecutionTests(unittest.TestCase):
             (self.root / name).touch()
         for name in ("core", "infra", "desktop", "data"):
             (self.root / name).mkdir()
-        for name in ("coverage.sh", "coverage-summary.py", "coverage-limits.tsv"):
+        for name in ("artifacts.py", "clean.sh", "coverage.sh", "coverage-summary.py", "coverage-limits.tsv"):
             shutil.copy2(Path(__file__).with_name(name), self.scripts)
         for name in ("accessibility.py", "discovery-fixture.rs"):
             (self.scripts / name).touch()
@@ -62,6 +62,7 @@ class CoverageExecutionTests(unittest.TestCase):
             printf 'profile' > "${LLVM_PROFILE_FILE//%p-%m/fixture}"
         """)
         self.executable(self.scripts / "test-boxes.sh", """
+            mkdir -p "$INSTALLAPPS_BOX_COVERAGE_DIR/target/debug"
             printf 'profile' > "$INSTALLAPPS_BOX_COVERAGE_DIR/box.profraw"
             cat desktop.lcov > "$2"
         """)
@@ -141,11 +142,38 @@ class CoverageExecutionTests(unittest.TestCase):
         result = self.run_coverage("--resume", run.name)
         self.assertIn("Reutilizando etapa rust", result.stdout)
         self.assertIn("Reutilizando etapa runtime", result.stdout)
+        self.assertFalse((run / "workspace").exists())
         self.assertEqual(sum(path.is_dir() for path in run.glob("principal.*")), 2)
         self.assertEqual((self.root / "test-runs").read_text(), ".\n")
 
-    def test_resume_reuses_complete_evidence_and_rejects_changed_executable(self):
+    def test_success_releases_targets_and_preserves_publication(self):
         self.run_coverage()
+        run = self.run_dir()
+        self.assertFalse((run / "workspace").exists())
+        self.assertFalse(next(run.glob("box.*/box-desktop.lcov")).parent.joinpath("target").exists())
+        publication, = (self.root / "coverage" / "runs").iterdir()
+        self.assertEqual(sorted(path.name for path in publication.iterdir()),
+                         ["box-desktop.lcov", "report.txt", "summary.txt", "workspace.lcov"])
+        self.assertIn("já foram liberados", self.run_coverage("--resume", run.name, status=1).stderr)
+
+    def test_incomplete_consolidation_remains_recoverable(self):
+        (self.root / "infra.lcov").write_text("")
+        result = self.run_coverage(status=1)
+        self.assertIn("Relatórios LCOV incompletos", result.stderr)
+        self.assertTrue((self.run_dir() / "workspace").is_dir())
+        self.assertFalse((self.root / "coverage").exists())
+
+    def test_gate_failure_preserves_targets_and_publishes_report(self):
+        (self.root / "infra.lcov").write_text(
+            "SF:infra/src/lib.rs\nDA:1,1\nDA:2,0\nLF:2\nLH:1\nend_of_record\n"
+        )
+        result = self.run_coverage(status=1)
+        self.assertIn("Relatórios consolidados", result.stdout)
+        self.assertTrue((self.run_dir() / "workspace").is_dir())
+        self.assertFalse((self.run_dir() / "completed.json").exists())
+
+    def test_resume_reuses_complete_evidence_and_rejects_changed_executable(self):
+        self.run_coverage("--keep-artifacts")
         run = self.run_dir()
         (self.root / "core" / "unrelated.profraw").write_text("conventional build")
         result = self.run_coverage("--resume", run.name)

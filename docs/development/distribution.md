@@ -67,3 +67,26 @@ O instalador verifica os bytes da cópia privada, consulta o bloqueio da
 sessão e mantém uma versão anterior. O usuário conclui a operação após
 fechar a interface. Para automatizar esse fechamento a partir da GUI,
 veja a [proposta v1.5](contracts-v1.5-proposal.md).
+
+
+## Ciclo de vida dos builds locais
+
+A variante AppImage compila em `target/packaging-runs/appimage.*/build`.
+Depois de verificar o executável e publicar o AppImage, sua soma e
+`appimage-build-info.txt`, o script libera esse alvo. A construção
+interrompida ou com falha preserva o alvo para investigação. As ferramentas
+em `appimage-tools` e os pacotes finais seguem no diretório de saída, que
+pode ser escolhido com `CARGO_TARGET_DIR`.
+
+O pacote nativo reutiliza `release` no alvo convencional selecionado.
+O staging do pacote nativo e do AppImage e os prefixos temporários de
+instalação são retirados ao sair normalmente ou após falha tratada pelo
+script. As jornadas GTK comuns reutilizam `target/debug` quando compilam
+o executável e usam ambiente temporário para os dados de teste. Capturas
+explicitamente solicitadas ficam no destino da galeria.
+
+Para futuras reduções, avalie suprimir objetos incrementais em builds
+especializados descartáveis, medindo o custo de repetir uma etapa após
+falha. A configuração dev já omite símbolos de depuração. Alterar níveis
+de símbolos, stripping ou LTO requer medir tamanho, tempo de compilação
+e capacidade de diagnóstico nos perfis convencionais e nos pacotes.
