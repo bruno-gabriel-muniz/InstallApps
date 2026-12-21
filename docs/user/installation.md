@@ -95,7 +95,7 @@ para identificar arquivos de outra origem.
 
 ## Atualizar ou remover
 
-Veja o [guia de atualização e recuperação](update.md) e o
+Veja o [fluxo de instalação, atualização e recuperação](update.md) e o
 [guia de desinstalação](uninstall.md). Em um checkout, `./install.sh
 --install` ou `--update` sem pacote compila a árvore atual. No pacote
 extraído, os comandos antigos `scripts/install.sh install`, `update`,

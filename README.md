@@ -6,7 +6,7 @@ Quando precisei reinstalar o Linux, tive de reconstruir meu ambiente de trabalho
 
 Criei o InstallApps para organizar esse trabalho. Ele reúne scripts Bash, pequenos arquivos com comandos de terminal, em uma biblioteca com histórico de versões. Posso ajustar uma instalação hoje e, na próxima vez, conferir o que mudou antes de repetir o processo.
 
-**Versão 0.1.0-alpha.1** · [Instalar](docs/user/installation.md) · [Primeiros passos](docs/user/getting-started.md) · [Requisitos e compatibilidade](docs/user/installation.md#requisitos-e-compatibilidade)
+**Versão 0.1.0-alpha.1** · [Instalar](docs/user/installation.md) · [Atualizar ou recuperar](docs/user/update.md) · [Primeiros passos](docs/user/getting-started.md) · [Requisitos e compatibilidade](docs/user/installation.md#requisitos-e-compatibilidade)
 
 ![Tela de revisão do InstallApps com dois scripts, seus destinos e o código do primeiro passo](docs/assets/revisao-de-instalacao.webp)
 

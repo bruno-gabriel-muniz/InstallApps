@@ -1,5 +1,29 @@
 # Atualizar e recuperar o InstallApps
 
+```mermaid
+flowchart TD
+    Local["Compilar no checkout ou obter um pacote conhecido"] --> Review["Conferir versão, formato e destino"]
+    Release["Obter manifesto e assinatura"] --> Verify["Validar assinatura e revisar a versão"]
+    Verify --> Download["Baixar o pacote aprovado e validar a soma"]
+    Download --> Review
+    Review --> Ready["Fechar o InstallApps e preservar os dados"]
+    Ready --> Install["Instalar ou substituir em um prefixo"]
+    Install --> Check{"Executável e lançador verificados?"}
+    Check -->|Sim| Use["Abrir o InstallApps"]
+    Check -->|Falha na primeira instalação| Fix["Conferir o erro e repetir a instalação"]
+    Check -->|Falha na atualização| Restore["Restaurar a instalação anterior"]
+    Fix --> Review
+    Use --> Rollback["Reverter manualmente se precisar"]
+    Rollback --> Compatible{"Banco compatível com a versão anterior?"}
+    Compatible -->|Sim| Restore
+    Compatible -->|Não| Backup["Recuperar o backup correspondente"]
+    Backup --> Restore
+```
+
+Na primeira instalação, o instalador verifica o pacote e registra o
+lançador para o usuário atual. Na atualização, ele guarda o executável
+anterior para recuperação. [Instalação nativa e AppImage](installation.md)
+
 Na dev-box execute `./scripts/build-release.sh` e
 `./scripts/test-install.sh`. No host, conclua as operações da interface,
 feche o InstallApps e separe um backup do diretório de dados XDG inteiro
