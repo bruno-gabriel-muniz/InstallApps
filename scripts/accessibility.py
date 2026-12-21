@@ -176,6 +176,16 @@ def bounds(name,role=None,root=desktop):
                        (not role or w.getRoleName()==role)),None))
     return tuple(w.queryComponent().getExtents(at.WINDOW_COORDS))
 
+def drag_card(source,target):
+    sx,sy,sw,sh=bounds(source,"label")
+    tx,ty,tw,th=bounds(target,"label")
+    start_x,start_y=sx+sw//2,sy+sh//2
+    end_x,end_y=tx+tw//2,ty+th//2
+    x("mousemove","--window",window,str(start_x),str(start_y),"mousedown","1",
+      "sleep","0.1","mousemove","--window",window,str(start_x+24),str(start_y),"sleep","0.25",
+      "mousemove","--window",window,str(end_x+8),str(end_y),"sleep","0.25",
+      "mousemove","--window",window,str(end_x),str(end_y),"sleep","0.15","mouseup","1")
+
 def scroll_column(area,moving,fixed):
     left,top,width,height=bounds(area)
     initial={name:bounds(name,role,seen(area)) for name,role in fixed}
@@ -327,6 +337,10 @@ def main():
     contains("Autoria: Meu chat · Base: nova")
     key("ctrl+f")
     wait(lambda:focused().name=="Buscar no texto")
+    type_text("texto inexistente no Bash")
+    key("Return")
+    assert focused().name=="Buscar no texto"
+    key("ctrl+a")
     type_text("Exemplo")
     key("Return")
     key("Escape")
@@ -904,6 +918,14 @@ def versioning():
     press("Abrir execução")
     seen("Ver versão")
     contains("Versão anterior")
+    press("Ver saída completa")
+    assert "Exemplo concluído" in go("Saída ampliada").queryText().getText(0,-1)
+    key("Escape")
+    press("Ampliar resultado")
+    press("Revisar novamente")
+    contains("1. Exemplo · versão 2")
+    seen("Confirmar instalação…")
+    key("Escape")
 
 def script(name,body):
     key("alt+2")
@@ -935,6 +957,12 @@ def sequence():
     press("Novo grupo")
     go("Nome do grupo")
     type_text("Sequencia")
+    go("Buscar")
+    type_text("Espera")
+    seen("Incluir · Espera")
+    wait(lambda:all(w.name!="Incluir · Falha" for w in all_nodes()))
+    key("ctrl+a")
+    key("BackSpace")
     mark("Incluir · Exemplo")
     press("Retirar")
     wait(lambda:not seen("Incluir · Exemplo").getState().contains(at.STATE_CHECKED))
@@ -952,6 +980,12 @@ def sequence():
     seen("2. Espera")
     key("alt+Down")
     seen("2. Falha")
+    # Exercita também o arraste do cartão e o retorno do foco ao soltar.
+    drag_card("3. Espera","2. Falha")
+    seen("2. Espera")
+    assert wait(focused).name=="Retirar"
+    drag_card("3. Falha","2. Espera")
+    seen("2. Falha")
     key("ctrl+s")
     seen("Sequencia · 3 scripts")
     mark("Essenciais · 1 script")
@@ -960,6 +994,13 @@ def sequence():
     mark("Essenciais · 1 script")
     mark("Sequencia · 3 scripts")
     contains("3 scripts · 1 duplicata")
+    go("Pesquisar")
+    type_text("Sequencia")
+    seen("Sequencia · 3 scripts")
+    wait(lambda:all(w.name!="Essenciais · 1 script" or
+                    w.getRoleName()!="check box" for w in all_nodes()))
+    key("ctrl+a")
+    key("BackSpace")
     press("Revisar instalação")
     contains("3 passos · 1 duplicata removida")
     press("Ver passo 2")
@@ -1676,9 +1717,37 @@ printf '%s\\n' "${{1:-traditional}}"
     detail("Apenas verificar")
     options("Instalar","Verificar instalação")
     declare("Apenas remover",uninstall=True)
+    press("Declarar capacidades")
+    contains("A revisão já tem essa declaração.")
+    mark(check_option)
+    assert not button_named("Conferir capacidades").getState().contains(at.STATE_SENSITIVE)
+    key("ctrl+Return")
+    contains("Resolva a declaração preparada antes de revisar a instalação.")
+    mark(check_option)
+    go("Descrição")
+    type_text("Edicao pendente")
+    press("Declarar capacidades")
+    contains("Salve a nova revisão antes de declarar capacidades.")
+    press("Conferir capacidades")
+    contains("Salve a revisão e declare as mudanças antes da conferência.")
+    assert all(w.getRoleName()!="dialog" or w.name!="Conferir capacidades" for w in all_nodes())
+    key("alt+2")
+    press("Descartar")
+    refocus()
+    detail("Apenas remover")
+    options("Instalar",pending=True)
     confirm("Apenas remover")
     detail("Apenas remover")
     options("Instalar","Desinstalar")
+    press("Editar script")
+    press("Operações disponíveis")
+    seen("Operações padronizadas · conferidas neste perfil")
+    radio("Script tradicional",
+          ("Script tradicional","Script com operações padronizadas"))
+    press("Declarar capacidades")
+    contains("Declaração tradicional salva.")
+    detail("Apenas remover")
+    options("Instalar")
 
     print("Ciclo de vida · nova revisão, restauração e cópia",flush=True)
     detail("Completo")
@@ -1780,6 +1849,11 @@ printf '%s\\n' "${{1:-traditional}}"
     press("Abrir execução")
     assert "--uninstall" in go("Saída").queryText().getText(0,-1)
     contains("Desinstalação")
+    press("Ampliar resultado")
+    press("Revisar nova desinstalação")
+    seen("Confirmar desinstalação…")
+    wait_call(*expected)
+    key("Escape")
 
     print("Ciclo de vida · grupo tradicional e tamanhos",flush=True)
     key("alt+3")
@@ -1833,6 +1907,26 @@ printf '%s\\n' "${{1:-traditional}}"
         review("Desinstalar")
         go("Confirmar desinstalação…")
         matrix("01",theme,"Confirmar desinstalação…",prefix="v04-S09")
+
+    key("alt+4")
+    press("Instruções do perfil")
+    seen("Pré-prompt ativado")
+    standard=go("Pré-prompt").queryText().getText(0,-1)
+    press("Configurar pré-prompt")
+    go("Texto do pré-prompt")
+    key("ctrl+a")
+    paste_text(clipboard,"Instrucoes do perfil de teste.")
+    press("Restaurar texto original")
+    seen("Revisar atualização do pré-prompt")
+    press("Cancelar")
+    refocus()
+    assert go("Texto do pré-prompt").queryText().getText(0,-1)=="Instrucoes do perfil de teste."
+    press("Restaurar texto original")
+    press("Usar texto padrão")
+    refocus()
+    assert go("Texto do pré-prompt").queryText().getText(0,-1)==standard
+    key("ctrl+s")
+    seen("Preferências salvas.")
 
     key("ctrl+q")
     assert app.wait(5)==0
@@ -1891,6 +1985,10 @@ def box_journey():
             type_text("nova")
         go("Imagem fixada por digest")
         type_text("quay.io/example/base@sha256:"+"4".zfill(64))
+
+    def entry_value(name):
+        entry=go(name).queryText()
+        return entry.getText(0,entry.characterCount)
 
     (root/"catalog-empty").touch()
     key("alt+8")
@@ -1999,8 +2097,6 @@ def box_journey():
 
     draft("Verificação")
     press("Criar caixa…")
-    go("Nome da caixa")
-    type_text("verificacao")
     images=[
         ("Ubuntu 24.04 LTS","docker.io/library/ubuntu"),
         ("Ubuntu 22.04 LTS","docker.io/library/ubuntu"),
@@ -2028,6 +2124,12 @@ def box_journey():
     contains("Falha ao verificar imagem. Registro de teste indisponível.")
     assert not seen("Revisar criação").getState().contains(at.STATE_SENSITIVE)
     (root/"oci-error").unlink()
+    press("Verificar imagem")
+    contains("Imagem verificada")
+    press("Revisar criação")
+    contains("Confira nome, runtime e imagem qualificada por digest SHA-256.")
+    go("Nome da caixa")
+    type_text("verificacao")
     for i,(_,repository) in enumerate(images,1):
         select_image(i-1)
         assert not seen("Revisar criação").getState().contains(at.STATE_SENSITIVE)
@@ -2057,6 +2159,22 @@ def box_journey():
     press("active · Ativa")
     contains("Exclusiva · active")
     press("Compatibilidade e requisitos")
+    go("Distribuições")
+    key("ctrl+a")
+    type_text("fedora")
+    assert entry_value("Distribuições")=="fedora"
+    press("Usar ambiente escolhido")
+    contains("Substituir os requisitos atuais por ubuntu")
+    key("Escape")
+    refocus()
+    distribution=entry_value("Distribuições")
+    assert distribution=="fedora",distribution
+    press("Usar ambiente escolhido")
+    press("Substituir")
+    refocus()
+    distribution=entry_value("Distribuições")
+    architecture=entry_value("Arquiteturas")
+    assert (distribution,architecture)==("ubuntu","x86_64"),(distribution,architecture)
     go("Comandos necessários")
     type_text("/usr/bin/bash")
     press("Compatibilidade e requisitos")
@@ -2199,11 +2317,21 @@ def box_journey():
     assert not (root/"created").exists() and not (root/"local").exists()
     (root/"pull-delay").unlink()
     press("Revisar criação")
-    seen("Confirmar criação de caixa")
+    contains("Será necessário baixar a imagem")
+    (root/"local").touch()
+    press("Criar caixa parada")
+    refocus()
+    contains("Plano ou edição desatualizada")
+    assert not (root/"created").exists()
+    # Uma imagem já verificada no armazenamento não exige outro pull.
+    pulls=(root/"calls").read_text().count("--remote=false pull ")
+    press("Revisar criação")
+    contains("Imagem local verificada")
     press("Criar caixa parada")
     refocus()
     contains("nova criada parada")
     assert (root/"calls").read_text().count("--name nova")==1
+    assert (root/"calls").read_text().count("--remote=false pull ")==pulls
     press("Usar no rascunho")
     contains("Exclusiva · nova · parada")
     key("ctrl+s")
@@ -2267,8 +2395,13 @@ def box_journey():
     go("Beta · Manual")
     key("F2")
     destination(1)
-    key("ctrl+s")
-    contains("Versão salva.")
+    press("Revisar instalação")
+    contains("O plano usa uma versão salva")
+    press("Salvar e revisar")
+    refocus()
+    contains("1. Beta · versão 2 · Ambiente atual")
+    seen("Confirmar instalação…")
+    key("alt+2")
     go("Beta · Manual")
     key("F2")
     destination(2)

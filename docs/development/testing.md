@@ -66,6 +66,18 @@ A jornada `INSTALLAPPS_GUI_V03=1` cria um perfil temporário e scripts de exempl
 
 A jornada `INSTALLAPPS_GUI_V04=1` usa Bash descartável que registra os argumentos em um diretório temporário. Exercita os protocolos tradicional e padronizado, a preparação de capacidades antes de salvar, a declaração, a conferência no editor e na biblioteca, edição, restauração, acesso à conferência após importação, planejamento, revalidação, autorização, cancelamento, filtros de histórico e grupos tradicionais. As opções são selecionadas por teclado. O driver confere o foco inicial em Cancelar na desinstalação e as ações persistentes da biblioteca e da revisão. A matriz cobre Grafite, Papel e Oceano em 1440 × 960, 1280 × 720, 1024 × 768 e 800 × 600. A [galeria local](gallery.md#ciclo-de-vida-na-v04) registra as telas e os diálogos.
 
+A jornada v0.4 confere o bloqueio da declaração e da conferência com
+alterações pendentes, a volta ao protocolo tradicional e a reabertura
+da revisão de desinstalação sem executar o Bash. Também confere a
+prévia da restauração do pré-prompt e o cancelamento dessa troca.
+A jornada principal verifica o filtro de grupos, a reordenação por
+teclado e arraste e a revisão da versão atual a partir de um resultado
+anterior. A jornada de caixas confere a preservação dos requisitos ao
+cancelar a substituição e a ausência de download quando a imagem já está
+disponível localmente.
+Se a imagem passa a estar disponível entre a revisão e a autorização,
+a jornada confere que é preciso revisar de novo antes de criar a caixa.
+
 Em S03, `editor_navigation` reduz a janela para 1040 × 540. O driver rola as colunas, exige deslocamento do conteúdo e compara os retângulos AT-SPI das ações e dos títulos antes e depois. Os controles fixos precisam continuar dentro da respectiva coluna.
 
 O driver compara a largura de quatro letras estreitas e quatro largas em GtkTextView com o CSS do aplicativo. A regressão reproduziu 16 e 60 px, respectivamente, quando a regra global de fonte prevalecia sobre a classe monospace.
@@ -282,12 +294,12 @@ finais. A tabela reúne os resultados dos dois relatórios LCOV.
 | Desktop | 87,68% | 94,10% | 7.069/7.512 | 95% / 97% | Abaixo |
 | Workspace | 90,74% | 94,88% | 13.739/14.481 | 95% / 97% | Abaixo |
 
-O modo estrito ainda falha para Desktop e workspace. Com os
-denominadores atuais, faltam 68 linhas no Desktop e 18 no workspace.
-Os próximos cenários incluem alterações pendentes durante declaração e
-conferência de capacidades, criação com imagem já presente, alteração
-dos requisitos via dados da caixa verificada, repetição de uma revisão
-após mudança da versão salva e reordenação de grupos por arraste.
+Na retomada seguinte, as quatro jornadas GTK passaram com coleta LLVM. A
+medição integrada manteve 1.720/1.766 linhas no Core (97,40%) e
+4.950/5.203 na Infra (95,14%). O Desktop passou a 7.130/7.512 (94,91%)
+e o workspace a 13.800/14.481 (95,30%). Os novos cenários cobriram
+61 linhas adicionais no Desktop. O modo estrito ainda falha no Desktop,
+onde faltam sete linhas para 95%. A CI continua com os pisos da transição.
 
 ## Evidência local da alpha.1
 
