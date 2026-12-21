@@ -137,4 +137,5 @@ Pedido integral e [instruções da etapa 02](InstallApps-fluxos-v2/02-documentac
 com o [patch editorial original](InstallApps-fluxos-v2/documentacao.patch),
 preparado para `06e1e4b`. A revisão foi reconciliada com a interface de
 `dc1ba1e` e o diagnóstico e a validação da etapa 02A, concluída em `7a7595b`.
+Os guias de uso e o pedido integral foram versionados em `2f29faf`.
 [Primeiros passos](../user/getting-started.md) · [Referência técnica](../../DOCS.md)

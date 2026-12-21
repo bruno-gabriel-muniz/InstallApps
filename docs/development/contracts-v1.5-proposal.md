@@ -4,6 +4,18 @@ Os contratos aprovados continuam em v1.4. A proposta precisa de
 revisão e aprovação antes de alterar trait, tipo, enum ou contrato de
 persistência público. [Ciclo de vida v1.4](contracts-v1.4.md)
 
+## O que a pessoa quer atualizar?
+
+| Escolha | Resultado esperado | Situação |
+|---|---|---|
+| Atualizar catálogo | Renovar os resultados da busca | Já existe. Diagnóstico por origem em análise |
+| Revisar instalação ou atualização de um aplicativo | Instalar se ausente, atualizar se necessário e possível, preservar se estiver em dia | Proposta para um fluxo único, que exigiria ampliar o contrato aprovado |
+| Atualizar o InstallApps | Conferir a versão e escolher **Atualizar e reiniciar** | Proposta para a instalação gerenciada |
+
+A verificação de uma instalação já existe para scripts que declaram e confirmam essa capacidade. A checagem de versão para decidir entre instalar, atualizar ou preservar faz parte do fluxo proposto. [Decisões mais recentes dos fluxos v2](../prompts/InstallApps-fluxos-v2/REGRAS.md#decisões-mais-recentes)
+
+Na proposta de atualização do InstallApps, o programa informa o que muda, se é preciso salvar algo e como recuperar a versão anterior. Também cuidaria da assinatura, da trava e da troca de arquivos. Hoje, a [manutenção do InstallApps](../user/update.md) é feita pelo instalador.
+
 ## Diagnóstico e origens do catálogo
 
 Em v1.4, `apps(profile, Local, cancel)` pode retornar `Ready` com dados
@@ -130,6 +142,8 @@ verificação pós-publicação, migração incompatível e recuperação sem
 perda de dados.
 
 ## Atualizar aplicativos da biblioteca
+
+O fluxo mais recente propõe uma única revisão que indica o efeito previsto no destino. A opção técnica a seguir é uma proposta anterior para discussão.
 
 Uma ampliação separada pode incluir `Operation::Update` e a respectiva
 capacidade e invocação fechada. Isso muda matches exaustivos, exige

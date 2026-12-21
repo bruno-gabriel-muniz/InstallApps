@@ -12,7 +12,9 @@ No GitHub, procure primeiro em **Issues**. Se não encontrar o assunto, use **Ne
 
 ## Preparar o ambiente
 
-Trabalhe em uma branch da sua cópia do repositório. Siga os [requisitos de compilação](docs/user/installation.md#1-compilar-na-dev-box) e use Rust estável com o `Cargo.lock` versionado. Na raiz do projeto, execute
+Trabalhe em uma branch da sua cópia do repositório. Siga os [requisitos de compilação](docs/user/installation.md#1-compilar-na-dev-box) e use Rust estável com o `Cargo.lock` versionado. Antes de compilar, rode `./scripts/doctor.sh --build` na dev-box. Use o modo correspondente ao seu trabalho. Para um ajuste só de texto, confira os links, as âncoras, os exemplos e a formatação. [Modos de diagnóstico](docs/development/diagnostics.md)
+
+Na raiz do projeto, execute
 
 ```sh
 cargo build --workspace --locked
@@ -37,5 +39,9 @@ Se uma mudança exigir alterar uma assinatura, um tipo público ou seu Rustdoc, 
 ## Usar IA durante o desenvolvimento
 
 Você pode usar IA para planejar, escrever e testar. Confira o resultado com o código e os testes, explique no pull request onde houve assistência e revise qualquer comando antes de executá-lo. Nunca envie credenciais, perfis ou dados privados ao modelo.
+
+Em tarefas com agentes, o coordenador integra, valida e faz os commits. O especialista GUI cuida do Desktop GTK. O especialista Backend cuida do Core e da Infra. Os contratos aprovados guiam a integração.
+
+Para retomar trabalho longo, o coordenador guarda um resumo local em `.codex/checkpoint.md`, com a revisão, as verificações concluídas e a próxima ação. Confira o estado do Git e leia só as instruções, arquivos e trechos do histórico que afetam a tarefa. [Regras do checkpoint](AGENTS.md#checkpoints)
 
 O [histórico de desenvolvimento](docs/prompts/README.md) registra pedidos substanciais, especificações e decisões posteriores. Siga as [regras de registro](AGENTS.md#development-prompt-history) desde o primeiro commit da tarefa. Em trabalho coordenado, cabe ao coordenador versionar os textos e conferir sua presença no Git. Os registros antigos servem para entender decisões da época.

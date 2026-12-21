@@ -1,5 +1,7 @@
 # Distribuição Linux
 
+Para instalar na sua máquina, use o [guia de instalação](../user/installation.md). Esta página explica como preparar os arquivos que outra pessoa vai receber e como conferir sua origem.
+
 O pacote nativo usa as bibliotecas do sistema. O AppImage x86_64
 experimental contém o executável, os recursos desktop e o runtime Type 2
 do projeto AppImage. Nesta primeira embalagem o GTK, GLib/GIO, libflatpak,

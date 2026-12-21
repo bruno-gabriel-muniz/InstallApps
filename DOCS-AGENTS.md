@@ -15,6 +15,8 @@ Para verificar sem iniciar subagentes, rode `codex app-server --strict-config --
 
 Para relatar consumo, use a telemetria disponível da própria tarefa. Em registros JSONL locais, delimite os turnos da tarefa por agente e use o delta de `total_token_usage` ou some valores de `last_token_usage` correspondentes a chamadas distintas. Quando for possível identificar cada chamada, conte-a uma vez. Siga as regras de [relato de consumo](AGENTS.md#usage-reporting) e extraia apenas os campos necessários.
 
+Para retomar uma tarefa, use o [checkpoint local](AGENTS.md#checkpoints) e confira a revisão antes de reaproveitar verificações. O [guia de contribuição](CONTRIBUTING.md#usar-ia-durante-o-desenvolvimento) resume as responsabilidades e a leitura de contexto.
+
 ## Contratos e integração
 
 - [Arquitetura](docs/development/architecture.md), [contrato vigente](core/src/contracts.rs) e [ciclo de vida de scripts v1.4](docs/development/contracts-v1.4.md). Confira a [referência congelada](core/tests/approved.txt) com `cargo test --locked -p installapps-core --test consumer`.
@@ -75,6 +77,6 @@ Para a GUI v0.3, consulte os [quatro protótipos aprovados](docs/prompts/gui-v0.
 
 - [Diagnóstico de desenvolvimento](docs/development/diagnostics.md). Use `./scripts/doctor.sh` com o modo da tarefa.
 - [Compilação](docs/user/installation.md#1-compilar-na-dev-box) e [pré-requisitos dos testes](docs/development/testing.md#preparar-os-testes). Após mudanças de fluxo rode também `cargo build --workspace --locked` e `cargo doc --workspace --no-deps --locked`.
-- [CI Linux](.github/workflows/linux.yml) e [cobertura](docs/development/testing.md#cobertura) com `./scripts/coverage.sh`. Confira LF/LH no LCOV.
+- Consulte a [CI Linux](.github/workflows/linux.yml). Para validar os pisos locais de [cobertura](docs/development/testing.md#cobertura), use `./scripts/coverage.sh --strict` e confira LF/LH no LCOV. Para reutilizar estágios concluídos após interrupção, veja [retomada da instrumentação](docs/development/diagnostics.md#instrumentação-llvm-e-retomada).
 - [Instalação e manutenção](docs/user/installation.md) em `data/` e `scripts/install.sh`. Rode `./scripts/build-release.sh` e depois `./scripts/test-install.sh` no mesmo ambiente.
 - [AppImage e preparação de releases](docs/development/distribution.md) em `scripts/build-appimage.sh` e `.github/workflows/distribution.yml`. Teste com `./scripts/test-appimage.sh` e `python3 scripts/test-maintenance.py`.

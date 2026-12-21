@@ -1,6 +1,8 @@
 # Arquitetura
 
-A interface reúne scripts em um plano que o usuário pode revisar. O núcleo decide se a versão, o destino e a autorização ainda valem no momento de executar. As operações de disco, rede e processos ficam nos adaptadores.
+Se o destino mudar depois da revisão, o plano precisa de nova conferência. O Core verifica a versão, o destino e a autorização antes de entregar o comando ao adaptador de execução.
+
+A interface reúne scripts em um plano que o usuário pode revisar. As operações de disco, rede e processos ficam nos adaptadores.
 
 ```mermaid
 flowchart LR

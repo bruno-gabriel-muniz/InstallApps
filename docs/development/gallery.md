@@ -1,5 +1,7 @@
 # Galeria local da GUI
 
+Para conferir uma mudança de interface, encontre o percurso afetado e reproduza as capturas localmente. Use os registros antigos para comparar versões.
+
 A GUI v0.3 amplia a interface da v0.2. A versão do executável continua sendo 0.1.0-alpha.1. As capturas do percurso original mostram o aplicativo GTK instalado a partir do pacote Linux x86_64 em uma sessão Xvfb com perfis temporários. Os exemplos usam comandos inofensivos e um servidor HTTP de teste.
 
 ## Comparação com os quatro SVGs da v0.3

@@ -1,5 +1,7 @@
 # Contratos v1.4 · Ciclo de vida de scripts
 
+Há duas decisões diferentes. Primeiro, a pessoa confere o que aquela versão do script sabe fazer. Depois, escolhe se autoriza uma execução concreta. Mudar a versão exige uma nova conferência.
+
 Bruno aprovou o [modelo conceitual v1.4](contracts-v1.4-proposal.md) para a implementação a partir de `cb68403`. O [diff público completo](contracts-v1.4.patch) registra as alterações em relação a esse commit.
 
 ## Declaração e confirmação

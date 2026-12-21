@@ -1,5 +1,7 @@
 # Diagnóstico do ambiente de desenvolvimento
 
+Antes de compilar, testar a GUI, medir cobertura ou gerar um pacote, escolha o modo da tarefa na tabela. Use o resultado para corrigir o pré-requisito no ambiente indicado. Para revisão só de texto, confira os comandos pelos guias e scripts correspondentes.
+
 Execute na raiz do checkout. Se Rust foi instalado localmente em `.tools`,
 carregue `source .tools/env` na sessão antes da sondagem.
 

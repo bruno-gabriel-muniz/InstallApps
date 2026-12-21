@@ -1,5 +1,7 @@
 # Interface GTK
 
+Para acompanhar o que acontece ao clicar em um botão, identifique a tela, veja o que acontece ao cancelar e confira para onde volta o foco. Para aprender a usar o aplicativo, comece pelos [primeiros passos](../user/getting-started.md).
+
 A GUI v0.4 integra o [ciclo de vida v1.4](contracts-v1.4.md) às [ações persistentes da v0.3](../prompts/gui-v0.3/CODEX.md). Os códigos S identificam telas e os códigos D identificam diálogos. Consulte as [medidas e capturas](gallery.md) e a [integração com os contratos](contracts.md).
 
 ## Jornadas GTK
@@ -15,7 +17,7 @@ Cada quadro retém seus widgets durante a navegação interna. Saídas de worker
 |S06, S07|Selecionar grupos, ordenar fila e membros, excluir D02|
 |S08|Manter agente, testar modelo, definir padrão, remover D02|
 |S09, S10|Revisar plano, D04 autorizar uma vez, progresso, D05 interromper|
-|S11, S12|Resultado, logs, histórico e nova revisão|
+|S11, S12|Resultado, logs, histórico e pedido de correção por passo com falha ou tempo esgotado|
 |S13, S14|Perfis, D06 nome, D07 exportação, prévia e cópia independente|
 |S15, S16|Tema, pré-prompt, tempo e ajuda pesquisável|
 |S17|Contexto opcional, detecção D09, edição, apagar D02|
@@ -49,7 +51,7 @@ script** abre os detalhes da revisão salva e permite retornar à pesquisa
 com o filtro e o foco preservados. A indisponibilidade do catálogo
 Flatpak não impede pesquisar a biblioteca nem criar um rascunho.
 
-No editor Bash, **Operações disponíveis**, **Compatibilidade e requisitos**,
+No editor Bash, **Protocolo e declaração da revisão**, **Compatibilidade e requisitos**,
 **Configurações de IA** e **Informações técnicas** podem ser abertas
 conforme a tarefa. A validação expande os requisitos quando encontra um
 bloqueio de compatibilidade. A biblioteca mostra as operações indisponíveis
@@ -58,9 +60,9 @@ distintos e seguem o contrato v1.4.
 
 ## Estado e confirmação
 
-S02 consulta `capabilities` pelo script e revisão exibidos. As opções mutuamente exclusivas começam em Instalar. Verificar instalação e Desinstalar só aparecem quando declaradas e conferidas no perfil. Um pedido individual envia `OperationRequest` a `plan_operation`. Grupos e seleção de lote conservam `plan`, com instalação sem argumentos. S09 recalcula com o mesmo pedido, inclusive a revisão esperada e a operação, e desabilita a autorização anterior durante a consulta.
+S02 consulta `capabilities` pelo script e revisão exibidos. **Revisar instalação** e **Remover** são as ações principais da biblioteca. A ficha **Gerenciar script** inclui **Verificar instalação** em **Compatibilidade**. Verificar e remover só abrem plano com a capacidade declarada e conferida. Quando indisponíveis, a tela indica o motivo e orienta para declarar ou conferir a revisão. Um pedido individual envia `OperationRequest` a `plan_operation`. Grupos e seleção de lote conservam `plan`, com instalação sem argumentos. S09 recalcula com o mesmo pedido, inclusive a revisão esperada e a operação, e desabilita a autorização anterior durante a consulta.
 
-Em S03, Operações disponíveis prepara as escolhas no rascunho. Salvar, declarar e confirmar são ações separadas. As duas gravações de capacidades adotam a geração do Snapshot devolvido. A conferência mostra revisão, SHA-256, argumentos declarados e Bash integral. Alterar a declaração revoga a confirmação local. Importações mantêm declarações pendentes e apontam para a biblioteca. Uma revisão restaurada começa como tradicional. A conferência da declaração habilita a seleção da operação. Autorizar a execução exige um plano próprio e consentimento de uso único.
+Em S03, **Só instalar** e **Multifuncional · instalação e remoção** preparam o protocolo no rascunho. S04 compartilha essa escolha e as opções de operação com o editor. **Nível da resposta** e as alterações do pré-prompt no pedido são temporários. O **Nível técnico** é parte do contexto local e entra no texto somente por seleção explícita. Salvar, declarar e confirmar são ações separadas. As duas gravações de capacidades adotam a geração do Snapshot devolvido. A conferência mostra revisão, SHA-256, argumentos declarados e Bash integral. Alterar a declaração revoga a confirmação local. Importações mantêm declarações pendentes e apontam para a biblioteca. Uma revisão restaurada começa como tradicional. A conferência da declaração habilita a seleção da operação. Autorizar a execução exige um plano próprio e consentimento de uso único.
 
 Em Explorar e S18, a seleção pertence ao quadro. Ao editar a consulta ou mudar os filtros, `Ui::clear_selection` desmonta a ficha inclusive se a coluna estiver oculta pelo modo compacto. O foco permanece no controle em edição. Fechar explicitamente a ficha devolve o foco ao item.
 
@@ -77,6 +79,8 @@ As referências abaixo aparecem na [lista de compatibilidade do Distrobox](https
 D11 mantém o foco inicial em Cancelar. O fechamento revoga a prévia. O botão de criação consome a aprovação antes do worker e bloqueia repetições. Ao voltar, o editor recebe apenas a seleção temporária. Minha máquina pode atualizar a lista sem alterar a preferência.
 
 S04-B começa sem dados marcados e fica entre o pedido e a conferência mesmo com o pré-prompt desligado. Voltar preserva a seleção e editar instruções ou trocar agente ou destino a limpa. O retorno de compose só abre a conferência se os campos ainda coincidirem. A conferência identifica o pré-prompt e os valores selecionados. Antes de copiar ou enviar, o worker recompõe o pedido e confere a igualdade do Prompt e do ExecutionSite com a prévia. Alterações exigem nova revisão. A proposta editada conserva o código recebido como referência de autoria mista. S03 recalcula a autoria exibida com a mesma regra usada ao salvar, inclusive após desfazer uma edição. O pré-prompt revisado é usado em perfis novos e ao restaurar o original. O pedido contém pré-prompt opcional, dados marcados delimitados, objetivo, Bash base se houver e formato. Sem pré-prompt os fatos são ignorados. O modo automático recusa pedidos com o bloco de dados. Perguntas e texto puro permanecem como explicação até classificação humana.
+
+Quando um passo falha ou estoura o tempo, **Pedir correção à IA** abre a saída e um campo editável para um trecho de até 3.000 bytes. A busca tenta vincular o script e a revisão do resultado. Se o vínculo falhar, o usuário escolhe a base. O pedido segue pela mesma conferência de compartilhamento. **Usar no editor** transfere a proposta ao rascunho.
 
 ## Atalhos
 

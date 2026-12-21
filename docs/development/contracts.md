@@ -1,5 +1,7 @@
 # Contratos públicos e integração com a GUI
 
+Ao ligar um botão da interface a uma operação, comece pela fachada. Descubra quais dados precisam estar salvos e o que deve ser conferido de novo quando a resposta chegar. Os identificadores como S03 apontam para [telas da interface](interfaces.md).
+
 O [contrato aprovado](../../core/src/contracts.rs) e a [referência do consumidor](../../core/tests/approved.txt) incluem o [ciclo de vida de scripts v1.4](contracts-v1.4.md) e as extensões v1.3 integradas à GUI v0.3.
 
 A [proposta v1.3](contracts-v1.3-proposal.md) registra as decisões que levaram ao [pacote aprovado](../prompts/contratos-v1.3/CODEX.md).

@@ -1,5 +1,7 @@
 # Desenvolvimento e testes
 
+Para validar uma mudança, comece pelo teste que reproduz o comportamento. Depois confira as jornadas afetadas e a [cobertura](#cobertura). Os relatórios datados registram o que foi medido em cada revisão.
+
 ## Preparar os testes
 
 Comece pelo [ambiente de compilação](../user/installation.md#1-compilar-na-dev-box). Use Rust estável, o `Cargo.lock` do projeto e um usuário comum. Execute os comandos na raiz. Se a sua cópia já contém a instalação local de Rust em `.tools`, use `source .tools/env` para essa sessão.
@@ -15,6 +17,8 @@ O teste nativo de AppStream usa uma instalação Flatpak de usuário em um diret
 Reserve `127.0.0.1:11434` para o servidor descartável da jornada GTK. O teste recusa a execução se a porta já estiver ocupada. As jornadas usam Xvfb e diretórios temporários. ImageMagick é necessário apenas para [gerar as capturas](gallery.md#reproduzir-as-capturas).
 
 ## Verificar o workspace
+
+Rode primeiro o [modo do doctor.sh correspondente à tarefa](diagnostics.md). A [CI Linux](../../.github/workflows/linux.yml) automatiza as verificações de Rust, as jornadas GTK e a coleta de cobertura. Para recuperar uma medição local interrompida, use o mesmo checkout e ambiente conforme o [guia de retomada](diagnostics.md#instrumentação-llvm-e-retomada).
 
 ```sh
 cargo fmt --all --check
