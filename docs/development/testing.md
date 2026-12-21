@@ -116,10 +116,11 @@ cargo install cargo-llvm-cov --version 0.9.4 --locked
 ./scripts/coverage.sh
 ```
 
-Consulte `coverage/summary.txt` para os totais por camada.
-`coverage/report.txt` e `coverage/workspace.lcov` registram a medição
-dos testes Rust e do binário de produção. `coverage/box-desktop.lcov`
-registra o Desktop na jornada isolada. Veja a [configuração da CI](../../.github/workflows/linux.yml).
+O script imprime o diretório do relatório em `coverage/runs/`.
+`summary.txt` registra os totais por camada. `report.txt` e
+`workspace.lcov` registram a medição dos testes Rust e do binário de
+produção. `box-desktop.lcov` registra o Desktop na jornada isolada.
+Veja a [configuração da CI](../../.github/workflows/linux.yml).
 
 A CI no Ubuntu 24.04 fixa Rust e cargo-llvm-cov, compila a documentação e executa `scripts/coverage.sh`. A medição usa `show-env` para instrumentar os pacotes, os testes e o binário executado sob AT-SPI. O relatório agrupa LF e LH de cada arquivo LCOV, com todas as linhas de produção, inclusive a GUI. A tabela `report.txt` permite conferir a soma global. Os mínimos novos são Core 97%, Infra 95%, Desktop 95% e Workspace 95%.
 Os objetivos são Core 99% e 97% nas outras camadas.
@@ -127,9 +128,13 @@ Os objetivos são Core 99% e 97% nas outras camadas.
 arredondar e lista os arquivos com mais linhas descobertas. Os valores
 estão em [coverage-limits.tsv](../../scripts/coverage-limits.tsv).
 Durante a transição, a CI exibe os mínimos novos e bloqueia apenas
-pelos critérios anteriores. A CI publica os artefatos mesmo em falha.
+pelos critérios anteriores. A CI publica os relatórios consolidados mesmo se o piso falhar.
 
-As jornadas principal, v0.3 e v0.4 usam o binário instrumentado e gravam perfis `installapps-gtk-principal-*.profraw`, `installapps-gtk-v03-*.profraw` e `installapps-gtk-v04-*.profraw` no diretório indicado por `LLVM_PROFILE_FILE`. O script exige pelo menos um perfil não vazio de cada jornada antes de produzir o relatório. As três encerram o aplicativo pelo atalho Ctrl+Q e conferem a saída com código zero. O encerramento forçado fica no tratamento de falhas e no cenário que simula a interrupção do processo.
+As jornadas principal, v0.3 e v0.4 usam o binário instrumentado da execução.
+As três encerram o aplicativo pelo atalho Ctrl+Q e conferem a saída com
+código zero. O encerramento forçado fica no tratamento de falhas e no
+cenário que simula a interrupção do processo. Veja o
+[diagnóstico LLVM e a retomada](diagnostics.md#instrumentação-llvm-e-retomada).
 
 O ensaio com Distrobox simulado também encerra pelo teclado. Ele
 exporta o perfil LLVM com o próprio executável instrumentado e confere

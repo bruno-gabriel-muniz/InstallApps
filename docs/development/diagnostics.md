@@ -51,3 +51,45 @@ serviços nem consulta modelos.
   Os scripts de empacotamento verificam as somas e os executáveis gerados.
 - Use `python3 scripts/test-doctor.py` para validar o diagnóstico com
   ferramentas simuladas. ShellCheck é opcional.
+
+## Instrumentação LLVM e retomada
+
+1. Rode `./scripts/doctor.sh --coverage` na caixa de desenvolvimento.
+   Use os binários LLVM da toolchain Rust ativa. Se configurar `LLVM_COV`
+   e `LLVM_PROFDATA`, ambos precisam corresponder à versão LLVM do Rust.
+   O relatório LCOV completo é a verificação definitiva de compatibilidade.
+   Para reproduzir a cobertura da CI, exporte
+   `INSTALLAPPS_TEST_LIBFLATPAK=1` para o diagnóstico e para a medição.
+   Sem a biblioteca, o teste nativo retorna cedo e o relatório de Infra
+   pode ficar abaixo do piso. Use a libflatpak da distribuição da caixa.
+   Se ela já estiver disponível em uma extração privada, use
+   `LD_LIBRARY_PATH` apenas na sessão de validação. A biblioteca do host
+   pode depender de versões diferentes das bibliotecas da caixa.
+2. Execute `./scripts/coverage.sh --strict`. Anote o identificador
+   `run.ID`. O alvo normal do Cargo pode continuar em uso. A instrumentação
+   fica em `target/coverage-runs/run.ID`, com o alvo do workspace separado
+   da compilação da jornada Distrobox. Dentro da execução, cada tentativa
+   tem seu próprio diretório de perfis.
+3. Se houver interrupção, confira se o processo terminou e repita
+   `./scripts/coverage.sh --resume run.ID --strict` no mesmo checkout e
+   ambiente. O script confere as entradas, os objetos instrumentados e
+   as somas dos perfis e do LCOV da caixa. Etapas concluídas são
+   reaproveitadas. Uma etapa interrompida grava em novo diretório.
+4. Em caso de mudança de código, toolchain ou configuração, ou de
+   incompatibilidade nas evidências seladas, inicie uma nova medição.
+   Mantenha os arquivos anteriores para investigação. Saia de sessões
+   que já carregaram `cargo llvm-cov show-env` antes de medir.
+
+Se faltar um perfil GTK, confira a etapa indicada e o encerramento do
+binário pelo Ctrl+Q. SIGKILL não descarrega os contadores do processo
+interrompido. Um perfil escrito antes da conclusão da jornada também é
+insuficiente. Para investigar um perfil suspeito, confira o arquivo no
+diretório da tentativa e use `llvm-profdata merge -failure-mode=any`
+com a mesma toolchain. O arquivo `reports/llvm.log` contém as mensagens
+da exportação do workspace, quando ela chega a ser executada.
+
+Cada publicação tem seu próprio diretório em `coverage/runs/`. Consulte
+o caminho impresso pelo comando para evitar confundir o resumo vigente
+com uma medição anterior. `python3 scripts/test-coverage.py` exercita
+perfis ausentes, falhas LLVM, alterações no executável, reaproveitamento e
+LCOV incompleto usando arquivos descartáveis.

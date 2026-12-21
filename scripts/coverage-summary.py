@@ -2,6 +2,7 @@
 """Report LCOV line coverage with exact comparisons against per-layer floors."""
 import argparse
 import collections
+import sys
 from pathlib import Path
 
 LAYERS = ("core", "infra", "desktop")
@@ -13,6 +14,8 @@ def line_counts(report):
     filename = None
     for line in report:
         if line.startswith("SF:"):
+            if filename is not None:
+                raise ValueError(f"Registro LCOV incompleto: {filename}")
             filename = Path(line[3:].rstrip())
             if filename in files:
                 raise ValueError(f"Arquivo repetido no LCOV: {filename}")
@@ -26,7 +29,7 @@ def line_counts(report):
         elif filename and line.startswith("LH:"):
             covered = int(line[3:])
         elif filename and line.rstrip() == "end_of_record":
-            if found is None or covered is None or not 0 <= covered <= found:
+            if found is None or covered is None or not 0 <= covered <= found or (found and not lines):
                 raise ValueError(f"Contagens de linhas inválidas: {filename}")
             files[filename] = Coverage(found, covered, lines)
             filename = None
@@ -41,7 +44,7 @@ def layer_of(filename):
 
 
 def include_box_journey(files, journey):
-    if not journey:
+    if not any(observed.covered for observed in journey.values()):
         raise ValueError("Jornada Distrobox sem dados de cobertura.")
     for filename, observed in journey.items():
         production = files.get(filename)
@@ -105,4 +108,8 @@ def main():
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        raise SystemExit(main())
+    except (OSError, ValueError) as error:
+        print(f"LCOV inválido: {error}", file=sys.stderr)
+        raise SystemExit(2) from None

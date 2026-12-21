@@ -236,6 +236,9 @@ gui() {
 coverage() {
   local command llvm_dir='' binary
   version python3 ERROR 3.0 'relatório LCOV' development python3 --version
+  for command in git flock sha256sum cmp mktemp readlink; do
+    tool "$command" "$command" ERROR development 'identificação e retomada LLVM'
+  done
   version cargo-llvm-cov ERROR 0.0 'instrumentação LLVM' development cargo-llvm-cov llvm-cov --version
   if llvm_dir=$(rustc --print target-libdir 2>/dev/null) && [[ -n $llvm_dir ]]; then llvm_dir+=/../bin; fi
   for command in llvm-cov llvm-profdata; do

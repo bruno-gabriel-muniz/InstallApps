@@ -71,14 +71,17 @@ sed -i 's/super::oci::verify(reference, arch, cancel)/{ let _ = cancel; super::d
 # Evita que a aplicação ou o instalador reutilizem o executável de teste.
 export CARGO_TARGET_DIR="$PWD/target/box-journey"
 if [[ -n $report ]]; then
-  export CARGO_TARGET_DIR="$CARGO_TARGET_DIR/coverage"
+  evidence=${INSTALLAPPS_BOX_COVERAGE_DIR:-$root}
+  export CARGO_TARGET_DIR="$evidence/target"
   export CARGO_BUILD_BUILD_DIR="$CARGO_TARGET_DIR"
   if [[ -z ${CARGO_LLVM_COV:-} ]]; then
-    eval "$(cargo llvm-cov show-env --sh)"
+    instrument=$(cargo llvm-cov show-env --sh)
+    eval "$instrument"
   fi
-  export LLVM_PROFILE_FILE="$root/box-gtk-%p-%m.profraw"
+  export LLVM_PROFILE_FILE="$root/box-build-%p-%m.profraw"
 fi
 cargo build --manifest-path "$root/Cargo.toml" -p installapps --locked
+if [[ -n $report ]]; then export LLVM_PROFILE_FILE="$evidence/box-gtk-%p-%m.profraw"; fi
 export INSTALLAPPS_BIN="$CARGO_TARGET_DIR/debug/installapps" INSTALLAPPS_FIXTURE="$root"
 unset INSTALLAPPS_PACKAGE
 ./scripts/test-e2e.sh
@@ -87,11 +90,17 @@ if [[ -n $report ]]; then
   # para a fixture continuam sendo medidos na compilação normal.
   diff -qr desktop "$root/desktop"
   llvm_bin=$(rustc --print target-libdir)/../bin
-  profiles=("$root"/box-gtk-*.profraw)
-  test -s "${profiles[0]}"
-  "$llvm_bin/llvm-profdata" merge -sparse "${profiles[@]}" -o "$root/box.profdata"
-  "$llvm_bin/llvm-cov" export -format=lcov -instr-profile="$root/box.profdata" \
-    "$INSTALLAPPS_BIN" "$root/desktop/src" |
+  profiles=("$evidence"/box-gtk-*.profraw)
+  for profile in "${profiles[@]}"; do
+    [[ -s $profile ]] || { echo 'Jornada Distrobox sem perfil LLVM válido.' >&2; exit 1; }
+  done
+  "${LLVM_PROFDATA:-$llvm_bin/llvm-profdata}" merge -failure-mode=any -sparse "${profiles[@]}" -o "$evidence/box.profdata"
+  "${LLVM_COV:-$llvm_bin/llvm-cov}" export -format=lcov -instr-profile="$evidence/box.profdata" \
+    "$INSTALLAPPS_BIN" "$root/desktop/src" 2>"$evidence/box-llvm.log" |
     awk -v "from=SF:$root/" -v "to=SF:$PWD/" 'index($0, from) == 1 { $0 = to substr($0, length(from) + 1) } { print }' > "$report"
+  if [[ -s $evidence/box-llvm.log ]]; then
+    cat -- "$evidence/box-llvm.log" >&2
+    exit 1
+  fi
   grep -q '^SF:' "$report"
 fi
