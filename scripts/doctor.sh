@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -Eeu -o pipefail
 trap 'printf "Falha interna no diagnóstico. Confira o ambiente de execução do Bash.\n" >&2; exit 2' ERR
+user_ctype=${LC_ALL:-${LC_CTYPE:-${LANG:-C}}}
 export LC_ALL=C RUSTUP_AUTO_INSTALL=0 CARGO_NET_OFFLINE=true
 
 usage() {
@@ -159,14 +160,15 @@ build() {
   local compiler=( "${CC:-cc}" )
   # CC may be an executable path, a wrapper, or a compiler with arguments.
   if ! has "${compiler[0]}"; then read -ra compiler <<< "${CC:-cc}"; fi
+  local cc=${compiler[0]:-cc}
   version rustc ERROR 1.85 compilação development rustc --version
   version cargo ERROR 1.85 compilação development cargo --version
   version clippy WARN 0.1 lint development cargo-clippy --version
   version rustfmt WARN 1.0 formatação development cargo-fmt --version
-  if has "${compiler[0]}" &&
-     printf '#include <stdlib.h>\n' | "${compiler[@]}" -x c -fsyntax-only - >/dev/null 2>&1; then
+  if has "$cc" &&
+     printf '#include <stdlib.h>\n' | "$cc" "${compiler[@]:1}" -x c -fsyntax-only - >/dev/null 2>&1; then
     record cc OK available required development compilação 'Compilador C e cabeçalhos da libc disponíveis.'
-  elif has "${compiler[0]}"; then
+  elif has "$cc"; then
     record cc ERROR unavailable required development compilação 'Compilador C ou cabeçalhos da libc indisponíveis.' 'Confira CC e a toolchain C.'
   else
     record cc ERROR missing required development compilação 'Compilador C ausente.' 'Confira CC e o compilador no PATH.'
@@ -189,9 +191,11 @@ build() {
     fi
   fi
   record sqlite-build OK bundled required development compilação 'SQLite é compilado pelo rusqlite com bundled.'
-  local target_dir=${CARGO_TARGET_DIR:-target}
-  if [[ $target_dir != /* ]]; then target_dir=$PWD/$target_dir; fi
-  directory cargo-target "$target_dir" compilação yes
+  if [[ $mode != coverage ]]; then
+    local target_dir=${CARGO_TARGET_DIR:-target}
+    if [[ $target_dir != /* ]]; then target_dir=$PWD/$target_dir; fi
+    directory cargo-target "$target_dir" compilação yes
+  fi
 }
 
 local_runtime() {
@@ -203,8 +207,13 @@ local_runtime() {
 }
 
 gui() {
-  local command
+  local command charmap
   local_runtime 'jornadas GTK'
+  if charmap=$(LC_ALL="$user_ctype" locale charmap 2>/dev/null) && [[ $charmap == UTF-8 ]]; then
+    record gui-locale OK available required development 'entrada de texto GTK' 'Locale UTF-8 disponível.'
+  else
+    record gui-locale ERROR incompatible required development 'entrada de texto GTK'       'Locale UTF-8 indisponível na sessão.' 'Configure um locale UTF-8 existente e confira locale charmap.'
+  fi
   version gui-python ERROR 3.0 'jornadas GTK' development /usr/bin/python3 --version
   for command in dbus-run-session Xvfb xvfb-run xauth xdotool setxkbmap timeout; do
     tool "$command" "$command" ERROR development 'jornadas GTK'
@@ -279,6 +288,9 @@ case $mode in
   gui)
     if [[ -z ${INSTALLAPPS_BIN:-} && -z ${INSTALLAPPS_PACKAGE:-} ]]; then
       build
+      if [[ -n ${CARGO_TARGET_DIR:-} && $CARGO_TARGET_DIR != target && $CARGO_TARGET_DIR != "$PWD/target" ]]; then
+        record gui-target WARN conflict required development 'seleção do binário GTK'           'A jornada procura o binário padrão em target/debug.' 'Indique o executável com INSTALLAPPS_BIN.'
+      fi
     elif [[ -n ${INSTALLAPPS_PACKAGE:-} && ! -r $INSTALLAPPS_PACKAGE || -z ${INSTALLAPPS_PACKAGE:-} && ! -x $INSTALLAPPS_BIN ]]; then
       record gui-input ERROR unavailable required development 'jornadas GTK' 'Artefato informado inacessível.' \
         'Confira INSTALLAPPS_PACKAGE ou INSTALLAPPS_BIN.'

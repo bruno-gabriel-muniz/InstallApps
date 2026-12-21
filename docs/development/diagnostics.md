@@ -42,8 +42,8 @@ serviços nem consulta modelos.
   na caixa. O piso de Rust da sondagem corresponde à edição 2024. A versão
   de referência para o lockfile é a fixada na [CI](../../.github/workflows/linux.yml).
 - Para falhas nas jornadas, confira a introspecção GDK 4 e pyatspi em
-  `/usr/bin/python3`. Elas criam a própria sessão X11 e D-Bus, mesmo se
-  o host tiver sessão Wayland. Consulte os
+  `/usr/bin/python3` e confira se `locale charmap` informa UTF-8. Elas
+  criam a própria sessão X11 e D-Bus, mesmo se o host tiver sessão Wayland. Consulte os
   [pré-requisitos](testing.md#preparar-os-testes).
 - Para a instalação do pacote no host, use os requisitos do
   [guia de instalação](../user/installation.md#requisitos-e-compatibilidade).

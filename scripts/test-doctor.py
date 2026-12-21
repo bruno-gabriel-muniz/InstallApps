@@ -75,6 +75,16 @@ class DoctorTests(unittest.TestCase):
         self.assertEqual(checks["home"]["status"], "ERROR")
         self.assertEqual(checks["temp"]["reason"], "unavailable")
 
+    def test_gui_checks_the_callers_locale(self):
+        self.mock("locale", """if [[ $LC_ALL == C.UTF-8 ]]; then echo UTF-8; else echo ASCII; fi""")
+        self.env["INSTALLAPPS_BIN"] = "/usr/bin/bash"
+        self.env["LC_CTYPE"] = "C"
+        checks = self.run_doctor("--gui", "--json", status=1)
+        self.assertEqual(checks["gui-locale"]["reason"], "incompatible")
+        self.env["LC_CTYPE"] = "C.UTF-8"
+        checks = self.run_doctor("--gui", "--json", status=1)
+        self.assertEqual(checks["gui-locale"]["status"], "OK")
+
     def test_external_failure_keeps_output_private(self):
         self.mock("rustc", "printf 'secret-test-value\\n' >&2; exit 1")
         checks = self.run_doctor("--build", "--json", status=1)
