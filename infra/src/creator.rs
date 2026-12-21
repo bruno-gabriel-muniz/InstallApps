@@ -397,8 +397,38 @@ mod tests {
         }
     }
     #[test]
+    fn validation_reports_storage_and_requires_the_exact_local_image() {
+        let (dir, creator, spec) = fixture();
+        fs::write(
+            dir.path().join("graph-root"),
+            dir.path().as_os_str().as_encoded_bytes(),
+        )
+        .unwrap();
+        fs::write(dir.path().join("local"), "").unwrap();
+        let check = creator.validate(&spec).unwrap();
+        assert!(check.image_present);
+        assert!(check.free_bytes.is_some_and(|bytes| bytes > 0));
+        assert!(
+            !check
+                .warnings
+                .iter()
+                .any(|warning| warning.contains("desconhecido"))
+        );
+
+        fs::write(dir.path().join("untrusted-image"), "").unwrap();
+        assert_eq!(creator.validate(&spec).unwrap_err().kind, Kind::Unavailable);
+        assert!(!dir.path().join("created").exists());
+        let calls = fs::read_to_string(dir.path().join("calls")).unwrap();
+        assert!(
+            !calls
+                .lines()
+                .any(|call| call.contains("pull ") || call.contains("--name"))
+        );
+    }
+
+    #[test]
     fn creation_rejects_conflicts_and_unverified_results() {
-        for marker in ["conflict", "wrong", "fail", "hang"] {
+        for marker in ["conflict", "wrong", "wrong-image", "fail", "hang"] {
             let (dir, linux, spec) = fixture();
             fs::write(dir.path().join(marker), "").unwrap();
             fs::write(dir.path().join("local"), "").unwrap();
@@ -424,6 +454,9 @@ mod tests {
             });
             if marker == "hang" {
                 assert_eq!(err.kind, Kind::Cancelled);
+            } else if marker == "wrong-image" {
+                assert_eq!(err.kind, Kind::Unavailable);
+                assert!(err.message.contains("Caixa encontrada"));
             }
             assert!(!err.message.contains("segredo"));
             assert!(dir.path().join("created").exists());
