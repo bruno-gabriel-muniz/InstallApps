@@ -381,15 +381,21 @@ mod tests {
                 "{component}"
             );
         }
-        let document = b"<components>
+        let document = "<components>
           <component type='desktop'><id>org.example.One</id><id>org.example.Two</id><name>Ambiguous</name></component>
           <component type='desktop'><id>org.example.Unnamed</id></component>
-          <component type='desktop'><id>org.example.Valid</id><name>Editor</name><developer><name>Example Team</name></developer></component>
+          <component type='desktop'>
+            <id>org.example.Valid</id><name>Editor</name><name xml:lang='fr'>Éditeur</name>
+            <developer><name>Example Team</name><name xml:lang='fr'>Équipe</name></developer>
+            <provides><id>unsupported</id><id>org.example.Previous</id></provides>
+          </component>
         </components>";
-        let entries = parse(&document[..], "x86_64", &work).unwrap();
+        let entries = parse(document.as_bytes(), "x86_64", &work).unwrap();
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].id, "org.example.Valid");
+        assert_eq!(entries[0].name, "Editor");
         assert_eq!(entries[0].maintainer, "Example Team");
+        assert_eq!(entries[0].aliases, ["org.example.Previous"]);
     }
 
     struct CancelOnSecondChunk<'a> {

@@ -960,6 +960,52 @@ mod tests {
     }
 
     #[test]
+    fn catalog_rejects_an_origin_when_the_combined_entries_exceed_the_limit() {
+        use std::fmt::Write as _;
+
+        let fixture = Fixture::new();
+        let second = Source {
+            remote: UserRemote {
+                name: "second".into(),
+                fingerprint: "b".repeat(64),
+            },
+            dir: fixture.install.join("appstream/second/x86_64"),
+        };
+        deploy(&second.dir, 'b', XML, false);
+        fixture.sources.borrow_mut().push(second);
+        let stop = AtomicBool::new(false);
+        let work = Work::new(&stop, 10);
+        let baseline = fixture.read(CatalogMode::Local, &work).unwrap();
+        assert!(!baseline.entries.is_empty());
+        assert!(
+            baseline
+                .entries
+                .iter()
+                .all(|entry| entry.source == "second")
+        );
+
+        let mut xml = String::from("<components>");
+        for number in 0..MAX_ENTRIES {
+            write!(
+                xml,
+                "<component type='desktop'><id>org.example.App{number}</id><name>App {number}</name></component>"
+            )
+            .unwrap();
+        }
+        xml.push_str("</components>");
+        deploy(&fixture.dir(), 'a', &xml, false);
+
+        let capped = fixture.read(CatalogMode::Local, &work).unwrap();
+        assert_eq!(capped.state, CatalogState::Ready);
+        assert_eq!(capped.entries.len(), MAX_ENTRIES);
+        assert!(capped.entries.iter().all(|entry| entry.source == "origin"));
+        assert_eq!(capped.remotes.len(), 2);
+        fixture.sources.borrow_mut().remove(0);
+        let restored = fixture.read(CatalogMode::Local, &work).unwrap();
+        assert_eq!(restored.entries, baseline.entries);
+    }
+
+    #[test]
     fn one_origin_rejection_preserves_the_other_origin_through_refresh() {
         let fixture = Fixture::new();
         let second = Source {
