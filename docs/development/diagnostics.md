@@ -39,8 +39,8 @@ executáveis e tenta carregar a libflatpak. SQLite é compilado via
 serviços nem consulta modelos.
 
 - Para problemas em GTK, verifique `pkg-config --print-errors --exists gtk4`
-  na caixa. O piso de Rust da sondagem corresponde à edição 2024. A versão
-  de referência para o lockfile é a fixada na [CI](../../.github/workflows/linux.yml).
+  na caixa. A versão de `uuid` no lockfile exige Rust 1.89 ou superior.
+  A versão de referência é a fixada na [CI](../../.github/workflows/linux.yml).
 - Para falhas nas jornadas, confira a introspecção GDK 4 e pyatspi em
   `/usr/bin/python3` e confira se `locale charmap` informa UTF-8. Elas
   criam a própria sessão X11 e D-Bus, mesmo se o host tiver sessão Wayland. Consulte os

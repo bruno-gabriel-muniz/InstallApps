@@ -161,8 +161,9 @@ build() {
   # CC may be an executable path, a wrapper, or a compiler with arguments.
   if ! has "${compiler[0]}"; then read -ra compiler <<< "${CC:-cc}"; fi
   local cc=${compiler[0]:-cc}
-  version rustc ERROR 1.85 compilação development rustc --version
-  version cargo ERROR 1.85 compilação development cargo --version
+  # The locked uuid version requires Rust 1.89, above the edition 2024 floor.
+  version rustc ERROR 1.89 compilação development rustc --version
+  version cargo ERROR 1.89 compilação development cargo --version
   version clippy WARN 0.1 lint development cargo-clippy --version
   version rustfmt WARN 1.0 formatação development cargo-fmt --version
   if has "$cc" &&

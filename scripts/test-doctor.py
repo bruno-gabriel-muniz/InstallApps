@@ -23,8 +23,8 @@ class DoctorTests(unittest.TestCase):
         }
         for tool in ("bash", "df", "uname"):
             (self.bin / tool).symlink_to(f"/usr/bin/{tool}")
-        self.mock("rustc", "printf 'rustc 1.85.1 (mock)\\n'")
-        self.mock("cargo", "printf 'cargo 1.85.1 (mock)\\n'")
+        self.mock("rustc", "printf 'rustc 1.89.1 (mock)\\n'")
+        self.mock("cargo", "printf 'cargo 1.89.1 (mock)\\n'")
         self.mock("cc", "exit 0")
         self.mock("pkg-config", """case "$1" in --modversion) printf '4.8.0\\n';; esac""")
 
@@ -61,6 +61,13 @@ class DoctorTests(unittest.TestCase):
     def test_old_gtk(self):
         self.mock("pkg-config", """case "$1" in --modversion) printf '4.6.0\\n';; esac""")
         self.assertEqual(self.run_doctor("--build", "--json", status=1)["gtk4"]["reason"], "incompatible")
+
+    def test_incompatible_rust(self):
+        for version in ("1.88.0", "1.100.0-nightly"):
+            with self.subTest(version=version):
+                self.mock("rustc", f"printf 'rustc {version} (mock)\\n'")
+                checks = self.run_doctor("--build", "--json", status=1)
+                self.assertEqual(checks["rustc"]["reason"], "incompatible")
 
     def test_optional_missing(self):
         checks = self.run_doctor("--json")
