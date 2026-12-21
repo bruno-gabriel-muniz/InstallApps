@@ -234,6 +234,48 @@ class Metrics(unittest.TestCase):
         }), code=2)
         self.assertEqual(self.cli("report", "demo")["report"], result["report"])
 
+    def exec_capture(self, *rows):
+        path = Path(self.tmp.name) / "exec.jsonl"
+        path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+        return str(path)
+
+    def test_exec_turn_usage_retry_multiple_agents_and_overlap(self):
+        self.start()
+        terminal = dict(type="turn.completed", usage=dict(
+            input_tokens=40, cached_input_tokens=30, output_tokens=10, reasoning_output_tokens=3,
+            private="bearer fixture-private"))
+        started = dict(type="turn.started")
+        rows = (started, dict(type="item.completed", item={"text": "fixture-private"}),
+                terminal, terminal, started, terminal)
+        path = self.exec_capture(dict(type="thread.started", thread_id="thread-a"), *rows)
+        args = ("collect", "demo", "--session", "a", "--source", "exec", "--input", path)
+        result = self.cli(*args, "--model", "model-demo", "--effort", "high")
+        self.assertEqual(result, self.cli(*args, "--model", "model-demo", "--effort", "high"))
+        self.cli(*args, "--agent", "child", code=2)
+        self.exec_capture(dict(type="thread.started", thread_id="thread-b"), *rows)
+        result = self.cli(*args, "--agent", "child")
+        self.assertIsNone(result["summary"]["indicators"]["value"]["calls"])
+        self.assertEqual(result["summary"]["indicators"]["value"]["turns"], 4)
+        self.assertEqual(result["summary"]["indicators"]["value"]["input_tokens"], 160)
+        self.assertNotIn("fixture-private", self.report_file.read_text())
+
+    def test_exec_incomplete_and_out_of_order(self):
+        self.start()
+        header = dict(type="thread.started", thread_id="thread-a")
+        start = dict(type="turn.started")
+        complete = dict(type="turn.completed", usage=dict(
+            input_tokens=0, cached_input_tokens=0, output_tokens=5))
+        path = self.exec_capture(header, complete)
+        args = ("collect", "demo", "--session", "a", "--source", "exec", "--input", path)
+        self.cli(*args, code=2)
+        self.exec_capture(header, start, complete, start, dict(type="turn.completed"))
+        result = self.cli(*args)
+        telemetry = result["summary"]["telemetry"]
+        self.assertEqual(telemetry["completeness"], "partial")
+        self.assertEqual(telemetry["observed_counters"]["total_tokens"], 5)
+        self.assertIsNone(telemetry["observed_cache_ratio"])
+        self.assertIsNone(result["summary"]["indicators"]["value"]["total_tokens"])
+
     def rollout(self):
         thread = "01234567-0123-4567-8abc-0123456789ab"
         storage = Path(self.tmp.name) / "codex"

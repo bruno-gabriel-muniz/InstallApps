@@ -88,7 +88,14 @@ Use resumos curtos, sem credenciais, texto integral de prompts, logs, mensagens,
 
 ### Fontes do Codex e atribuição
 
-No CLI 0.179.0, `codex exec --help` confirma a opção `--json`. Para uma execução própria já instrumentada, selecione apenas `turn.completed.usage` e transcreva os campos numéricos para `usage` em modo `event`. O total de um turno não representa necessariamente uma chamada ao modelo. Identifique cada evento com um ID estável da fonte ou uma posição estável dentro da execução conhecida. O relatório pode ficar incompleto se alguns turnos ou agentes não estiverem disponíveis. [Modo não interativo do Codex](https://developers.openai.com/codex/noninteractive)
+O CLI 0.179.0 confirma `codex exec --json`. Importe o arquivo JSONL original de uma execução já instrumentada. Para criar uma captura em uma tarefa futura, direcione a saída de Exec a um arquivo privado com `umask 077`. O JSONL original pode conter a conversa e saídas de ferramentas. [Modo não interativo do Codex](https://developers.openai.com/codex/noninteractive)
+
+```bash
+python3 scripts/metrics.py collect exemplo-42 --session s1 --source exec --input exec.jsonl \
+  --agent root --model modelo-selecionado --effort medium
+```
+
+O adaptador conta `turn.completed.usage` entre os marcadores de turno em uma captura original. Aceita uma importação por thread por tarefa e mantém cada execução no agente informado. Capturas concatenadas, recortadas ou retomadas na mesma thread sem identidade de execução verificável ficam fora da importação automática. O uso vem dos eventos. Modelo e esforço fornecidos na linha de comando são declarações. A contagem de chamadas permanece indisponível.
 
 Se o cliente da sessão atual expuser `thread/tokenUsage/updated` do App Server, a definição da versão instalada pode ser consultada com `codex app-server generate-json-schema --out DIRETORIO_TEMPORARIO`. Para totais acumulados do mesmo agente, registre `baseline` com `start --evidence` e uma única amostra final `usage` com `mode: "cumulative"`. Ambas usam o mesmo `agent`, `stream` e significado para os campos. Os valores incrementais vêm da diferença por contador. Reinicialização ou sobreposição deixa o delta indisponível. Ao comprovar uma nova época de contadores, use outro `stream` e capture sua referência no início. [Protocolo do Codex App Server](https://developers.openai.com/codex/app-server)
 

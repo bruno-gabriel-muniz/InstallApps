@@ -235,9 +235,13 @@ def parser():
                                  default="completed")
             command.add_argument("--commit", action="append", default=[])
         if name == "collect":
-            command.add_argument("--source", choices=("rollout",), default="rollout")
-            command.add_argument("--phase", choices=("before", "after"), required=True)
+            command.add_argument("--source", choices=("rollout", "exec"), default="rollout")
+            command.add_argument("--phase", choices=("before", "after"))
             command.add_argument("--thread", type=label)
+            command.add_argument("--input", type=Path)
+            command.add_argument("--agent", type=label)
+            command.add_argument("--model", type=label)
+            command.add_argument("--effort", type=label)
         if name == "quota":
             command.add_argument("--phase", choices=("before", "after"), required=True)
             for window in codex_usage.WINDOWS:
@@ -508,11 +512,12 @@ def ratio(numerator, denominator):
 
 
 def agent_usage(task, session, earlier):
-    agents = {}
+    agents, settings = {}, {}
     for record in selected(task, "agent", session).values():
         if record["value"]:
             value = record["value"]
             agents[value["agent"]] = (value, record["provenance"])
+            settings.setdefault(value["agent"], []).append(value)
     samples = {}
     for record in selected(task, "usage", session).values():
         value = record["value"]
@@ -563,7 +568,9 @@ def agent_usage(task, session, earlier):
         configuration = {}
         for field, plural in (("model", "models"), ("effort", "efforts")):
             recorded = sorted({item for row in records for item in row[plural] or ()})
-            configuration[field] = ", ".join(recorded) if recorded else agent.get(field)
+            declared = settings.get(identity, [])
+            declared_values = sorted({config[field] for config in declared if config.get(field)})
+            configuration[field] = ", ".join(recorded or declared_values) or None
         summary[identity] = {
             **configuration, "identity_provenance": (
                 "measured" if any(row["models"] or row["efforts"] for row in records) else agent_provenance
@@ -620,6 +627,32 @@ def collect_rollout(task, args):
             **snapshot["quota"], "phase": args.phase,
         })}
     add_evidence(task, args.session, evidence, initial=kind == "baseline")
+
+
+def collect_exec(task, args):
+    if args.input is None or args.phase is not None or args.thread is not None:
+        raise ValueError("use collect --source exec --input ARQUIVO")
+    thread, counters, issues = codex_usage.exec_snapshot(args.input)
+    label(thread)
+    key = "exec-" + hashlib.sha256(thread.encode()).hexdigest()
+    agent = args.agent or "root"
+    value = {"agent": agent, "stream": thread, "mode": "event", "counters": counters,
+             "issues": issues}
+    evidence = {"usage": {key: group("measured", "Codex exec JSON", value)}}
+    if args.model or args.effort:
+        evidence["agent"] = {key: group("reported", "configuração selecionada na execução", {
+            "agent": agent, "model": args.model, "effort": args.effort,
+        })}
+    add_evidence(task, args.session, evidence)
+
+
+def collect(task, args):
+    if args.source == "exec":
+        collect_exec(task, args)
+    else:
+        if not args.phase or any((args.input, args.agent, args.model, args.effort)):
+            raise ValueError("use collect --source rollout --phase before ou after")
+        collect_rollout(task, args)
 
 
 def quota_summary(task, session):
@@ -820,7 +853,7 @@ def run(args):
         if session and session not in task["sessions"]:
             raise ValueError("sessão desconhecida")
         if command == "collect":
-            collect_rollout(task, args)
+            collect(task, args)
         elif command == "quota":
             key = args.phase + "-" + hashlib.sha256(session.encode()).hexdigest()
             previous = selected(task, "quota").get(key)

@@ -90,7 +90,8 @@ MAX_EVENT_BYTES = 8 * 1024 * 1024
 
 def event_rows(path, digest):
     """Read a bounded prefix of a regular file; a writer may still be appending."""
-    with path.open("rb") as capture:
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as capture:
         info = os.fstat(capture.fileno())
         if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_CAPTURE_BYTES:
             raise ValueError("captura deve ser um arquivo regular de até 64 MiB")
@@ -288,3 +289,49 @@ def rollout_snapshot(path, thread, repo, boundary=None):
         "capture": {"position": last_offset, "digest": digest.hexdigest()},
         "models": models, "efforts": efforts, "issues": sorted(issues), "quota": quota,
     }
+
+
+def exec_snapshot(path):
+    """Import an original, single-invocation exec stream with ordered turn markers."""
+    thread, pending, last_terminal, complete = None, False, None, []
+    required = TOKEN_FIELDS[:3]
+    issues = set()
+    for _, row in event_rows(path, hashlib.sha256()):
+        kind = row.get("type")
+        if kind == "thread.started":
+            identity = row.get("thread_id")
+            if not isinstance(identity, str) or not identity or thread is not None:
+                raise ValueError("use uma captura exec original de uma única thread")
+            thread = identity
+        elif kind == "turn.started":
+            if not thread:
+                raise ValueError("turno exec sem thread inicial")
+            if pending:
+                issues.add("missing_turn_completion")
+            pending, last_terminal = True, None
+        elif kind in ("turn.completed", "turn.failed"):
+            counters = token_counters(row.get("usage"), required) if (
+                kind == "turn.completed" and row.get("usage") is not None
+            ) else None
+            terminal = (kind, counters)
+            if not pending:
+                if terminal == last_terminal:
+                    continue
+                raise ValueError("evento terminal exec fora de ordem ou conflitante")
+            pending, last_terminal = False, terminal
+            if counters is not None:
+                complete.append(counters)
+            else:
+                issues.add("failed_or_incomplete_turn")
+        elif kind == "error":
+            issues.add("exec_error")
+    if pending:
+        issues.add("missing_turn_completion")
+    if not complete:
+        raise ValueError("nenhum turn.completed com uso verificável")
+    totals = {}
+    for field in TOKEN_FIELDS:
+        values = [turn[field] for turn in complete]
+        totals[field] = sum(values) if None not in values else None
+    totals["turns"] = len(complete)
+    return thread, totals, sorted(issues)
