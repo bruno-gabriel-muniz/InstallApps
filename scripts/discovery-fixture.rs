@@ -39,6 +39,14 @@ pub(super) fn apps(mode: CatalogMode) -> Result<AppCatalog> {
         name: "fixture".into(),
         fingerprint: "a".repeat(64),
     };
+    if root().join("catalog-empty").exists() {
+        return Ok(AppCatalog {
+            entries: Vec::new(),
+            remotes: vec![remote],
+            updated_utc: None,
+            state: CatalogState::NoMetadata,
+        });
+    }
     let app = |name: &str, key: &str, package| AppEntry {
         key: key.into(),
         name: name.into(),

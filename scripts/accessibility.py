@@ -1892,6 +1892,14 @@ def box_journey():
         go("Imagem fixada por digest")
         type_text("quay.io/example/base@sha256:"+"4".zfill(64))
 
+    (root/"catalog-empty").touch()
+    key("alt+8")
+    contains("O catálogo de pacotes não tem metadados locais.")
+    go("Buscar aplicativos")
+    type_text("audio")
+    seen("Sem metadados locais para pesquisar pacotes.")
+    key("alt+1")
+    (root/"catalog-empty").unlink()
     (root/"catalog-error").touch()
     key("alt+8")
     contains("Falha no catálogo de pacotes. Metadados de teste inválidos.")
@@ -2058,6 +2066,22 @@ def box_journey():
     assert commands.getText(0, commands.characterCount) == "/usr/bin/bash"
     key("ctrl+a")
     type_text("bash")
+    (root/"plan-delay").touch()
+    press("Validar script")
+    wait(lambda:(root/"plan-started").exists())
+    go("Nome")
+    key("ctrl+a")
+    type_text("Outro nome")
+    (root/"plan-release").touch()
+    wait(lambda:(root/"plan-finished").exists())
+    wait(lambda:all(w.name != "Validando script…" for w in all_nodes()))
+    assert all("Sem bloqueios detectados" not in w.name for w in all_nodes())
+    for marker in ("plan-started","plan-release","plan-finished"):
+        (root/marker).unlink()
+    key("ctrl+a")
+    type_text("Alfa")
+    press("Validar script")
+    contains("Sem bloqueios detectados")
     key("ctrl+s")
     contains("Versão salva.")
     for previous,theme in [(None,"grafite"),("Grafite","papel"),("Papel","oceano")]:
@@ -2231,6 +2255,14 @@ def box_journey():
     contains("Caixa active · ubuntu")
     contains("Caixa nova · fedora")
     screen("v12-S09-duas")
+    (root/"hide-created").touch()
+    press("Verificar novamente")
+    contains("Caixa ausente ou renomeada.")
+    assert not button_named("Confirmar instalação…").getState().contains(at.STATE_SENSITIVE)
+    (root/"hide-created").unlink()
+    press("Verificar novamente")
+    wait(lambda:button_named("Confirmar instalação…").getState().contains(at.STATE_SENSITIVE))
+    contains("Caixa nova · fedora")
     key("alt+2")
     go("Beta · Manual")
     key("F2")
@@ -2247,6 +2279,36 @@ def box_journey():
     press("Descartar")
     assert app.wait(5)==0
     print("Catálogo, OCI, vínculos, privacidade e criação OK",flush=True)
+
+    # O catálogo aqui pertence ao XDG descartável criado por test-e2e.sh.
+    database = Path(os.environ["XDG_DATA_HOME"]) / "installapps" / "catalog.sqlite"
+    saved = database.with_suffix(".saved")
+    database.rename(saved)
+    database.write_bytes(b"catalogo invalido para testar a abertura")
+    launch()
+    seen("Tentar novamente")
+    saved.replace(database)
+    press("Tentar novamente")
+    seen("Caixas  ▾")
+
+    state = Path(os.environ["HOME"])
+    started = state/"background-started"
+    release = state/"background-release"
+    script("Segundo plano",
+           'touch "$HOME/background-started"; '
+           'while [ ! -f "$HOME/background-release" ]; do sleep 0.1; done; echo terminado')
+    press("Revisar operação")
+    execute()
+    wait(started.exists)
+    key("alt+5")
+    contains("Use Instalando na barra superior")
+    release.touch()
+    press("Ver resultado")
+    seen("Resultado")
+    contains("Concluída")
+    key("ctrl+q")
+    assert app.wait(5)==0
+    print("Abertura recuperada e conclusão em segundo plano OK",flush=True)
 
 if __name__=="__main__":
     try:

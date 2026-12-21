@@ -258,13 +258,20 @@ Foram aprovados 115 testes Rust, sete testes Python e quatro jornadas
 GTK. Os novos cenários GTK verificam a recuperação de uma leitura de
 catálogo rejeitada, a paginação, a falha do preparo Flatpak e da
 verificação OCI, a reabertura dos requisitos inválidos e o cancelamento
-da criação de uma caixa antes que o contêiner seja criado. Os testes
-Rust verificam, entre outros casos, a alteração de remotos, o limite
-agregado do catálogo e a identidade e o armazenamento da imagem local.
+da criação de uma caixa antes que o contêiner seja criado. Também
+verificam a ausência de metadados, a revalidação após a caixa mudar,
+o descarte de uma resposta antiga da validação do editor, a recuperação
+após falha na abertura do SQLite e a atualização do histórico quando
+a execução termina em segundo plano. Os diagnósticos
+de linha de comando conferem o lançador ausente e o bloqueio de
+manutenção em um diretório de sessão descartável.
+Os testes Rust verificam, entre outros casos, a alteração de remotos,
+o limite agregado do catálogo e a identidade e o armazenamento da
+imagem local.
 
-O relatório de produção registrou 6.573/7.512 linhas no Desktop
-(87,50%) e 13.243/14.481 no workspace (91,45%). A jornada isolada
-exercitou mais 473 linhas do Desktop. O binário instrumentado de
+O relatório de produção registrou 6.583/7.512 linhas no Desktop
+(87,63%) e 13.253/14.481 no workspace (91,52%). A jornada isolada
+exercitou mais 486 linhas do Desktop. O binário instrumentado de
 produção teve o mesmo SHA-256 antes e depois da coleta dos testes Rust
 finais. A tabela reúne os resultados dos dois relatórios LCOV.
 
@@ -272,15 +279,15 @@ finais. A tabela reúne os resultados dos dois relatórios LCOV.
 |---|---:|---:|---:|---:|---|
 | Core | 97,00% | 97,40% | 1.720/1.766 | 97% / 99% | Atingido |
 | Infra | 93,38% | 95,14% | 4.950/5.203 | 95% / 97% | Atingido |
-| Desktop | 87,68% | 93,80% | 7.046/7.512 | 95% / 97% | Abaixo |
-| Workspace | 90,74% | 94,72% | 13.716/14.481 | 95% / 97% | Abaixo |
+| Desktop | 87,68% | 94,10% | 7.069/7.512 | 95% / 97% | Abaixo |
+| Workspace | 90,74% | 94,88% | 13.739/14.481 | 95% / 97% | Abaixo |
 
 O modo estrito ainda falha para Desktop e workspace. Com os
-denominadores atuais, faltam 91 linhas no Desktop e 41 no workspace.
-Os próximos cenários que concentram lacunas incluem respostas
-assíncronas descartadas no editor, falha e nova tentativa na abertura
-do perfil, revisão de operações com mudança de destino e atualização
-do histórico quando a execução termina em outra tela.
+denominadores atuais, faltam 68 linhas no Desktop e 18 no workspace.
+Os próximos cenários incluem alterações pendentes durante declaração e
+conferência de capacidades, criação com imagem já presente, alteração
+dos requisitos via dados da caixa verificada, repetição de uma revisão
+após mudança da versão salva e reordenação de grupos por arraste.
 
 ## Evidência local da alpha.1
 

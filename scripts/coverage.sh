@@ -15,6 +15,19 @@ unset INSTALLAPPS_PACKAGE INSTALLAPPS_FIXTURE
 "$INSTALLAPPS_BIN" --diagnose | grep -E '^executable="'
 "$INSTALLAPPS_BIN" --diagnose --sanitized | grep -Fx 'executable=[omitido]'
 "$INSTALLAPPS_BIN" --check-runtime
+(
+  export XDG_RUNTIME_DIR
+  XDG_RUNTIME_DIR=$(mktemp -d)
+  trap 'rm -rf -- "$XDG_RUNTIME_DIR"' EXIT
+  if "$INSTALLAPPS_BIN" --check-runtime "$XDG_RUNTIME_DIR/ausente.desktop" >"$XDG_RUNTIME_DIR/error" 2>&1; then
+    exit 1
+  fi
+  grep -Fx 'O GIO não conseguiu carregar o lançador.' "$XDG_RUNTIME_DIR/error"
+  if flock -x "$XDG_RUNTIME_DIR/installapps.maintenance.lock" "$INSTALLAPPS_BIN" >"$XDG_RUNTIME_DIR/error" 2>&1; then
+    exit 1
+  fi
+  grep -F 'A sessão de manutenção do InstallApps está bloqueada.' "$XDG_RUNTIME_DIR/error"
+)
 profile_dir=${LLVM_PROFILE_FILE%/*}
 run_gtk_journey() {
   local journey=$1 profile
