@@ -152,3 +152,9 @@ Coletor e testes em `a8f37f2`.
 Pedido integral da conversa, sem anexos. A etapa sucede a 02C (`bd0e485`) e registra a recuperação dos alvos históricos, a retenção de builds especializados, o diagnóstico de armazenamento e as evidências de espaço da tarefa.
 
 - **Implementado** em `4f6e37e` para [limpeza e armazenamento](../development/diagnostics.md#armazenamento-de-desenvolvimento). Em `e01c10f`, as [métricas de armazenamento](../development/metrics.md#armazenamento) continuam opcionais no esquema v1.
+
+## 2026-12-21 · [Etapa 03 · Revisão arquitetural](2026-12-21-etapa-03.md)
+
+Pedido integral da conversa, com a [especificação de decisões](InstallApps-fluxos-v2/03-decisoes.md)
+do pacote Fluxos v2. Referência inicial `2cbf46c`. Etapa documental para
+aprovação separada das propostas v1.5, v1.6, v1.7 e do diagnóstico por origem.
