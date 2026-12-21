@@ -128,6 +128,8 @@ O script imprime o diretório do relatório em `coverage/runs/`.
 produção. `box-desktop.lcov` registra o Desktop na jornada isolada.
 Veja a [configuração da CI](../../.github/workflows/linux.yml).
 
+O resumo do job Linux GTK mostra o resultado de cada verificação e indica a primeira etapa a consultar. Quando a cobertura é iniciada, o resumo inclui a revisão testada, o estado da árvore e o identificador das entradas LLVM quando disponível. Em caso de falha, a primeira fase sem evidência ajuda a localizar a investigação.
+
 A CI no Ubuntu 24.04 fixa Rust e cargo-llvm-cov, compila a documentação e executa `scripts/coverage.sh`. A medição usa `show-env` para instrumentar os pacotes, os testes e o binário executado sob AT-SPI. O relatório agrupa LF e LH de cada arquivo LCOV, com todas as linhas de produção, inclusive a GUI. A tabela `report.txt` permite conferir a soma global. Os mínimos novos são Core 97%, Infra 95%, Desktop 95% e Workspace 95%.
 Os objetivos são Core 99% e 97% nas outras camadas.
 `./scripts/coverage.sh --strict --hotspots 7` aplica os mínimos sem

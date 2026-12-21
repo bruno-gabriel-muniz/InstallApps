@@ -8,26 +8,107 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4.2.2
+        id: checkout
       - name: Native tools
+        id: native
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential pkg-config libgtk-4-dev xvfb xauth dbus-x11 at-spi2-core python3-pyatspi python3-gi gir1.2-gtk-4.0 xdotool x11-xkb-utils flatpak libflatpak0
           rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy,llvm-tools-preview
           rustup override set 1.100.1
           cargo install cargo-llvm-cov --version 0.9.4 --locked
-      - name: Check workspace
-        run: |
-          cargo fmt --all --check
-          cargo clippy --workspace --all-targets --locked -- -D warnings
-          cargo build --workspace --locked
-          cargo doc --workspace --no-deps --locked
+      - name: Formatting
+        id: fmt
+        run: cargo fmt --all --check
+      - name: Clippy
+        id: clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Build
+        id: build
+        run: cargo build --workspace --locked
+      - name: Rustdoc
+        id: rustdoc
+        run: cargo doc --workspace --no-deps --locked
       - name: Tests and coverage with per-layer targets
+        id: coverage
         env:
           INSTALLAPPS_TEST_LIBFLATPAK: "1"
-        run: ./scripts/coverage.sh
+        run: |
+          if revision=$(git rev-parse HEAD) &&
+             state=$(git status --porcelain=v1 --untracked-files=all); then
+            printf 'revision=%s\n' "$revision" >> "$GITHUB_OUTPUT" || true
+            if [[ -z $state ]]; then
+              printf 'tree=clean\n' >> "$GITHUB_OUTPUT" || true
+            else
+              printf 'tree=dirty\n' >> "$GITHUB_OUTPUT" || true
+            fi
+          fi
+          ./scripts/coverage.sh
       - uses: actions/upload-artifact@v4.6.2
+        id: upload
         if: always()
         with:
           name: linux-coverage
           path: coverage/
           if-no-files-found: error
+      - name: Verification summary
+        if: always()
+        continue-on-error: true
+        env:
+          CHECKOUT: ${{ steps.checkout.outcome }}
+          NATIVE: ${{ steps.native.outcome }}
+          FMT: ${{ steps.fmt.outcome }}
+          CLIPPY: ${{ steps.clippy.outcome }}
+          BUILD: ${{ steps.build.outcome }}
+          RUSTDOC: ${{ steps.rustdoc.outcome }}
+          COVERAGE: ${{ steps.coverage.outcome }}
+          UPLOAD: ${{ steps.upload.outcome }}
+          REVISION: ${{ steps.coverage.outputs.revision }}
+          TREE: ${{ steps.coverage.outputs.tree }}
+        run: |
+          {
+            printf '## Verificação Linux GTK\n\n'
+            printf 'Revisão da medição `%s` · árvore %s · execução CI %s, tentativa %s.\n\n' \
+              "${REVISION:-indisponível}" "${TREE:-indisponível}" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+            first_failure=
+            checks=(CHECKOUT NATIVE FMT CLIPPY BUILD RUSTDOC COVERAGE UPLOAD)
+            for step in "${checks[@]}"; do
+              if [[ ${!step} == failure || ${!step} == cancelled ]]; then
+                first_failure=$step
+                break
+              fi
+            done
+            if [[ -n $first_failure ]]; then
+              printf 'Consulte primeiro **%s** (%s).\n\n' "$first_failure" "${!first_failure}"
+            fi
+            printf '| Etapa | Resultado |\n| --- | --- |\n'
+            for step in "${checks[@]}"; do
+              result=${!step}
+              printf '| %s | %s |\n' "$step" "${result:-indisponível}"
+            done
+            for run in target/coverage-runs/run.*; do
+              [[ -d $run ]] || continue
+              printf '\nExecução LLVM `%s`.\n' "${run##*/}"
+              if [[ -s $run/inputs ]]; then
+                read -r digest _ < "$run/inputs"
+                [[ $digest =~ ^[a-f0-9]{64}$ ]] && printf 'Identificador das entradas `%s`.\n' "$digest"
+              fi
+              if [[ $COVERAGE == failure ]]; then
+                phase=consolidação
+                for candidate in rust runtime principal v03 v04 box; do
+                  if [[ ! -f $run/$candidate.sha256.attempt ]]; then
+                    phase=$candidate
+                    break
+                  fi
+                done
+                printf 'Primeira fase sem evidência publicada **%s**.\n' "$phase"
+              fi
+            done
+            for file in coverage/runs/*/summary.txt; do
+              [[ -f $file ]] || continue
+              printf '\n### %s\n\n' "${file#coverage/runs/}"
+              printf '```text\n'
+              cat "$file"
+              printf '```\n'
+            done
+          } >> "$GITHUB_STEP_SUMMARY"

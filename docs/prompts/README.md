@@ -144,4 +144,5 @@ Os guias de uso e o pedido integral foram versionados em `2f29faf`.
 
 Pedido integral da conversa. Implementa métricas locais de desenvolvimento,
 retomadas, comparações, feedback posterior e resumo de verificação da CI.
+Coletor e testes em `a8f37f2`.
 [Guia do coletor](../development/metrics.md) · [Esquema](../development/metrics.schema.json)
