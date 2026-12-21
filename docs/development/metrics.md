@@ -88,6 +88,18 @@ Use resumos curtos, sem credenciais, texto integral de prompts, logs, mensagens,
 
 ### Fontes do Codex e atribuição
 
+O diagnóstico foi realizado no Codex CLI **0.179.0** instalado no ambiente da etapa 02E.
+
+| Fonte | Disponibilidade e coleta | Precisão e limitações | Interativo |
+| --- | --- | --- | --- |
+| Ambiente da sessão | Fornece o ID da thread e da sessão | Identidade direta, sem contadores de uso expostos ao agente | Sim |
+| Codex App Server | O esquema instalado oferece `thread/tokenUsage/updated`, `account/rateLimits/read`, `account/rateLimits/updated`, `turn/completed` e `thread/compacted` | Contadores total e último, janela de contexto, limites da conta, ciclo de turno e compactação. Depende do cliente conectado à thread. Não foi identificado um vínculo observacional com o cliente ativo | Depende do cliente |
+| Rollout da thread | Experimental e implementado para 0.179.0 | Totais cumulativos e últimas franquias publicadas, configuração de turno e eventos observáveis. Atribuição limitada ao fluxo identificado | Sim |
+| Exec JSONL | Importador opcional de `turn.completed.usage` | Incremento medido por turno. Campos ausentes ficam desconhecidos. Testado com fixtures sintéticas | Aplicável a Exec |
+| Observação manual | Implementada com percentuais restantes | Leitura declarada da conta, sujeita à resolução exibida, renovação, concorrência e atraso | Sim |
+
+A documentação e o esquema local gerado em diretório temporário descrevem o App Server. A etapa 02E não abriu uma conexão adicional, pois outra instância não comprova acesso observacional à sessão ativa. [Protocolo do Codex App Server](https://developers.openai.com/codex/app-server)
+
 O CLI 0.179.0 confirma `codex exec --json`. Importe o arquivo JSONL original de uma execução já instrumentada. Para criar uma captura em uma tarefa futura, direcione a saída de Exec a um arquivo privado com `umask 077`. O JSONL original pode conter a conversa e saídas de ferramentas. [Modo não interativo do Codex](https://developers.openai.com/codex/noninteractive)
 
 ```bash
@@ -110,6 +122,8 @@ python3 scripts/metrics.py collect exemplo-42 --session s1 --phase before
 python3 scripts/metrics.py collect exemplo-42 --session s1 --phase after
 ```
 
+Como atalho, acrescente `--capture-rollout` ao `start` e ao `finish` para tentar as duas capturas junto das operações normais. A indisponibilidade da fonte fica no relatório e a tarefa segue aberta ou encerrada conforme o comando. O comando explícito `collect` informa os erros da fonte.
+
 Cada fase é imutável. Em uma retomada, use outro ID local de sessão e capture uma nova referência. A coleta valida o prefixo original por hash e o formato por versão. Subtrai os contadores cumulativos no mesmo fluxo e preserva as últimas franquias publicadas, com horário, duração, categoria, renovação e percentual usado original. A publicação pode atrasar. Uma referência tardia ou um turno ativo produz cobertura parcial. O último pedido ao modelo e a resposta final podem aparecer após a captura. A configuração do turno informa modelo e esforço selecionados. Roteamento efetivo e chamadas individuais continuam desconhecidos.
 
 A leitura é local, limitada ao arquivo identificado e a 64 MiB, e persiste somente campos permitidos. Registros incompatíveis, de outro checkout, incompletos ou modificados durante a leitura produzem erro sem gravar a observação. Use a alternativa manual se o registro próprio estiver indisponível.
@@ -125,7 +139,7 @@ python3 scripts/metrics.py quota exemplo-42 --session s1 --phase after --five-ho
 
 É possível preencher uma janela por observação. Use `--observed-at`, `--five-hour-reset-at` e `--weekly-reset-at` com data, hora e fuso em ISO 8601. O horário atual é o padrão. Use `--limit-id` para outra categoria de limite, `--model` e `--effort` para a configuração selecionada, e `--concurrent-sessions` ou `--no-concurrent-sessions` quando souber sobre uso simultâneo. A mesma observação pode ser reenviada e também pode ser anexada depois de `finish`.
 
-O campo `summary.quota` mostra a diferença observada na conta em pontos percentuais. Renovação detectada, mudança de categoria, aumento inesperado e medições incompletas ficam acompanhados de um motivo. Atraso de atualização, arredondamento, renovação não verificável e concorrência limitam a atribuição à tarefa. Tokens e franquia têm unidades próprias.
+O campo `summary.quota` mostra a diferença observada na conta em pontos percentuais, escolhendo um par da mesma fonte para cada janela e preferindo o par manual quando ambos são completos. A evidência original permanece no JSON. Se precisar anexar os dados depois de `finish`, informe a hora em que viu os percentuais. Renovação detectada, mudança de categoria, aumento inesperado e medições incompletas ficam acompanhados de um motivo. Atraso de atualização, arredondamento, renovação não verificável e concorrência limitam a atribuição à tarefa. Tokens e franquia têm unidades próprias.
 
 ### Testes, diagnóstico e cobertura
 
@@ -196,7 +210,7 @@ variar de modo diferente. Por exemplo:
 
 ## Comparar e receber feedback
 
-A comparação usa as seleções explícitas, elimina seleções repetidas e agrupa por tarefa ou sessão, categoria, complexidade, modelo e esforço. Para cada indicador informa observações, ausências, mediana, mínimo e máximo do grupo. Uma sessão com mais de um modelo ou esforço conhecido apresenta o conjunto dos valores. Um campo desconhecido mantém sua dimensão indisponível. Resultados com amostras pequenas ou diferentes níveis de complexidade são descritivos.
+A comparação usa as seleções explícitas, elimina seleções repetidas e agrupa por tarefa ou sessão, categoria, complexidade, modelo, esforço e número de agentes observados. Para cada indicador informa observações, ausências, mediana, mínimo e máximo do grupo. Mostra contagens de telemetria parcial, renovação, concorrência e outros avisos por janela. A faixa entre mínimo e máximo descreve a dispersão observada. Use seleções equivalentes, com contexto, objetivos, verificação e período comparáveis. Conserve configurações múltiplas identificadas e leia o feedback humano junto do resultado. Uma sessão com mais de um modelo ou esforço conhecido apresenta o conjunto dos valores. Um campo desconhecido mantém sua dimensão indisponível. Resultados com amostras pequenas ou diferentes níveis de complexidade são descritivos.
 
 | Indicador | Cálculo |
 | --- | --- |
@@ -209,7 +223,7 @@ A comparação usa as seleções explícitas, elimina seleções repetidas e agr
 | Verificações e agentes observados | Contagens dos registros disponíveis. Testes executados somam as contagens informadas pelas verificações com contadores. |
 | Duração | Segundos decorridos em UTC; tempo ativo somente a partir de observações explícitas de contexto. |
 
-Indicadores sem denominador positivo ficam em `null`. Totais de tokens exigem dados de todas as sessões e agentes registrados na seleção para o contador correspondente. A procedência de cada amostra acompanha o resultado. Uma comparação, por exemplo, pode informar 2 amostras, 1 cache observado, 1 ausente e mediana 0,625 entre os observados. Componentes agregados por configuração podem refletir tarefas, flutuações de infraestrutura, diferenças de contexto ou pausas. Tokens, tempo, commits e linhas descrevem esforço observado. Qualidade, ganho de produtividade e benefício da delegação exigem controle do tipo de trabalho, requisitos completos e verificação do resultado. O coletor não estima franquia nem preço.
+Indicadores sem denominador positivo ficam em `null`. Totais de tokens exigem dados de todas as sessões e agentes registrados na seleção para o contador correspondente. A procedência de cada amostra acompanha o resultado. Uma comparação, por exemplo, pode informar 2 amostras, 1 cache observado, 1 ausente e mediana 0,625 entre os observados. Componentes agregados por configuração podem refletir tarefas, flutuações de infraestrutura, diferenças de contexto ou pausas. Tokens, tempo, commits e linhas descrevem esforço observado. Qualidade, ganho de produtividade e benefício da delegação exigem controle do tipo de trabalho, requisitos completos e verificação do resultado. O coletor também mede a franquia observada na conta, sem convertê-la em tokens ou preço. `*_account_observed_pp` preserva diferenças comparáveis da conta. As taxas por minuto decorrido entre observações e por objetivo concluído ficam ausentes quando a atribuição é incerta, por exemplo, com concorrência desconhecida, renovação sem confirmação ou intervalo atravessando retomadas.
 
 Depois de encerrar a tarefa, Bruno pode anexar feedback local. Exemplo fictício de `feedback.json`.
 
@@ -230,5 +244,7 @@ Use notas inteiras de 1 a 5 para facilidade de uso e aderência. Feedback é opc
 ## Verificar e resumir uma tarefa
 
 Rode `PYTHONDONTWRITEBYTECODE=1 python3 scripts/test-metrics.py` para testar o coletor em diretórios temporários. Os testes usam evidências sintéticas e um Git descartável.
+
+Para levar o resultado ao chat de arquitetura, execute `python3 scripts/metrics.py report TAREFA --format summary`. Revise o resumo e compartilhe a seção de consumo com a categoria, a complexidade, o resultado e as verificações pertinentes. O formato `summary` omite as evidências detalhadas e o estado dos arquivos do Git. O JSON privado local mantém as evidências normalizadas para comparação posterior.
 
 No encerramento em português, inclua identificação e complexidade inicial, objetivos previstos e concluídos, implementação e decisões, modelo e consumo incremental por agente, duração e retomadas. Registre erros e correções, retrabalho e prevenção, testes e cobertura com revisões, alterações e commits, pendências, oportunidades e próximo objetivo recomendado. Inclua o caminho JSON local. Indique quais dados não foram observados desde o início quando a coleta começou tarde.

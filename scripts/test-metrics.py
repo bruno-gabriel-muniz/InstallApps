@@ -298,7 +298,7 @@ class Metrics(unittest.TestCase):
         _, append = self.rollout()
 
         def observe(tokens, output, used):
-            append("event_msg", type="token_count", info={
+            append("event_msg", stamp=f"2026-12-21T12:00:{used:02d}Z", type="token_count", info={
                 "total_token_usage": dict(input_tokens=tokens, cached_input_tokens=tokens // 2,
                                           output_tokens=output, reasoning_output_tokens=output // 2,
                                           total_tokens=tokens + output),
@@ -310,17 +310,17 @@ class Metrics(unittest.TestCase):
         after = ("collect", "demo", "--session", "a", "--phase", "after")
         self.cli(*before)
         append("turn_context", model="model-a", effort="low", cwd=str(self.repo))
-        append("event_msg", type="task_started", turn_id="t1")
+        append("event_msg", stamp="2026-12-21T12:00:20Z", type="task_started", turn_id="t1")
         append("response_item", type="message", content="password=fixture-private")
         observe(20, 8, 21)
         observe(20, 8, 21)
-        append("event_msg", type="task_complete", turn_id="t1")
-        append("event_msg", type="task_complete", turn_id="t1")
+        append("event_msg", stamp="2026-12-21T12:00:21Z", type="task_complete", turn_id="t1")
+        append("event_msg", stamp="2026-12-21T12:00:21Z", type="task_complete", turn_id="t1")
         append("turn_context", model="model-b", effort="high")
-        append("event_msg", type="task_started", turn_id="t2")
+        append("event_msg", stamp="2026-12-21T12:00:21Z", type="task_started", turn_id="t2")
         observe(30, 12, 22)
         append("compacted", message="fixture-private")
-        append("event_msg", type="task_complete", turn_id="t2")
+        append("event_msg", stamp="2026-12-21T12:00:22Z", type="task_complete", turn_id="t2")
         result = self.cli(*after)
         self.assertEqual(self.cli(*after), result)
         agent = result["summary"]["agent_usage"]["a"]["value"]["root"]
@@ -348,6 +348,56 @@ class Metrics(unittest.TestCase):
         self.assertEqual(self.report_file.read_bytes(), state)
         path.unlink()
         self.cli(*after, code=2)
+
+    def test_rollout_resume_reset_and_events_out_of_order(self):
+        self.start()
+        _, append = self.rollout()
+
+        def observe(n, stamp):
+            append("event_msg", stamp=stamp, type="token_count", info={"total_token_usage": {
+                "input_tokens": n, "cached_input_tokens": n, "output_tokens": n,
+                "reasoning_output_tokens": n, "total_tokens": n * 2,
+            }})
+        t1, t2, t3, t4 = (f"2026-12-21T12:00:0{n}Z" for n in range(1, 5))
+        observe(10, t1)
+        self.cli("collect", "demo", "--session", "a", "--phase", "before")
+        observe(15, t2)
+        self.cli("collect", "demo", "--session", "a", "--phase", "after")
+        self.cli("finish", "demo", "--session", "a", "--state", "interrupted")
+        self.cli("start", "demo", "--session", "b")
+        self.cli("collect", "demo", "--session", "b", "--phase", "before")
+        observe(4, t4)
+        observe(20, t3)
+        result = self.cli("collect", "demo", "--session", "b", "--phase", "after")
+        session = result["summary"]["telemetry"]
+        self.assertIn("counter_reset", session["issues"])
+        self.assertIn("events_out_of_order", session["issues"])
+        self.assertIsNone(session["observed_counters"]["input_tokens"])
+        task = self.cli("report", "demo")["summary"]
+        self.assertIsNone(task["telemetry"]["observed_counters"]["input_tokens"])
+        first = self.cli("report", "demo", "--session", "a")["summary"]
+        self.assertEqual(first["telemetry"]["observed_counters"]["input_tokens"], 5)
+
+    def test_opt_in_capture_unavailable_and_compact_summary(self):
+        with patch.dict(os.environ, {"CODEX_THREAD_ID": ""}):
+            self.start("--capture-rollout")
+            self.cli("finish", "demo", "--session", "a", "--capture-rollout")
+        result = self.cli("report", "demo", "--format", "summary", raw=True)
+        self.assertIn("Consumo da execução", result.stdout)
+        self.assertIn("indisponível", result.stdout)
+        self.assertNotIn("git_initial", result.stdout)
+
+    def test_quota_comparison_counts_renewal_and_concurrency(self):
+        self.start()
+        common = ("quota", "demo", "--session", "a", "--weekly", "75",
+                  "--weekly-reset-at", "2026-12-21T13:00:00Z")
+        self.cli(*common, "--phase", "before", "--observed-at", "2026-12-21T12:00:00Z")
+        self.cli(*common, "--phase", "after", "--observed-at", "2026-12-21T14:00:00Z",
+                 "--concurrent-sessions")
+        group, = self.cli("compare", "demo/a")["groups"]
+        self.assertEqual(group["quota_quality"]["weekly"]["issues"], {"reset_detected": 1})
+        self.assertEqual(group["quota_quality"]["weekly"]["flags"]["concurrent_sessions"], 1)
+        self.assertEqual(group["statistics"]["value"]["weekly_account_observed_pp"]["missing"], 1)
 
     def test_manual_quota_after_finish_and_retry(self):
         self.start()

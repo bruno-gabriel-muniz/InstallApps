@@ -43,7 +43,7 @@ def manual_quota(args, observed_at):
 
 def compare_window(before, after, name):
     first, last = (before or {}).get(name), (after or {}).get(name)
-    result = {"remaining_before": first["remaining"] if first else None,
+    result = {"duration_seconds": None, "remaining_before": first["remaining"] if first else None,
               "remaining_after": last["remaining"] if last else None,
               "reset_before": first["reset_at"] if first else None,
               "reset_after": last["reset_at"] if last else None,
@@ -62,11 +62,13 @@ def compare_window(before, after, name):
     reset_start, reset_end = (datetime.fromisoformat(row["reset_at"]) if row["reset_at"] else None
                               for row in (first, last))
     flags.append("possible_update_delay_or_rounding")
+    if end >= start:
+        result["duration_seconds"] = (end - start).total_seconds()
     if before["limit_id"] != after["limit_id"] or first["window_minutes"] != last["window_minutes"]:
         result["issue"] = "limit_changed"
     elif start > end:
         result["issue"] = "observations_out_of_order"
-    elif reset_start and (end >= reset_start or (reset_end and reset_start != reset_end)):
+    elif reset_start and (start >= reset_start or end >= reset_start or (reset_end and reset_start != reset_end)):
         result["issue"] = "reset_detected"
     elif reset_end and end >= reset_end:
         result["issue"] = "stale_reset"
@@ -175,7 +177,7 @@ def rollout_quota(payload, stamp):
     }
 
 
-def rollout_snapshot(path, thread, repo, boundary=None):
+def rollout_snapshot(path, thread, repo, boundary=None, previous_end=None):
     digest = hashlib.sha256()
     rows = event_rows(path, digest)
     position, header = next(rows, (0, {}))
@@ -191,11 +193,17 @@ def rollout_snapshot(path, thread, repo, boundary=None):
 
     counters, context_window, quota = {}, None, None
     turn_active, configuration, last_stamp = None, (None, None), None
-    turns, compact_records, compact_notices, last_offset = set(), 0, set(), position
+    turns, compact_records, compact_notices, last_offset = set(), set(), set(), position
     configs = set()
     issues = set()
     anchor = boundary or {}
-    reached = not anchor
+    prior = previous_end or {}
+    reached = not anchor or position == anchor["position"]
+    prior_verified = not prior or (
+        position == prior["position"] and digest.hexdigest() == prior["digest"]
+    )
+    if anchor and reached and digest.hexdigest() != anchor["digest"]:
+        raise ValueError("o prefixo da referência inicial foi alterado")
     for offset, row in rows:
         last_offset = offset
         scoped = reached and bool(anchor)
@@ -216,6 +224,12 @@ def rollout_snapshot(path, thread, repo, boundary=None):
                 raise ValueError("configuração de turno incompatível")
             if scoped:
                 configs.add(configuration)
+        if scoped and isinstance(payload, dict) and (
+            kind == "response_item" and payload.get("type") == "function_call"
+            and payload.get("name") == "spawn_agent"
+            or kind == "event_msg" and payload.get("type") in ("collab_agent_spawn_begin", "collab_agent_spawn_end")
+        ):
+            issues.add("subagents_untracked")
         if kind == "event_msg":
             event = payload.get("type")
             if event in ("task_started", "task_complete", "turn_aborted", "token_count", "context_compacted"):
@@ -257,7 +271,9 @@ def rollout_snapshot(path, thread, repo, boundary=None):
                 if payload.get("rate_limits") is not None:
                     quota = rollout_quota(payload["rate_limits"], stamp)
         if kind == "compacted":
-            compact_records += 1
+            compact_records.add(timestamp(row.get("timestamp")))
+        if offset == prior.get("position"):
+            prior_verified = digest.hexdigest() == prior["digest"]
         if offset == anchor.get("position"):
             if digest.hexdigest() != anchor["digest"]:
                 raise ValueError("o prefixo da referência inicial foi alterado")
@@ -265,6 +281,8 @@ def rollout_snapshot(path, thread, repo, boundary=None):
             if turn_active:
                 issues.add("started_mid_turn")
 
+    if not prior_verified:
+        raise ValueError("o fim da sessão anterior não corresponde ao registro atual")
     if not reached:
         raise ValueError("referência inicial fora do registro atual")
     if turn_active:
@@ -277,7 +295,7 @@ def rollout_snapshot(path, thread, repo, boundary=None):
         issues.add("compaction_count_unverified")
     counters = {**counters, "turns": len(turns),
                 "compactions": None if compact_records and compact_notices
-                else compact_records or len(compact_notices)}
+                else len(compact_records or compact_notices)}
     if "counter_reset" in issues or "events_out_of_order" in issues:
         counters = dict.fromkeys(counters)
     models = sorted({model for model, _ in configs if model})
@@ -294,7 +312,7 @@ def rollout_snapshot(path, thread, repo, boundary=None):
 def exec_snapshot(path):
     """Import an original, single-invocation exec stream with ordered turn markers."""
     thread, pending, last_terminal, complete = None, False, None, []
-    required = TOKEN_FIELDS[:3]
+    required = ("input_tokens", "output_tokens")
     issues = set()
     for _, row in event_rows(path, hashlib.sha256()):
         kind = row.get("type")
@@ -310,8 +328,11 @@ def exec_snapshot(path):
                 issues.add("missing_turn_completion")
             pending, last_terminal = True, None
         elif kind in ("turn.completed", "turn.failed"):
-            counters = token_counters(row.get("usage"), required) if (
-                kind == "turn.completed" and row.get("usage") is not None
+            usage = row.get("usage")
+            if kind == "turn.completed" and usage is not None and not isinstance(usage, dict):
+                raise ValueError("uso do turno Exec incompatível")
+            counters = token_counters(usage, required) if (
+                kind == "turn.completed" and usage and all(usage.get(field) is not None for field in required)
             ) else None
             terminal = (kind, counters)
             if not pending:
@@ -323,6 +344,10 @@ def exec_snapshot(path):
                 complete.append(counters)
             else:
                 issues.add("failed_or_incomplete_turn")
+        elif kind == "item.completed":
+            item = row.get("item")
+            if isinstance(item, dict) and item.get("type") == "collab_tool_call":
+                issues.add("subagents_untracked")
         elif kind == "error":
             issues.add("exec_error")
     if pending:

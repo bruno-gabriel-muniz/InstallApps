@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Registre e compare evidências locais de desenvolvimento do InstallApps."""
 import argparse
+import collections
 import fcntl
 import hashlib
 import json
@@ -210,7 +211,7 @@ def parser():
     commands = cli.add_subparsers(dest="command", required=True)
     for name in ("start", "status", "finish", "report", "compare", "feedback", "quota", "collect"):
         command = commands.add_parser(name)
-        command.add_argument("--format", choices=("json", "markdown"), default="json")
+        command.add_argument("--format", choices=("json", "markdown", "summary"), default="json")
         if name == "compare":
             command.add_argument("selection", nargs="+", help="identificadores no formato tarefa[/sessão]")
             continue
@@ -224,6 +225,8 @@ def parser():
         if name in ("status", "finish"):
             command.add_argument("--coverage-summary", type=Path)
             command.add_argument("--coverage-id", type=label, default="coverage")
+        if name in ("start", "finish"):
+            command.add_argument("--capture-rollout", action="store_true")
         if name == "start":
             command.add_argument("--stage", type=label)
             command.add_argument("--category", choices=KINDS)
@@ -417,6 +420,15 @@ def add_evidence(task, session, evidence, initial=False):
                             raise ValueError("fluxo de telemetria com atribuição ou modo incompatível")
                         if row["session"] == session and kind == other_kind and value.get("mode") != "event":
                             raise ValueError("use uma única referência ou medição acumulada por fluxo e sessão")
+            if kind == "quota":
+                for name, minutes in codex_usage.WINDOWS.items():
+                    window = value[name]
+                    if window and window["window_minutes"] != minutes:
+                        raise ValueError("duração incompatível com a janela de franquia")
+                    if window and "used_percent" in window and abs(
+                        window["remaining"] + window["used_percent"] - 100
+                    ) > 1e-9:
+                        raise ValueError("percentuais usado e restante incompatíveis")
             if value is not None and kind == "coverage":
                 if any(row["covered"] > row["found"] for row in value.get("components", {}).values()):
                     raise ValueError("cobertura superior ao total medido")
@@ -578,7 +590,6 @@ def agent_usage(task, session, earlier):
             "issues": issues,
             "telemetry_completeness": ("unavailable" if all(value is None for value in counters.values())
                                        else "partial" if issues or None in counters.values() else "complete"),
-
             "totals": counters, "samples": records,
             "reason": "dados ausentes para um ou mais contadores" if None in counters.values() else None,
         }
@@ -601,7 +612,10 @@ def collect_rollout(task, args):
            for row in selected(task, kind).values()):
         raise ValueError("a sessão já está vinculada a outra captura interativa")
     boundary = baseline["value"]["capture"] if baseline else None
-    snapshot = codex_usage.rollout_snapshot(path, thread, args.repo, boundary)
+    previous_ends = [row["value"]["capture"] for row in selected(task, "usage").values()
+                     if row["value"] and row["value"]["stream"] == thread and row["value"].get("capture")]
+    previous_end = max(previous_ends, key=lambda capture: capture["position"], default=None)
+    snapshot = codex_usage.rollout_snapshot(path, thread, args.repo, boundary, previous_end)
     value = {"agent": "root", "stream": thread, "counters": snapshot["counters"],
              "capture": snapshot["capture"]}
     if kind == "baseline":
@@ -673,6 +687,10 @@ def quota_summary(task, session):
                              default=(None, {}))
         result[name] = {**codex_usage.compare_window(phases.get("before"), phases.get("after"), name),
                         "source": source}
+        if (source and source != "observação manual" and len(phases) == 2
+                and phases["before"]["observed_at"] == phases["after"]["observed_at"]):
+            result[name]["flags"].append("same_observation")
+            result[name]["observed_pp"] = None
     return result
 
 
@@ -691,17 +709,22 @@ def indicators(task, session=None):
     agents = [agent for usage in relevant.values() for agent in (usage["value"] or {}).values()]
     complete_sessions = all(item["value"] for item in relevant.values())
     missing_usage = any(not row["value"] for row in selected(task, "usage", session).values())
-    incomplete_interval = missing_usage or any(agent["issues"] for agent in agents)
+    issues = {issue for agent in agents for issue in agent["issues"]}
+    incomplete_interval = missing_usage or bool(issues - {"configuration_missing", "compaction_count_unverified"})
+    overlapping = any(sample["reason"] and "sobreposição" in sample["reason"]
+                      for agent in agents for sample in agent["samples"])
+    overlapping |= len(agents) > 1 and any("subagents_untracked" in agent["issues"] for agent in agents)
     fields = (*COUNTERS, "uncached_input_tokens", "total_tokens")
     counters = {
         field: sum_known(agent["totals"][field] for agent in agents)
         if complete_sessions and not incomplete_interval else None
         for field in fields
     }
-    observed = {field: sum_known(agent["totals"][field] for agent in agents) for field in fields}
+    observed = {field: sum_known(agent["totals"][field] for agent in agents) if not overlapping else None
+                for field in fields}
     completeness = ("unavailable" if all(value is None for value in observed.values())
                     else "partial" if None in counters.values() else "complete")
-    tokens = sum_known(counters[key] for key in ("input_tokens", "output_tokens"))
+    tokens = counters["total_tokens"]
     evaluation = values("assessment")
     requirements = evaluation[-1]["requirements"] if evaluation else {}
     completed = sum(row["state"] == "completed" for row in requirements.values())
@@ -710,8 +733,8 @@ def indicators(task, session=None):
     checks = values("check")
     problems = values("problem")
     reviewed = bool(evaluation and evaluation[-1].get("problems_reviewed"))
-    feedback = [row["value"] for row in task["feedback"].values()
-                if row["value"].get("first_attempt") is not None] if session is None else []
+    feedback = [row["value"] for row in task["feedback"].values()] if session is None else []
+    first_attempts = [row["first_attempt"] for row in feedback if row.get("first_attempt") is not None]
     resumed = list(task["sessions"].items())[1:]
     resolved = [record["state"] for key, record in resumed
                 if (session in (None, key) and record["state"] != "running")]
@@ -721,6 +744,29 @@ def indicators(task, session=None):
         if complete_sessions and agents and all(agent[field] for agent in agents) else None
         for field in ("model", "effort")
     }
+    if not agents or all(set(item["value"] or ()) <= {"root"} for item in relevant.values()):
+        for field in dimensions:
+            selected_settings = sorted({value[field] for value in values("quota") if value.get(field)})
+            if dimensions[field] is None and selected_settings:
+                dimensions[field] = ", ".join(selected_settings)
+    quota = quota_summary(task, session)
+    if session is None and len(relevant) > 1:
+        for window in quota.values():
+            window["flags"].append("spans_sessions")
+    quota_rates = {}
+    for name, window in quota.items():
+        observed_pp = window["observed_pp"]
+        flags = window["flags"]
+        comparable = all(flag not in flags for flag in (
+            "concurrent_sessions", "concurrency_unknown", "spans_sessions", "reset_unverified", "same_observation",
+        ))
+        duration = ratio(window["duration_seconds"], 60)
+        quota_rates.update({
+            f"{name}_account_observed_pp": observed_pp,
+            f"{name}_observed_pp": observed_pp if comparable else None,
+            f"{name}_observed_pp_per_minute": ratio(observed_pp, duration) if comparable else None,
+            f"{name}_observed_pp_per_completed_requirement": ratio(observed_pp, completed) if comparable else None,
+        })
     return {
         "selection": task["task"] + ("/" + session if session else ""),
         "category": task["classification"]["value"]["category"],
@@ -731,10 +777,17 @@ def indicators(task, session=None):
             "cache_ratio": ratio(counters["cached_input_tokens"], counters["input_tokens"]),
             "tokens_per_call": ratio(tokens, counters["calls"]),
             "duration_seconds": record["duration_seconds"],
+            "tokens_per_minute": ratio(tokens, ratio(record["duration_seconds"], 60)),
+            "partial_observed_tokens": observed["total_tokens"] if incomplete_interval else None,
+            **quota_rates,
             "tokens_per_completed_requirement": ratio(tokens, completed),
             "completion_ratio": ratio(completed, len(requirements)),
             "rework_ratio": ratio(rework, len(requirements)),
-            "first_success_ratio": ratio(sum(row["first_attempt"] for row in feedback), len(feedback)),
+            "first_success_ratio": ratio(sum(first_attempts), len(first_attempts)),
+            "feedback_observations": len(feedback) or None,
+            "feedback_usability": feedback_median(feedback, "usability"),
+            "feedback_adherence": feedback_median(feedback, "adherence"),
+            "feedback_regressions": feedback_median(feedback, "regressions"),
             "recovery_ratio": ratio(resolved.count("completed"), len(resolved)),
             "observed_agents": len({key for item in relevant.values() for key in (item["value"] or {})})
             if complete_sessions else None,
@@ -754,14 +807,27 @@ def indicators(task, session=None):
              for kind in sorted({value["category"] for value in problems})} if reviewed else None,
             None if reviewed else "revisão de problemas não declarada"),
         "agent_usage": relevant,
-        "quota": quota_summary(task, session),
+        "quota": quota,
         "telemetry": {
             "completeness": completeness,
-            "sources": sorted({sample["source"] for agent in agents for sample in agent["samples"]}),
+            "sources": sorted({row["source"] for kind in ("baseline", "usage")
+                               for row in selected(task, kind, session).values()}),
+            "issues": sorted(issues),
+            "overlap_or_uncertain_aggregation": overlapping,
             "observed_counters": observed,
             "observed_cache_ratio": ratio(observed["cached_input_tokens"], observed["input_tokens"]),
+            "observed_tokens_per_call": ratio(observed["total_tokens"], observed["calls"]),
+            "context_window": next((sample["context_window"] for agent in reversed(agents)
+                                    for sample in reversed(agent["samples"])
+                                    if sample["context_window"] is not None), None),
+            "context_used": None,
         },
     }
+
+
+def feedback_median(feedback, key):
+    values = [row[key] for row in feedback if row.get(key) is not None]
+    return statistics.median(values) if values else None
 
 
 def compare(directory, selections):
@@ -772,12 +838,15 @@ def compare(directory, selections):
         if delimiter:
             label(session)
         task = load(directory, task_id)
+        if delimiter and session not in task["sessions"]:
+            raise ValueError("sessão desconhecida")
         row = indicators(task, session or None)
         scope = "session" if delimiter else "task"
-        dimensions = (scope, row["category"], row["complexity"], row["model"], row["effort"])
+        dimensions = (scope, row["category"], row["complexity"], row["model"], row["effort"],
+                      row["indicators"]["value"]["observed_agents"])
         sections.setdefault(dimensions, []).append(row)
     groups = []
-    for (scope, category, complexity, model, effort), rows in sections.items():
+    for (scope, category, complexity, model, effort, agents), rows in sections.items():
         summaries = {}
         for name in rows[0]["indicators"]["value"]:
             observed = [row["indicators"]["value"][name] for row in rows
@@ -787,9 +856,18 @@ def compare(directory, selections):
                 "median": statistics.median(observed) if observed else None,
                 "min": min(observed) if observed else None, "max": max(observed) if observed else None,
             }
+        quota_quality = {}
+        for name in codex_usage.WINDOWS:
+            samples = [row["quota"][name] for row in rows]
+            quota_quality[name] = {
+                "issues": dict(sorted(collections.Counter(row["issue"] for row in samples if row["issue"]).items())),
+                "flags": dict(sorted(collections.Counter(flag for row in samples for flag in row["flags"]).items())),
+            }
+        completeness = collections.Counter(row["telemetry"]["completeness"] for row in rows)
         groups.append(dict(scope=scope, category=category, complexity=complexity, model=model, effort=effort,
-                           sample_size=len(rows), statistics=group("derived", "seleções explícitas", summaries),
-                           selections=rows))
+                           observed_agents=agents, telemetry_completeness=dict(sorted(completeness.items())),
+                           quota_quality=quota_quality, sample_size=len(rows),
+                           statistics=group("derived", "seleções explícitas", summaries), selections=rows))
     return {"schema_version": VERSION, "groups": groups}
 
 
@@ -807,14 +885,82 @@ def report(task, session):
     }
 
 
-def markdown(result):
+def consumption_markdown(summary):
+    telem = summary["telemetry"]
+    counters = telem["observed_counters"]
+    quality = {"complete": "completa", "partial": "parcial", "unavailable": "indisponível"}
+
+    def shown(value):
+        return "indisponível" if value is None else str(value)
+
+    rows = [
+        ("Modelo registrado", summary["model"]), ("Esforço registrado", summary["effort"]),
+        ("Duração em segundos", summary["indicators"]["value"]["duration_seconds"]),
+        ("Chamadas", counters["calls"]), ("Turnos concluídos", counters["turns"]),
+        ("Compactações", counters["compactions"]), ("Entrada", counters["input_tokens"]),
+        ("Entrada em cache", counters["cached_input_tokens"]),
+        ("Entrada sem cache", counters["uncached_input_tokens"]), ("Saída", counters["output_tokens"]),
+        ("Raciocínio na saída", counters["reasoning_output_tokens"]), ("Total observado", counters["total_tokens"]),
+        ("Aproveitamento do cache", None if telem["observed_cache_ratio"] is None
+         else f'{telem["observed_cache_ratio"]:.1%}'),
+        ("Fonte", ", ".join(telem["sources"]) or None),
+        ("Completude", quality[telem["completeness"]]),
+    ]
+    for window, title in (("five_hour", "Franquia 5h"), ("weekly", "Franquia semanal")):
+        observation = summary["quota"][window]
+        before, after = (observation[f"remaining_{phase}"] for phase in ("before", "after"))
+        if before is None and after is None:
+            rows.append((title, None))
+            continue
+        pp = observation["observed_pp"]
+        issues = [observation["issue"]] if observation["issue"] else []
+        issues.extend(observation["flags"])
+        changes = f" · {pp:g} p.p. na conta" if pp is not None else ""
+        warnings = " · " + ", ".join(QUOTA_MESSAGES[item] for item in issues) if issues else ""
+        rows.append((title, f"{shown(before)} → {shown(after)}%{changes}{warnings}"))
+    lines = ["", "## Consumo da execução", "", "| Indicador | Observado |", "| --- | --- |"]
+    lines.extend(f"| {name} | {shown(value)} |" for name, value in rows)
+    agents = [(session, agent, value) for session, item in summary["agent_usage"].items()
+              for agent, value in (item["value"] or {}).items()]
+    if len(agents) > 1:
+        lines.extend(["", "| Sessão | Agente | Modelo | Esforço | Total observado | Completude |",
+                      "| --- | --- | --- | --- | ---: | --- |"])
+        for session, agent, value in agents:
+            lines.append(f"| {session} | {agent} | {shown(value['model'])} | {shown(value['effort'])} | "
+                         f"{shown(value['totals']['total_tokens'])} | {quality[value['telemetry_completeness']]} |")
+    return lines
+
+
+QUOTA_MESSAGES = {
+    "incomplete": "medição incompleta", "limit_changed": "categoria ou janela alterada",
+    "observations_out_of_order": "observações fora de ordem", "reset_detected": "renovação detectada",
+    "stale_reset": "renovação desatualizada", "window_elapsed": "janela decorrida",
+    "remaining_increased": "franquia restante aumentou", "concurrent_sessions": "sessões simultâneas",
+    "concurrency_unknown": "concorrência desconhecida", "reset_unverified": "renovação não verificável",
+    "possible_update_delay_or_rounding": "possível atraso ou arredondamento",
+    "spans_sessions": "intervalo inclui retomadas", "same_observation": "mesma publicação",
+}
+
+
+def markdown(result, include_evidence=True):
     if "groups" in result:
         lines = ["# Comparação de métricas"]
         for block in result["groups"]:
+            quota_notes = []
+            for name, data in block["quota_quality"].items():
+                label_name = "Franquia 5h" if name == "five_hour" else "Franquia semanal"
+                details = ", ".join(f"{QUOTA_MESSAGES[key]} ({count})"
+                                    for key, count in {**data["issues"], **data["flags"]}.items())
+                if details:
+                    quota_notes.append(f"{label_name} · {details}")
+            completeness = ", ".join(f"{key} ({count})" for key, count in block["telemetry_completeness"].items())
+            count_agents = block["observed_agents"] if block["observed_agents"] is not None else "indisponível"
             lines += ["", f'## {block["category"]} · complexidade {block["complexity"]}',
                       "", f'Modelo {block["model"] or "indisponível"} · esforço {block["effort"] or "indisponível"}',
                       "", f'Amostra de {block["sample_size"]} seleções '
                       f'({"sessões" if block["scope"] == "session" else "tarefas"}).',
+                      "", f"Agentes observados {count_agents} · telemetria {completeness}",
+                      "", *quota_notes,
                       "", "| Indicador | Observações | Ausentes | Mediana | Mínimo | Máximo |",
                       "| --- | ---: | ---: | ---: | ---: | ---: |"]
             for key, measures in block["statistics"]["value"].items():
@@ -827,11 +973,13 @@ def markdown(result):
     state = data["sessions"][session]["state"] if session else data["state"]
     lines = [f'# Métricas de {summary["selection"]}', "",
              f'{summary["category"]} · complexidade {summary["complexity"]} · estado {state}',
-             "", f'Retomadas registradas na tarefa {data["resumptions"]}. JSON local em `{result["path"]}`.',
-             "", "| Indicador | Valor |", "| --- | ---: |"]
-    lines.extend(f'| {key} | {value if value is not None else "—"} |'
-                 for key, value in summary["indicators"]["value"].items())
-    lines += ["", "## Evidências", "", "````json", json.dumps(data, ensure_ascii=False, indent=2), "````"]
+             "", f'Retomadas registradas na tarefa {data["resumptions"]}. JSON local em `{result["path"]}`.']
+    lines += consumption_markdown(summary)
+    if include_evidence:
+        lines += ["", "| Indicador | Valor |", "| --- | ---: |"]
+        lines.extend(f'| {key} | {value if value is not None else "—"} |'
+                     for key, value in summary["indicators"]["value"].items())
+        lines += ["", "## Evidências", "", "````json", json.dumps(data, ensure_ascii=False, indent=2), "````"]
     return "\n".join(lines)
 
 
@@ -881,6 +1029,19 @@ def run(args):
             if command in ("status", "finish"):
                 coverage_summary(args, evidence)
             add_evidence(task, session, evidence, initial=created)
+        if getattr(args, "capture_rollout", False) and (command == "finish" or created):
+            capture_args = argparse.Namespace(repo=args.repo, session=session, thread=None,
+                                             phase="before" if command == "start" else "after")
+            try:
+                collect_rollout(task, capture_args)
+            except (OSError, ValueError, KeyError, RecursionError, argparse.ArgumentTypeError):
+                # Explicit collect reports acquisition errors. Optional capture preserves normal start/finish.
+                source = "rollout experimental Codex " + codex_usage.ROLLOUT_VERSION
+                key = "missing-" + hashlib.sha256(f"{session}/{capture_args.phase}".encode()).hexdigest()
+                if task["sessions"][session]["state"] == "running":
+                    add_evidence(task, session, {"usage": {key: group(
+                        "unavailable", source, reason="captura automática indisponível; use collect para diagnosticar"
+                    )}})
         if command == "finish":
             finish(task, args, task["sessions"][session])
         if writable:
@@ -896,7 +1057,8 @@ def main():
     try:
         SCHEMA = read_json(ROOT / "docs/development/metrics.schema.json")["$defs"]
         result = run(args)
-        print(markdown(result) if args.format == "markdown" else json.dumps(result, ensure_ascii=False, indent=2))
+        print(json.dumps(result, ensure_ascii=False, indent=2) if args.format == "json"
+              else markdown(result, include_evidence=args.format == "markdown"))
     except (OSError, ValueError, KeyError, RecursionError, argparse.ArgumentTypeError) as error:
         # Arquivos fornecidos podem conter dados privados. Evite imprimir caminhos ou conteúdo.
         message = str(error) if type(error) in (ValueError, argparse.ArgumentTypeError) else "arquivo ou dados inválidos"
