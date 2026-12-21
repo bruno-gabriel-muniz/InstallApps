@@ -1,5 +1,31 @@
 # Atualizar e recuperar o InstallApps
 
+**Quer trocar a versão do próprio InstallApps?** Siga os passos abaixo. Para renovar a lista do Flathub, basta usar **Explorar → Atualizar catálogo**. Para mudar os comandos de um aplicativo da biblioteca, edite o script e salve outra versão.
+
+## Uso Bazzite e compilo na dev-box
+
+Comece na pasta do projeto, com a revisão que deseja instalar. Os comandos usam o pacote nativo e os caminhos padrão. Se já tem o pacote novo de uma compilação confiável, pule para o passo 2.
+
+**1. Dentro da dev-box**, gere o pacote. O segundo comando testa o instalador numa pasta temporária. Se houver erro, pare aqui.
+
+```bash
+./scripts/build-release.sh && ./scripts/test-install.sh
+```
+
+**2. No Bazzite**, termine as execuções e feche o InstallApps. Faça uma cópia da pasta de dados completa com o programa fechado. Guarde juntos o banco, os arquivos auxiliares e o histórico Git. Veja [onde ficam os dados](installation.md#dados-e-destinos).
+
+Abra um terminal do Bazzite na mesma pasta do projeto. Confira a versão e o destino apresentados pelo instalador.
+
+```bash
+./install.sh --update "$PWD/target/installapps-linux-$(uname -m).tar.gz" &&
+  ./install.sh --check
+```
+
+**3. Abra o InstallApps pelo menu.** Se a tela parecer a mesma, veja **Preferências → Sobre e atualizações**. Duas compilações podem ter o mesmo número de versão. Para comparar o pacote nativo local com a instalação padrão, use `cmp target/release/installapps "$HOME/.local/bin/installapps"`. Se o comando terminar com sucesso e sem saída, os arquivos são iguais. [Abriu a versão errada?](troubleshooting.md#o-aplicativo-não-abre-ou-abre-outra-versão)
+
+<details>
+<summary>Como funcionam a atualização e a recuperação</summary>
+
 ```mermaid
 flowchart TD
     Local["Compilar no checkout ou obter um pacote conhecido"] --> Review["Conferir versão, formato e destino"]
@@ -15,25 +41,14 @@ flowchart TD
     Fix --> Review
     Use --> Rollback["Reverter manualmente se precisar"]
     Rollback --> Compatible{"Banco compatível com a versão anterior?"}
-    Compatible -->|Sim| Restore
+    Compatible -->|Sim| Previous["Aplicar rollback do instalador"]
     Compatible -->|Não| Backup["Recuperar o backup correspondente"]
-    Backup --> Restore
+    Backup --> Previous
 ```
 
-Na primeira instalação, o instalador verifica o pacote e registra o
-lançador para o usuário atual. Na atualização, ele guarda o executável
-anterior para recuperação. [Instalação nativa e AppImage](installation.md)
+</details>
 
-Na dev-box execute `./scripts/build-release.sh` e
-`./scripts/test-install.sh`. No host, conclua as operações da interface,
-feche o InstallApps e separe um backup do diretório de dados XDG inteiro
-com o aplicativo fechado. Na raiz do projeto compartilhado, execute
-
-```bash
-./install.sh --update "$PWD/target/installapps-linux-$(uname -m).tar.gz"
-./install.sh --check
-cmp target/release/installapps "$HOME/.local/bin/installapps"
-```
+## Uso AppImage ou baixei um pacote
 
 O instalador mostra a versão instalada, a versão candidata e o destino.
 Para atualizar um AppImage, forneça o arquivo `.AppImage` e sua soma
@@ -41,6 +56,11 @@ autenticada em `--sha256`. Use `--migrate` para confirmar a troca entre
 formatos e `--allow-downgrade` para autorizar a escolha manual de uma
 versão mais antiga. O atualizador consulta os arquivos da sessão e
 bloqueia mudanças se encontrar uma instância em execução.
+
+O procedimento abaixo só se aplica quando houver uma publicação assinada e você já tiver uma chave confiável. Se você mesmo compilou o pacote nativo e concluiu os passos acima, terminou.
+
+<details>
+<summary>Como conferir um pacote publicado pelo mantenedor</summary>
 
 ## Releases assinadas
 
@@ -71,6 +91,8 @@ substituição. A escolha de pré-lançamento exige `--allow-prerelease`
 em ambas as etapas. A consulta de versões ocorre por ação da pessoa
 usuária. O fluxo depende da distribuição inicial da chave e do manifesto
 assinado pelo mantenedor.
+
+</details>
 
 ## Recuperar a versão anterior
 

@@ -1,7 +1,8 @@
 # Desinstalar o InstallApps
 
-Conclua as operações e feche as janelas do InstallApps. No host, execute
-na raiz do projeto ou do pacote extraído
+Quer remover um aplicativo que instalou com um script? Abra [Scripts e escolha Remover](getting-started.md#operações-dos-novos-scripts), se a operação estiver disponível. Arquivar só retira o script da lista.
+
+Para remover **o próprio InstallApps**, termine as execuções e feche o programa. No sistema onde o instalou, abra um terminal na pasta do projeto ou do pacote extraído. Confira primeiro se o caminho mostrado é o que você pretende remover.
 
 ```bash
 ./install.sh --check

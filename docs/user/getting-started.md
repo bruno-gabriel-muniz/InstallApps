@@ -1,6 +1,6 @@
 # Primeiros passos
 
-Vamos salvar uma versão, conferir o comando que será executado e encontrar a saída no histórico. O exemplo só imprime uma mensagem. Você pode fazer todo o percurso sem IA, Distrobox ou acesso à rede.
+Se você quer instalar algo agora, comece por [Explorar](#explorar-aplicativos). Para uma instalação sob medida, veja [como pedir ajuda à IA](#como-pedir-ajuda-à-ia). Se prefere aprender sem mexer no sistema, siga o exemplo abaixo. Ele só escreve uma mensagem e funciona sem rede.
 
 ## Criar um perfil
 
@@ -29,7 +29,7 @@ Em uma janela estreita, **Ctrl+Shift+P** alterna entre o formulário e o painel 
 
 ## Revisar e executar
 
-1. Na lista **Scripts**, deixe marcado apenas **Exemplo**. Escolha **Revisar operação** ou pressione **Ctrl+Enter**.
+1. Na lista **Scripts**, deixe marcado apenas **Exemplo**. Escolha **Revisar instalação** ou pressione **Ctrl+Enter**.
 2. Confira se há só um passo. Em **Ver passo**, compare o destino, a versão e o código integral com o que você salvou. Se algo estiver diferente, volte ao editor.
 3. Clique em **Confirmar instalação…**. Se reconhecer o comando, marque **Revisei os scripts e autorizo esta execução** e selecione **Confirmar instalação**. Cada plano pede sua própria confirmação.
 4. Em **Resultado**, procure `Exemplo concluído` na saída. Em **Histórico → Abrir execução**, você pode consultar o registro outra vez, mesmo se arquivar o script.
@@ -38,38 +38,31 @@ Em uma janela estreita, **Ctrl+Shift+P** alterna entre o formulário e o painel 
 
 ## Explorar aplicativos
 
-Abra **Explorar** com **Alt+8**. Digite parte do nome, descrição ou ID para buscar no catálogo Flatpak local e na biblioteca do perfil. A busca é incremental, funciona sem rede e ignora acentos. Use os filtros de origem e disponibilidade. A lista distingue aplicativos encontrados, alternativas e scripts da biblioteca. Com **Ctrl+F**, volte à busca. Use as setas e **Enter** para abrir os detalhes. **Esc** fecha a ficha e depois limpa a pesquisa.
+1. Abra **Explorar** (**Alt+8**) e procure o aplicativo que você quer usar. Por exemplo, busque `Visual Studio Code` se quer editar código e abrir o terminal integrado. O catálogo local e a biblioteca do perfil podem aparecer juntos nos resultados.
+2. Abra a ficha e confira se o resultado atende ao seu uso. Para um Flatpak, compare o ID e o link do pacote com a documentação do projeto e confira o remoto. Prefira uma publicação indicada pelo próprio projeto. Um pacote comunitário pode ter outro mantenedor.
+3. Em **Como deseja instalar?**, selecione **Flatpak de usuário** quando houver uma opção compatível e clique em **Preparar instalação**. O rascunho abre no **Ambiente atual**. Para instalar no Bazzite, abra o InstallApps no próprio Bazzite.
+4. Confira o remoto, o ID e o código no editor. Salve a versão, clique em **Revisar instalação** e autorize quando o plano mostrar o código e o destino esperados. Para uma instalação que exige adaptação, escolha **Pedir à IA**. Para escrever os comandos, escolha **Escrever um script**.
+5. Abra o aplicativo instalado e experimente o uso que motivou a instalação. Se houver falha no script, [investigue a saída e prepare uma correção](#se-algo-der-errado). Guarde a versão que funcionou para [usar novamente](#reutilizar-o-trabalho).
 
-**Atualizar catálogo** consulta os remotos Flatpak de usuário elegíveis. Você pode cancelar a consulta e tentar novamente. A tela mostra a idade dos metadados e indica quando estão desatualizados. Se a atualização estiver indisponível, use o índice local que ainda estiver válido. A busca na biblioteca continua disponível mesmo sem Flatpak ou metadados.
+**Atualizar catálogo** consulta os remotos Flatpak de usuário elegíveis e renova os resultados da busca. A biblioteca continua disponível se faltar o catálogo. Veja [como investigar a origem do problema](troubleshooting.md#o-catálogo-flatpak-está-indisponível).
 
-Em janela estreita, a ficha ocupa o lugar dos resultados. Use **Esc** para voltar ao item selecionado. Mudar a busca ou os filtros fecha a ficha anterior.
+Se o resultado for um script salvo, **Script da biblioteca** abre a revisão de instalação e **Gerenciar script** abre a ficha da versão. Para começar com um nome que ainda não existe na lista, use **Criar a partir da pesquisa**.
 
-Em **Como deseja instalar?**, escolha um método e clique em **Preparar instalação**.
-
-- **Flatpak de usuário** confere o remoto e a referência do pacote e abre um rascunho Bash editável para o **Ambiente atual**. A configuração do remoto pode mudar após o preparo. Confira-a na revisão antes de autorizar. Salvar e executar são ações independentes.
-- **Script da biblioteca** abre a revisão da versão salva do script selecionado.
-- **Escrever um script** abre um rascunho com o nome preenchido.
-- **Pedir à IA** abre um objetivo editável. Você escolhe o agente e os dados que deseja compartilhar.
-
-Use **Criar a partir da pesquisa** para iniciar um rascunho livre.
-
-Em **F1**, abra **Buscar aplicativos** e siga **Leia também · Preparar instalação** para consultar os métodos.
+Use **Ctrl+F** para voltar à busca, as setas para navegar e **Enter** para abrir o item. **Esc** fecha a ficha antes de limpar a consulta. Em uma janela estreita, a ficha ocupa o lugar dos resultados.
 
 ## Operações dos novos scripts
 
-**Validar script** examina sintaxe e requisitos com a análise estática do editor. **Verificar instalação** executa Bash no destino escolhido e exige a mesma revisão e autorização das outras operações.
+- **Revisar instalação** abre o plano de uma versão salva. O passo mostra o comando, os argumentos e o destino. A instalação tradicional roda sem argumentos. Uma versão com operações padronizadas e conferidas usa `--install` na revisão individual. Grupos e lotes rodam a instalação sem argumentos.
+- **Remover** abre o fluxo de revisão de remoção de um script selecionado. Para prosseguir, a revisão precisa ter a remoção declarada e conferida. O script permanece na biblioteca. **Arquivar** retira o script da biblioteca ativa e dos grupos, preservando o histórico e a instalação.
+- **Verificar instalação** fica em **Compatibilidade**, na ficha **Gerenciar script**. Quando a revisão tem essa operação conferida, ela abre um plano para executar `--check` no destino. **Validar script**, no editor, faz uma análise estática do código e dos requisitos. O histórico registra execuções passadas. Para saber o estado atual, use a verificação quando disponível.
 
-Use **Editar script → Operações disponíveis** para escolher o protocolo. **Script tradicional** instala sem argumentos. **Script com operações padronizadas** inclui a instalação com `--install` e permite selecionar `--check` para verificar e `--uninstall` para solicitar a remoção. Escolha apenas as operações que o código implementa. O pré-prompt padrão e o gerador Flatpak seguem essa convenção e também oferecem `--help` no próprio script.
+No editor, **O que este script deve fazer?** oferece **Só instalar** ou **Multifuncional · instalação e remoção**. No modo multifuncional, **Protocolo e declaração da revisão** oferece as opções de **Verificação com --check** e **Desinstalação com --uninstall**. Marque apenas o que o Bash implementa. Ao pedir ajuda à IA, as mesmas escolhas aparecem no pedido e as opções ficam em **Detalhes do protocolo**. O pedido multifuncional também solicita ajuda com `--help`. Um novo script começa com as opções de verificação e remoção marcadas. Confira se elas fazem sentido para o seu caso.
 
-1. Salve a versão. Se preparou as opções no rascunho, elas aparecem no editor da versão salva para a etapa seguinte.
-2. Use **Declarar capacidades**. A declaração é vinculada ao ID e ao SHA-256 da revisão salva. Alterá-la revoga a conferência anterior.
-3. Use **Conferir capacidades** pelo editor ou pelos detalhes do script. Confira nome, revisão, hash, argumentos e Bash integral. Marque a conferência e confirme explicitamente. A declaração descreve um comportamento esperado. O Bash pode ignorar os argumentos, alterar arquivos ou acessar a rede.
+1. Salve a versão. A escolha feita no rascunho orienta o pedido e a declaração.
+2. Use **Declarar capacidades** para registrar as operações daquela revisão salva.
+3. Abra **Conferir capacidades** e leia o Bash integral com os argumentos indicados. Confirme a declaração se o código respeitar as operações. Alterar a declaração exige nova conferência. Cada execução também pede autorização própria.
 
-Em **Scripts → Detalhes do script**, escolha **Instalar**, **Verificar instalação** ou **Desinstalar**, conforme as opções conferidas localmente. **Revisar operação** abre um plano com a operação, os argumentos efetivos e o destino. Mesmo com capacidades conferidas, autorize cada execução separadamente. Enquanto uma declaração aguarda conferência, fica disponível a instalação tradicional. Grupos e lotes usam apenas a instalação sem argumentos.
-
-**Arquivar** retira o script da biblioteca ativa e dos grupos. O aplicativo continua no destino. **Desinstalar** solicita a remoção no destino e mantém o script na biblioteca. O histórico registra operação, resultado e saída do Bash. O sucesso de uma execução passada não certifica o estado atual da instalação.
-
-O script Flatpak atua sobre a referência exata da instalação de usuário no **Ambiente atual**. A verificação informa se encontrou a referência apenas no sistema. A remoção requer o registro privado da implantação criada pelo script, em `$XDG_STATE_HOME/installapps-flatpak-v1` (por padrão `~/.local/state/installapps-flatpak-v1`). Ela preserva aplicações preexistentes, a instalação do sistema e os dados pessoais. Sem um registro correspondente, após uma troca da implantação ou quando há runtimes Flatpak de usuário em fim de vida, a remoção recusa prosseguir. Isso evita também a limpeza automática de runtimes que o Flatpak pode fazer nessa condição.
+O rascunho Flatpak gerado pelo InstallApps prevê instalação, verificação e remoção de usuário para a referência escolhida. A remoção preserva instalações anteriores e dados pessoais. Ela exige o registro privado da implantação feita pelo script, em `$XDG_STATE_HOME/installapps-flatpak-v1` (por padrão `~/.local/state/installapps-flatpak-v1`). Ela para se a implantação já não corresponder ao registro ou se o Flatpak puder limpar automaticamente runtimes de usuário em fim de vida.
 
 ## Navegar pela biblioteca
 
@@ -82,7 +75,7 @@ Em **Preferências**, use as setas para experimentar Grafite, Papel ou Oceano. *
 ## Reutilizar o trabalho
 
 - **Versões** — Altere a mensagem e salve de novo. Em **Detalhes do script → Versões**, compare as revisões. Restaurar abre uma cópia editável. Salvar cria uma revisão tradicional e mantém as anteriores. Para oferecer operações adicionais na revisão restaurada, declare e confira as capacidades novamente.
-- **Grupos** — Marque scripts e use **Adicionar a grupo**. Em **Grupos**, ordene os itens com **Alt+↑** e **Alt+↓**. Se combinar grupos que repetem um script, vale a primeira ocorrência. Confira a fila antes de autorizar.
+- **Grupos** — Crie um grupo **Desenvolvimento** para reunir, por exemplo, um editor, um terminal e as ferramentas do projeto. Em **Scripts**, marque os scripts que você já testou e use **Adicionar a grupo**. Em **Grupos**, ajuste a ordem com **Editar ordem** e **Alt+↑** ou **Alt+↓**. Selecione um ou mais grupos e use **Revisar instalação** para conferir toda a fila e os destinos antes de autorizar. Se o mesmo script aparecer em dois grupos, vale a primeira ocorrência.
 - **Perfis e arquivos** — Use **Exportar perfil ativo** e um nome novo terminado em `.installapps.json`. Na outra máquina, use **Importar**, confira a origem e o hash e escolha **Importar como novo perfil**. Revise os comandos antes de executá-los. O hash ajuda a detectar mudanças nos dados, mas não identifica o autor.
 
 A cópia é texto sem criptografia e pode incluir segredos escritos no código ou nos campos livres. Ela leva versões e grupos, deixando de fora os logs de execução, o contexto local e os vínculos de caixas. Configure novamente o destino na máquina de chegada. Declarações importadas ficam aguardando conferência local nos detalhes dos scripts. Não há sincronização automática.
@@ -91,7 +84,7 @@ A cópia é texto sem criptografia e pode incluir segredos escritos no código o
 
 **Ambiente atual** acompanha o aplicativo. Se você abriu o InstallApps dentro de uma caixa de desenvolvimento, este é o ambiente atual. Se abrir a instalação nativa no Bazzite, o mesmo destino passa a apontar para o sistema principal. Revise os comandos ao mudar de ambiente.
 
-**Distrobox** permite trabalhar com ferramentas de outra distribuição dentro de um contêiner, também chamado de caixa. Use o InstallApps no sistema principal, fora de contêiner, e confira os [requisitos de execução e criação](installation.md#dados-e-destinos). A caixa pode acessar sua pasta pessoal e outros recursos do sistema.
+**Distrobox** permite trabalhar com ferramentas de outra distribuição dentro de um contêiner, também chamado de caixa. Use o InstallApps no sistema principal, fora de contêiner, e confira os [requisitos de execução e criação](installation.md#dados-e-destinos). Ela ajuda a separar dependências. Por exemplo, uma ferramenta de linha de comando pode usar os pacotes do Ubuntu dentro da caixa, enquanto seus aplicativos Flatpak continuam no Bazzite. A caixa pode compartilhar a pasta pessoal e outros recursos do sistema. Revise o script com esse acesso em mente.
 
 - Para usar uma caixa existente, abra **Minha máquina → Buscar caixas locais**, escolha a preferida e salve a preferência. Ela atende aos scripts com destino Distrobox sem vínculo individual.
 - Para fixar uma caixa em um script, use **Escolher caixa exclusiva** no editor. **Usar preferida** remove o vínculo ao salvar. Alterar apenas o vínculo mantém a versão do código.
@@ -103,20 +96,47 @@ Se já tiver o digest publicado pelo fornecedor para sua arquitetura, use **Inse
 
 Em **F1**, abra **Buscar distribuição e versão** para consultar a verificação e a entrada manual.
 
-A caixa nova fica parada. Inicialize-a manualmente com [distrobox enter](https://distrobox.it/usage/distrobox-enter/) e mantenha-a ativa para verificar e executar. Use **Usar ambiente escolhido** no editor para conferir a distribuição e a arquitetura. Em caso de falha, veja o [diagnóstico](troubleshooting.md).
+A caixa nova fica parada. No terminal do sistema principal, entre nela com `distrobox enter NOME_DA_CAIXA` e mantenha-a ativa para verificar e executar. O InstallApps não inicia caixas nem exporta atalhos de aplicativos. Para um aplicativo gráfico, confira a integração e a abertura pelo menu separadamente. [Comando distrobox enter](https://distrobox.it/usage/distrobox-enter/)
+
+Use **Usar ambiente escolhido** no editor para conferir a distribuição e a arquitetura. Em caso de falha, veja o [diagnóstico](troubleshooting.md).
+
+## Como pedir ajuda à IA
+
+Em **Agentes**, cadastre o chat que vai usar. No editor, abra **Pedir à IA**. Você pode começar com “Instale” e explicar como vai saber se deu certo.
+
+> Instale um cliente de YouTube no Bazzite para usar na TV. Quero abrir em tela cheia, escolher vídeos, pausar e voltar usando apenas o controle, sem mouse nem teclado. Dê preferência a um Flatpak de usuário. Se a navegação com controle depender de configuração adicional, explique o que falta antes de gerar o script.
+
+Antes de aceitar uma sugestão, confira qual cliente a IA escolheu. Depois de instalar, teste a navegação com o controle. Um script concluído com sucesso só informa o resultado dos comandos.
+
+Se estiver usando uma caixa, informe o destino de forma precisa. Por exemplo, “Instalar o editor na Distrobox Ubuntu 24.04. Verificar primeiro se as ferramentas de que ele precisa estão disponíveis dentro da caixa.” Separar as dependências pode facilitar o diagnóstico. Uma ferramenta instalada no Bazzite pode faltar dentro da caixa.
+
+Se quiser remover o aplicativo mais tarde com o mesmo script, escolha **Multifuncional · instalação e remoção** no pedido. Depois, [declare e confira as operações na versão salva](#operações-dos-novos-scripts).
+
+### Se a IA sugerir um projeto no Git
+
+1. Comece pelo site ou pela documentação oficial do aplicativo e siga o link para o repositório. Confira a organização ou conta mantenedora. Um nome parecido pode indicar uma cópia mantida por terceiros.
+2. Confira qual release e qual arquivo o script baixa. Quando o projeto oferecer assinatura ou uma soma publicada por um canal que você já confia, compare antes de executar. Confira a autoria pelo canal oficial. O nome da tag e a soma distribuída junto do arquivo são insuficientes para isso.
+3. Abra o código indicado e confira o que o script baixa, executa e modifica. Se a origem ficar incerta, peça a referência ou procure outra fonte. As indicações da IA precisam dessa conferência.
+
+### Se algo der errado
+
+1. Em **Resultado** ou em **Histórico → Abrir execução**, abra o passo que falhou. Confira a operação, o destino e as mudanças já feitas.
+2. Use **Pedir correção à IA**, disponível para falhas ou estouro de tempo. Em **Saída registrada**, selecione só as linhas necessárias e clique em **Usar trecho selecionado**. Você também pode digitar o trecho. Edite **Trecho do erro para compartilhar**, retire segredos e caminhos pessoais e mantenha o texto em até 3.000 bytes.
+3. Clique em **Vincular revisão e preparar pedido**. O InstallApps tenta usar a revisão que produziu a saída. Se precisar escolhê-la, confira o script e a versão. Por exemplo, acrescente ao pedido “O download parou com `curl: command not found` na caixa Ubuntu 24.04. Confira a dependência e preserve os arquivos já criados.”
+4. [Confira o pedido completo](#agentes-e-privacidade), compare a proposta com o código antes de usar no editor e salve uma nova versão. Revise e autorize um novo plano. Se resolver o problema, mantenha essa versão para o próximo uso.
 
 ## Agentes e privacidade
 
-Em **Minha máquina**, você pode deixar o cadastro vazio, digitar informações ou escolher categorias em **Detectar neste computador**. Compare a prévia com os valores atuais, aplique ao formulário e use **Salvar neste computador** se quiser guardá-los. A detecção é local. Apagar o contexto remove também as preferências de caixa e os vínculos individuais. Textos já incorporados a versões ou copiados anteriormente permanecem.
+Em **Minha máquina**, o **Nível técnico** descreve sua familiaridade. Se você salvar o contexto com **Salvar neste computador**, ele fica neste perfil e só entra no pedido se você o selecionar. O cadastro é opcional. Você pode digitar informações ou escolher categorias em **Detectar neste computador**. Compare a prévia com os valores atuais e aplique ao formulário antes de salvar. A detecção é local. Apagar o contexto remove também as preferências de caixa e os vínculos individuais. Textos já incorporados a versões ou copiados anteriormente permanecem.
 
-Para experimentar a IA, cadastre um agente em **Agentes** e abra **Pedir à IA** no editor.
+Ao abrir **Pedir à IA**, confira o que vai sair do aplicativo.
 
-1. **Pedido** — Escreva o objetivo e escolha o destino. O pedido pode incluir suas instruções, o pré-prompt do perfil e o código Bash da versão de base.
-2. **Compartilhamento** — A seleção começa vazia. Você decide se inclui sistema, arquitetura, hardware, espaço livre, ambiente gráfico, gerenciadores, preferências, experiência e destino. Distribuição, versão, arquitetura, gerenciadores e ferramentas do ambiente de instalação são consultados temporariamente. Para omitir esses campos, escolha **Continuar sem dados**. Desligar o pré-prompt também exclui os campos automáticos.
+1. **Pedido** — Escreva o objetivo e escolha o destino. Escolha **Nível da resposta** (**Resumida**, **Guiada** ou **Técnica**) conforme o detalhe que você quer receber. O padrão é **Guiada**. O nível da resposta, a escolha do destino no pedido, o uso e a edição do pré-prompt nessa tela valem só para esse pedido. Se você usar a proposta, o destino vai para o rascunho e pode ser salvo com ele. O protocolo escolhido fica também no rascunho. O pedido pode incluir o objetivo, o pré-prompt e o Bash da versão de base.
+2. **Compartilhamento** — A seleção começa vazia. Você decide se inclui sistema, arquitetura, hardware, espaço livre, ambiente gráfico, gerenciadores, preferências, experiência e destino. Distribuição, versão, arquitetura, gerenciadores e ferramentas do ambiente de instalação são consultados para esse pedido. A seleção de compartilhamento também é temporária. O nome da caixa fica no computador. Para omitir esses campos, escolha **Continuar sem dados**. Desligar o pré-prompt também exclui os campos automáticos.
 3. **Conferência** — Leia o texto integral, inclusive o código e o objetivo, antes de copiar ou enviar. Retire dados pessoais e segredos. Se mudar o destino ou os dados, confira a nova prévia.
 4. **Proposta** — Compare as diferenças e edite o código. **Usar no editor** transfere a proposta e o destino para o rascunho. Salvar e executar continuam sendo decisões separadas.
 
-Se precisar cadastrar outro agente, use **Gerenciar agentes** no editor e volte ao rascunho. Perfis novos recebem o pré-prompt padrão atualizado. Perfis existentes conservam o texto salvo.
+Se precisar de outro agente, use **Cadastrar agente** no pedido ou **Gerenciar agentes** no editor. Perfis novos recebem o pré-prompt padrão atualizado. Perfis existentes conservam o texto salvo.
 
 No modo **Manual**, a cópia pode ficar no histórico da área de transferência e o serviço em que você colar o texto aplicará suas próprias regras. No modo **Ollama**, o aplicativo se conecta a `127.0.0.1:11434` e exige o nome exato de um modelo já instalado. Não baixa modelos. A conexão local não comprova processamento offline. O envio automático recusa o bloco de dados selecionados. Refaça o pedido sem esses dados.
 

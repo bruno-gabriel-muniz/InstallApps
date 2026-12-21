@@ -1,5 +1,7 @@
 # Diagnóstico da versão alpha
 
+Primeiro, veja onde ocorreu o problema. Se o programa abriu, mas um comando falhou, procure o passo em [Histórico](#a-execução-falhou-ou-foi-interrompida). Se a busca está vazia, confira o [catálogo](#o-catálogo-flatpak-está-indisponível).
+
 ## O aplicativo não abre ou abre outra versão
 
 No sistema principal, execute `./install.sh --check` com os mesmos
@@ -15,7 +17,7 @@ precisar compartilhar os resultados. [Compatibilidade](installation.md#requisito
 
 ## O catálogo Flatpak está indisponível
 
-Atualize o catálogo explicitamente em **Explorar** quando houver rede.
+Abra o InstallApps no sistema em que usa o Flatpak. Em **Explorar**, limpe os filtros e escolha **Atualizar catálogo** com acesso à rede. Tente buscar pelo ID, como `com.visualstudio.code`. Se ainda não aparecer, confira se o remoto é da sua conta. Um resultado no terminal pode vir do catálogo do sistema.
 A pesquisa usa o índice local sem conectar aos remotos. Catálogo válido
 vazio, pesquisa sem correspondências, AppStream ausente e metadados
 rejeitados têm causas diferentes.
@@ -60,7 +62,7 @@ No Bazzite, evite alterações na base imutável. Para aplicativos de usuário, 
 
 ## A execução falhou ou foi interrompida
 
-Em **Histórico**, confira o último passo iniciado, o destino e a saída. Os passos seguintes podem ter sido ignorados. Verifique o que mudou antes de executar novamente. O histórico não comprova que um aplicativo continua instalado. Uma nova revisão usa as versões atuais dos scripts ativos.
+Antes de tentar de novo, [veja como pedir uma correção à IA](getting-started.md#se-algo-der-errado). Em **Histórico**, confira o último passo iniciado, o destino e a saída. Os passos seguintes podem ter sido ignorados. Verifique o que mudou antes de executar novamente. O histórico registra a versão usada naquela execução. Se houve falha ou estouro de tempo, o passo oferece [Pedir correção à IA](getting-started.md#se-algo-der-errado). Antes de autorizar uma nova execução, confira a versão e o destino no plano.
 
 ## O pedido à IA não pode ser enviado
 

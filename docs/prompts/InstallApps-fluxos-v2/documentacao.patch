@@ -1,0 +1,404 @@
+diff --git a/README.md b/README.md
+index 17e4aef..2b74984 100644
+--- a/README.md
++++ b/README.md
+@@ -1,10 +1,10 @@
+ # InstallApps
+ 
+-**Guarde os comandos que montam seu ambiente Linux e revise cada passo antes de executá-los de novo.**
++**Instale seus aplicativos no Linux e guarde o que funcionou para a próxima vez.**
+ 
+-Quando precisei reinstalar o Linux, tive de reconstruir meu ambiente de trabalho. Uso Bazzite e Distrobox, e uma parte importante desse processo é lembrar quais comandos usar para cada aplicativo e em qual ambiente eles devem rodar.
++Quando reinstalei o Bazzite, precisei redescobrir quais comandos tinham funcionado, onde eu os tinha executado e como havia resolvido cada erro. Criei o InstallApps para poder repetir esse trabalho sem começar do zero.
+ 
+-Criei o InstallApps para organizar esse trabalho. Ele reúne scripts Bash, pequenos arquivos com comandos de terminal, em uma biblioteca com histórico de versões. Posso ajustar uma instalação hoje e, na próxima vez, conferir o que mudou antes de repetir o processo.
++Pense no YouTube. Se quero assistir na TV, sentado no sofá, faz diferença conseguir escolher um vídeo com o controle. Um aplicativo que abre o site e exige mouse pode até instalar sem erro e ainda assim não resolver o meu problema.
+ 
+ **Versão 0.1.0-alpha.1** · [Instalar](docs/user/installation.md) · [Atualizar ou recuperar](docs/user/update.md) · [Primeiros passos](docs/user/getting-started.md) · [Requisitos e compatibilidade](docs/user/installation.md#requisitos-e-compatibilidade)
+ 
+@@ -12,30 +12,27 @@ Criei o InstallApps para organizar esse trabalho. Ele reúne scripts Bash, peque
+ 
+ *Interface real do InstallApps em um teste com duas Distroboxes simuladas. À esquerda, a ordem dos scripts. À direita, o destino e o código do passo selecionado.*
+ 
+-## O que dá para fazer na alpha
++## Qual caminho faz sentido para você?
+ 
+-- **Organizar scripts por perfil.** Separe, por exemplo, os aplicativos de trabalho dos que você está testando. Em [Explorar](docs/user/getting-started.md#explorar-aplicativos), busque aplicativos Flatpak e scripts salvos. Você pode preparar um rascunho Flatpak, revisar um script da biblioteca, escrever outro ou pedir ajuda à IA. Em Scripts, filtre por compatibilidade.
+-- **Comparar versões.** Se mudou os comandos de instalação de um editor de texto, abra o histórico do script para ver a diferença. Você pode recuperar uma versão anterior e editá-la sem perder as demais.
+-- **Montar grupos.** Reúna o editor, o terminal e outras ferramentas em um grupo chamado *Desenvolvimento*. Ajuste a ordem e revise a fila. Se dois grupos incluírem o mesmo script, só a primeira ocorrência entra no plano.
+-- **Instalar, verificar e desinstalar.** Declare as operações de um script e confira o Bash da revisão salva para disponibilizar as opções na biblioteca. Cada execução tem plano e autorização próprios. [Operações dos scripts](docs/user/getting-started.md#operações-dos-novos-scripts)
+-- **Conferir o que aconteceu.** O histórico de execuções mostra a operação, a versão usada, o destino e a saída de cada passo. Isso ajuda a investigar uma falha, mas não comprova que o aplicativo continua instalado.
+-- **Levar a biblioteca para outra máquina.** Exporte o perfil e importe uma cópia independente. O arquivo contém texto legível. Confira se há segredos nos scripts antes de compartilhá-lo. Os logs e os vínculos locais com caixas ficam de fora.
++- **Já sabe qual aplicativo quer?** Em [Explorar](docs/user/getting-started.md#explorar-aplicativos), procure o nome e confira se a opção atende ao seu uso. Quando há um Flatpak compatível, o InstallApps prepara os comandos para a sua conta. Você confere, salva e autoriza a instalação. Dá para fazer isso sem IA.
++- **Precisa adaptar a instalação?** Use [Pedir à IA](docs/user/getting-started.md#como-pedir-ajuda-à-ia). Descreva como pretende usar o programa e onde ele vai rodar. Confira o Bash que a IA sugerir. Se algo falhar, selecione o trecho relevante da saída, retire dados privados e peça uma correção. Compare as mudanças antes de tentar de novo.
++- **Já tem um script que funciona?** Salve uma versão e junte seus aplicativos em um grupo. Na próxima instalação, confira a ordem e o destino de cada um.
+ 
+-Para experimentar, siga o [exemplo que só imprime uma mensagem](docs/user/getting-started.md#salvar-o-primeiro-script). Você pode escrever, salvar e executar o script sem configurar IA.
++Para aprender os controles sem instalar nada, [rode um exemplo que só imprime uma mensagem](docs/user/getting-started.md#salvar-o-primeiro-script).
+ 
+-## Onde os comandos rodam
++## Onde instalar?
+ 
+-**Ambiente atual** é onde o InstallApps foi aberto. Se você iniciou o programa dentro de um contêiner de desenvolvimento, os comandos também rodam ali. Para usar o sistema principal como destino direto, abra a instalação nativa.
++Para um Flatpak de usuário no Bazzite, abra o InstallApps no próprio Bazzite e escolha **Ambiente atual**. Se uma ferramenta exige bibliotecas diferentes das que você já usa, uma [Distrobox](docs/user/getting-started.md#escolher-onde-executar) pode ajudar. Uma caixa separada permite testar a correção de uma dependência sem trocar os pacotes das outras caixas.
+ 
+-A integração experimental com **Distrobox** permite usar uma caixa, um contêiner com ferramentas de outra distribuição Linux. Você pode escolher uma caixa preferida para o perfil ou vincular uma caixa específica a um script. Você pode verificar a imagem para a arquitetura local ou informar um digest. A criação exige autorização separada e deixa a caixa parada. Veja [como escolher e preparar o destino](docs/user/getting-started.md#escolher-onde-executar).
++**Confira o destino e o código antes de executar.** Uma caixa pode compartilhar sua pasta pessoal. Um script pode alterar arquivos e acessar a rede. Interrompê-lo deixa as mudanças já realizadas.
+ 
+-> **Antes de executar**, confira o código inteiro e o destino de cada passo. Scripts podem alterar arquivos e acessar a rede. Uma caixa pode compartilhar sua pasta pessoal. O InstallApps não desfaz alterações, mesmo se você interromper a execução.
++## O que fica guardado?
+ 
+-## Ajuda opcional de IA
++A biblioteca guarda as versões do código. O histórico mostra o que aconteceu em cada execução. Em [Scripts](docs/user/getting-started.md#operações-dos-novos-scripts), você também pode verificar a instalação ou desinstalar quando a versão oferece essas operações e você já conferiu o código. Para levar seus grupos e versões a outra máquina, [exporte o perfil](docs/user/getting-started.md#reutilizar-o-trabalho).
+ 
+-No [editor Bash](docs/assets/editor-bash.webp), use **Pedir à IA** para preparar uma solicitação. Você escolhe quais dados incluir e confere o texto antes de copiá-lo para um chat ou de usar a integração experimental com Ollama. O envio automático ao Ollama recusa o bloco de dados da máquina. [Veja o que pode ser compartilhado](docs/user/getting-started.md#agentes-e-privacidade).
++## Preciso conectar uma IA?
+ 
+-Uma proposta pode ser comparada e editada. Aceitá-la leva o código ao rascunho. Salvar uma versão e autorizar a execução são etapas separadas. Essa revisão também vale para scripts importados.
++Você pode escrever o Bash ou copiar o pedido para o chat que preferir. Também existe uma integração experimental com Ollama. [Escolha o que compartilhar](docs/user/getting-started.md#agentes-e-privacidade) e confira o texto antes de enviá-lo. A proposta volta ao editor para você decidir o que aproveitar.
+ 
+ ## Limites e próximos testes
+ 
+@@ -128,6 +125,8 @@ execução tem autorização própria. [Ciclo de vida v1.4](docs/development/con
+ 
+ ## Como o projeto é desenvolvido
+ 
++Para acompanhar uma tarefa longa, divido o trabalho em etapas e registro onde parei. Quando retomo, o Codex confere os arquivos e os commits envolvidos. Isso permite começar pela próxima ação sem precisar reenviar a conversa inteira. Se a tarefa envolve interface e regras de execução, defino primeiro o que cada parte precisa receber e devolver.
++
+ O InstallApps também é meu experimento pessoal de desenvolvimento assistido por IA. Uso o ChatGPT para explorar o desenho da aplicação e planejar mudanças. Participo das decisões de [arquitetura](docs/development/architecture.md), defino com essa ajuda os [contratos entre as partes do programa](docs/development/contracts.md) e aprovo as mudanças nesses contratos.
+ 
+ Uso o Codex para implementar e testar. Quando o trabalho é dividido entre agentes, o coordenador integra as mudanças, o agente **GUI** cuida da interface GTK e o **Backend** trabalha no núcleo e na infraestrutura. O [histórico dos prompts](docs/prompts/README.md) reúne pedidos originais, especificações, decisões posteriores e commits.
+diff --git a/docs/README.md b/docs/README.md
+index be43688..5c1ea47 100644
+--- a/docs/README.md
++++ b/docs/README.md
+@@ -1,5 +1,7 @@
+ # Documentação do InstallApps
+ 
++Para montar seu ambiente, escolha um aplicativo em [Explorar](user/getting-started.md#explorar-aplicativos). Se precisar adaptar os comandos, veja [um pedido para usar o YouTube com controle](user/getting-started.md#como-pedir-ajuda-à-ia) e [como corrigir um erro](user/getting-started.md#se-algo-der-errado).
++
+ ## Usar o aplicativo
+ 
+ | Quero… | Onde começar |
+diff --git a/docs/development/architecture.md b/docs/development/architecture.md
+index 807c5fb..f5a5ada 100644
+--- a/docs/development/architecture.md
++++ b/docs/development/architecture.md
+@@ -1,5 +1,7 @@
+ # Arquitetura
+ 
++Imagine que você abriu a revisão e, antes de confirmar, trocou a caixa de destino. Quem impede o comando de rodar no lugar errado? Acompanhe abaixo o caminho da escolha na tela até a última verificação do Core.
++
+ A interface reúne scripts em um plano que o usuário pode revisar. O núcleo decide se a versão, o destino e a autorização ainda valem no momento de executar. As operações de disco, rede e processos ficam nos adaptadores.
+ 
+ ```mermaid
+diff --git a/docs/development/contracts-v1.4.md b/docs/development/contracts-v1.4.md
+index 6c56b97..67776cd 100644
+--- a/docs/development/contracts-v1.4.md
++++ b/docs/development/contracts-v1.4.md
+@@ -1,5 +1,7 @@
+ # Contratos v1.4 · Ciclo de vida de scripts
+ 
++Há duas decisões diferentes. Primeiro, a pessoa confere o que aquela versão do script sabe fazer. Depois, escolhe se autoriza uma execução concreta. Mudar a versão exige uma nova conferência.
++
+ Bruno aprovou o [modelo conceitual v1.4](contracts-v1.4-proposal.md) para a implementação a partir de `cb68403`. O [diff público completo](contracts-v1.4.patch) registra as alterações em relação a esse commit.
+ 
+ ## Declaração e confirmação
+diff --git a/docs/development/contracts-v1.5-proposal.md b/docs/development/contracts-v1.5-proposal.md
+index 16b9427..ab17f8b 100644
+--- a/docs/development/contracts-v1.5-proposal.md
++++ b/docs/development/contracts-v1.5-proposal.md
+@@ -4,6 +4,17 @@ Os contratos aprovados continuam em v1.4. A proposta precisa de
+ revisão e aprovação antes de alterar trait, tipo, enum ou contrato de
+ persistência público. [Ciclo de vida v1.4](contracts-v1.4.md)
+ 
++## O que a pessoa quer atualizar?
++
++| Escolha | Resultado esperado | Situação |
++|---|---|---|
++| Atualizar catálogo | Renovar os resultados da busca | Já existe. Diagnóstico por origem em análise |
++| Verificar atualizações de um aplicativo | Descobrir se está ausente, em dia ou se há versão nova | Proposta independente de verificar a instalação |
++| Atualizar um aplicativo | Revisar e aplicar a versão escolhida no destino do script | Exige ampliar o protocolo de scripts |
++| Atualizar o InstallApps | Conferir a versão e escolher **Atualizar e reiniciar** | Proposta para a instalação gerenciada |
++
++Cada linha pode evoluir separadamente. Ao atualizar o próprio programa, a pessoa precisa saber o que muda, se deve salvar algo e como voltar em caso de falha. A verificação de assinatura, a trava e a troca de arquivos ficam a cargo do programa. Os detalhes técnicos abaixo descrevem a implementação em estudo.
++
+ ## Diagnóstico e origens do catálogo
+ 
+ Em v1.4, `apps(profile, Local, cancel)` pode retornar `Ready` com dados
+diff --git a/docs/development/contracts.md b/docs/development/contracts.md
+index 5efc6ea..a0b7ba0 100644
+--- a/docs/development/contracts.md
++++ b/docs/development/contracts.md
+@@ -1,5 +1,7 @@
+ # Contratos públicos e integração com a GUI
+ 
++Ao ligar um botão da interface a uma operação, comece pela fachada. Descubra quais dados precisam estar salvos e o que deve ser conferido de novo quando a resposta chegar. Os identificadores como S03 apontam para [telas da interface](interfaces.md).
++
+ O [contrato aprovado](../../core/src/contracts.rs) e a [referência do consumidor](../../core/tests/approved.txt) incluem o [ciclo de vida de scripts v1.4](contracts-v1.4.md) e as extensões v1.3 integradas à GUI v0.3.
+ 
+ A [proposta v1.3](contracts-v1.3-proposal.md) registra as decisões que levaram ao [pacote aprovado](../prompts/contratos-v1.3/CODEX.md).
+diff --git a/docs/development/distribution.md b/docs/development/distribution.md
+index a6b9ac4..4dca6e6 100644
+--- a/docs/development/distribution.md
++++ b/docs/development/distribution.md
+@@ -1,5 +1,7 @@
+ # Distribuição Linux
+ 
++Para instalar na sua máquina, use o [guia de instalação](../user/installation.md). Esta página explica como preparar os arquivos que outra pessoa vai receber e como conferir sua origem.
++
+ O pacote nativo usa as bibliotecas do sistema. O AppImage x86_64
+ experimental contém o executável, os recursos desktop e o runtime Type 2
+ do projeto AppImage. Nesta primeira embalagem o GTK, GLib/GIO, libflatpak,
+diff --git a/docs/development/gallery.md b/docs/development/gallery.md
+index 0c8a0b1..b77e8a0 100644
+--- a/docs/development/gallery.md
++++ b/docs/development/gallery.md
+@@ -1,5 +1,7 @@
+ # Galeria local da GUI
+ 
++Para conferir uma mudança de interface, encontre o percurso afetado e reproduza as capturas localmente. Use os registros antigos para comparar versões.
++
+ A GUI v0.3 amplia a interface da v0.2. A versão do executável continua sendo 0.1.0-alpha.1. As capturas do percurso original mostram o aplicativo GTK instalado a partir do pacote Linux x86_64 em uma sessão Xvfb com perfis temporários. Os exemplos usam comandos inofensivos e um servidor HTTP de teste.
+ 
+ ## Comparação com os quatro SVGs da v0.3
+diff --git a/docs/development/interfaces.md b/docs/development/interfaces.md
+index 904b47c..ed809a1 100644
+--- a/docs/development/interfaces.md
++++ b/docs/development/interfaces.md
+@@ -1,5 +1,7 @@
+ # Interface GTK
+ 
++Para acompanhar o que acontece ao clicar em um botão, identifique a tela, veja o que acontece ao cancelar e confira para onde volta o foco. Para aprender a usar o aplicativo, comece pelos [primeiros passos](../user/getting-started.md).
++
+ A GUI v0.4 integra o [ciclo de vida v1.4](contracts-v1.4.md) às [ações persistentes da v0.3](../prompts/gui-v0.3/CODEX.md). Os códigos S identificam telas e os códigos D identificam diálogos. Consulte as [medidas e capturas](gallery.md) e a [integração com os contratos](contracts.md).
+ 
+ ## Jornadas GTK
+diff --git a/docs/development/testing.md b/docs/development/testing.md
+index 1c8dbb3..28ab444 100644
+--- a/docs/development/testing.md
++++ b/docs/development/testing.md
+@@ -1,5 +1,7 @@
+ # Desenvolvimento e testes
+ 
++Para validar uma mudança, comece pelo teste que reproduz o comportamento. Depois confira as jornadas afetadas e a [cobertura](#cobertura). Os relatórios datados registram o que foi medido em cada revisão.
++
+ ## Preparar os testes
+ 
+ Comece pelo [ambiente de compilação](../user/installation.md#1-compilar-na-dev-box). Use Rust estável, o `Cargo.lock` do projeto e um usuário comum. Execute os comandos na raiz. Se a sua cópia já contém a instalação local de Rust em `.tools`, use `source .tools/env` para essa sessão.
+diff --git a/docs/user/getting-started.md b/docs/user/getting-started.md
+index 5f402d1..13a8621 100644
+--- a/docs/user/getting-started.md
++++ b/docs/user/getting-started.md
+@@ -1,6 +1,6 @@
+ # Primeiros passos
+ 
+-Vamos salvar uma versão, conferir o comando que será executado e encontrar a saída no histórico. O exemplo só imprime uma mensagem. Você pode fazer todo o percurso sem IA, Distrobox ou acesso à rede.
++Se você quer instalar algo agora, comece por [Explorar](#explorar-aplicativos). Para uma instalação sob medida, veja [como pedir ajuda à IA](#como-pedir-ajuda-à-ia). Se prefere aprender sem mexer no sistema, siga o exemplo abaixo. Ele só escreve uma mensagem e funciona sem rede.
+ 
+ ## Criar um perfil
+ 
+@@ -38,6 +38,10 @@ Em uma janela estreita, **Ctrl+Shift+P** alterna entre o formulário e o painel
+ 
+ ## Explorar aplicativos
+ 
++**Exemplo com o VS Code.** Procure por `Visual Studio Code`, confira o ID do pacote e escolha **Flatpak de usuário** se ele estiver disponível. Use **Preparar instalação**, confira o código, salve e revise a instalação. Se a busca só mostrar seus scripts, veja [como conferir o catálogo](troubleshooting.md#o-catálogo-flatpak-está-indisponível). Atualizar o catálogo renova a lista de opções. Os programas instalados continuam como estão.
++
++Para gerenciar um script salvo, selecione o resultado da biblioteca e procure **Gerenciar script**.
++
+ Abra **Explorar** com **Alt+8**. Digite parte do nome, descrição ou ID para buscar no catálogo Flatpak local e na biblioteca do perfil. A busca é incremental, funciona sem rede e ignora acentos. Use os filtros de origem e disponibilidade. A lista distingue aplicativos encontrados, alternativas e scripts da biblioteca. Com **Ctrl+F**, volte à busca. Use as setas e **Enter** para abrir os detalhes. **Esc** fecha a ficha e depois limpa a pesquisa.
+ 
+ **Atualizar catálogo** consulta os remotos Flatpak de usuário elegíveis. Você pode cancelar a consulta e tentar novamente. A tela mostra a idade dos metadados e indica quando estão desatualizados. Se a atualização estiver indisponível, use o índice local que ainda estiver válido. A busca na biblioteca continua disponível mesmo sem Flatpak ou metadados.
+@@ -105,11 +109,34 @@ Em **F1**, abra **Buscar distribuição e versão** para consultar a verificaç
+ 
+ A caixa nova fica parada. Inicialize-a manualmente com [distrobox enter](https://distrobox.it/usage/distrobox-enter/) e mantenha-a ativa para verificar e executar. Use **Usar ambiente escolhido** no editor para conferir a distribuição e a arquitetura. Em caso de falha, veja o [diagnóstico](troubleshooting.md).
+ 
++## Como pedir ajuda à IA
++
++Em **Agentes**, cadastre o chat que vai usar. No editor, abra **Pedir à IA**. Comece com um verbo no imperativo, como “Instale”, ou no infinitivo, como “Instalar”. É uma dica de escrita que funcionou nos meus testes. O que mais ajuda é explicar como você vai saber se deu certo.
++
++> Instale um cliente de YouTube no Bazzite para usar na TV. Quero abrir em tela cheia, escolher vídeos, pausar e voltar usando apenas o controle, sem mouse nem teclado. Dê preferência a um Flatpak de usuário. Se a navegação com controle depender de configuração adicional, explique o que falta antes de gerar o script.
++
++Antes de aceitar uma sugestão, confira qual cliente a IA escolheu. Depois de instalar, teste a navegação com o controle. Um script concluído com sucesso só informa o resultado dos comandos.
++
++Se estiver usando uma caixa, informe o destino de forma precisa. Por exemplo, “Instalar o editor na Distrobox Ubuntu 24.04. Verificar primeiro se as ferramentas de que ele precisa estão disponíveis dentro da caixa.” Separar as dependências pode facilitar o diagnóstico. Uma ferramenta instalada no Bazzite pode faltar dentro da caixa.
++
++**Quer usar o mesmo script para remover o aplicativo depois?** Confira o pedido completo. Se preciso, acrescente “Implemente instalação sem argumentos ou com `--install`, verificação com `--check` e remoção com `--uninstall`. Preserve meus dados e o que já existia.” Depois, [confira as operações da versão salva](#operações-dos-novos-scripts). Verificar a instalação e procurar uma versão mais recente são perguntas diferentes.
++
++### Se a IA sugerir um projeto no Git
++
++Procure o link do repositório no site oficial do projeto. Confira quem mantém o código e qual versão foi indicada. Um nome familiar pode levar a uma cópia de terceiros. Peça à IA que mostre de onde tirou a indicação e como conferir a origem do arquivo antes de executá-lo. Se ela não conseguiu verificar, pare e procure uma fonte que você reconheça. [Veja também como escolher um Flatpak](#explorar-aplicativos).
++
++### Se algo der errado
++
++1. Em **Histórico → Abrir execução**, veja qual passo falhou. Confira o destino e o que já mudou.
++2. Copie só o erro necessário. Apague senhas, tokens, nomes e caminhos pessoais. Não cole o histórico inteiro.
++3. Reabra o script e peça uma correção. Por exemplo, “Corrija o script para Ubuntu 24.04 na Distrobox. O download parou com `curl: command not found`. Confira as ferramentas disponíveis antes de baixar. Preserve os arquivos já criados e explique a mudança.”
++4. Compare a proposta com o código anterior, salve uma nova versão e revise o plano antes de executar. Se a mensagem não permitir saber o que aconteceu, peça uma forma de conferir primeiro.
++
+ ## Agentes e privacidade
+ 
+ Em **Minha máquina**, você pode deixar o cadastro vazio, digitar informações ou escolher categorias em **Detectar neste computador**. Compare a prévia com os valores atuais, aplique ao formulário e use **Salvar neste computador** se quiser guardá-los. A detecção é local. Apagar o contexto remove também as preferências de caixa e os vínculos individuais. Textos já incorporados a versões ou copiados anteriormente permanecem.
+ 
+-Para experimentar a IA, cadastre um agente em **Agentes** e abra **Pedir à IA** no editor.
++Ao abrir **Pedir à IA**, confira o que vai sair do aplicativo.
+ 
+ 1. **Pedido** — Escreva o objetivo e escolha o destino. O pedido pode incluir suas instruções, o pré-prompt do perfil e o código Bash da versão de base.
+ 2. **Compartilhamento** — A seleção começa vazia. Você decide se inclui sistema, arquitetura, hardware, espaço livre, ambiente gráfico, gerenciadores, preferências, experiência e destino. Distribuição, versão, arquitetura, gerenciadores e ferramentas do ambiente de instalação são consultados temporariamente. Para omitir esses campos, escolha **Continuar sem dados**. Desligar o pré-prompt também exclui os campos automáticos.
+diff --git a/docs/user/installation.md b/docs/user/installation.md
+index b713a07..725d319 100644
+--- a/docs/user/installation.md
++++ b/docs/user/installation.md
+@@ -1,9 +1,10 @@
+ # Instalação por usuário no Linux
+ 
+-Use o pacote nativo para instalar com o GTK do sistema principal. O
+-AppImage x86_64 experimental usa o mesmo GTK do host e oferece um arquivo
+-executável único. Os dois formatos integram o InstallApps ao menu da sua
+-conta.
++Se você usa Bazzite e tem o código na dev-box, comece pelo **pacote nativo**. Prepare o arquivo dentro da caixa e instale no Bazzite para que ele apareça no menu do KDE. Compilar sozinho deixa a cópia do menu como estava.
++
++Já tem o pacote nativo de uma fonte confiável? Vá ao [passo 2](#2-instalar-no-bazzite). Já instalou antes? Veja [como atualizar](update.md).
++
++O AppImage x86_64 é uma alternativa experimental. Ele reúne o programa em um arquivo e ainda depende do GTK do sistema. Os dois formatos usam a sua conta.
+ 
+ ## Requisitos e compatibilidade
+ 
+@@ -38,7 +39,7 @@ pkg-config --atleast-version=4.8 gtk4
+ ./scripts/test-install.sh
+ ```
+ 
+-Para também gerar AppImage x86_64, a dev-box precisa de `file`, `curl`
++**Opcional.** Se escolheu o pacote nativo, [continue no Bazzite](#2-instalar-no-bazzite). Para também gerar AppImage x86_64, a dev-box precisa de `file`, `curl`
+ para o primeiro download e das dependências do appimagetool. O script
+ confere a soma fixada das ferramentas antes de executar.
+ 
+diff --git a/docs/user/troubleshooting.md b/docs/user/troubleshooting.md
+index bb12560..531ca98 100644
+--- a/docs/user/troubleshooting.md
++++ b/docs/user/troubleshooting.md
+@@ -1,5 +1,7 @@
+ # Diagnóstico da versão alpha
+ 
++Primeiro, veja onde ocorreu o problema. Se o programa abriu, mas um comando falhou, procure o passo em [Histórico](#a-execução-falhou-ou-foi-interrompida). Se a busca está vazia, confira o [catálogo](#o-catálogo-flatpak-está-indisponível).
++
+ ## O aplicativo não abre ou abre outra versão
+ 
+ No sistema principal, execute `./install.sh --check` com os mesmos
+@@ -15,7 +17,7 @@ precisar compartilhar os resultados. [Compatibilidade](installation.md#requisito
+ 
+ ## O catálogo Flatpak está indisponível
+ 
+-Atualize o catálogo explicitamente em **Explorar** quando houver rede.
++Abra o InstallApps no sistema em que usa o Flatpak. Em **Explorar**, limpe os filtros e escolha **Atualizar catálogo** com acesso à rede. Tente buscar pelo ID, como `com.visualstudio.code`. Se ainda não aparecer, confira se o remoto é da sua conta. Um resultado no terminal pode vir do catálogo do sistema.
+ A pesquisa usa o índice local sem conectar aos remotos. Catálogo válido
+ vazio, pesquisa sem correspondências, AppStream ausente e metadados
+ rejeitados têm causas diferentes.
+@@ -60,7 +62,7 @@ No Bazzite, evite alterações na base imutável. Para aplicativos de usuário,
+ 
+ ## A execução falhou ou foi interrompida
+ 
+-Em **Histórico**, confira o último passo iniciado, o destino e a saída. Os passos seguintes podem ter sido ignorados. Verifique o que mudou antes de executar novamente. O histórico não comprova que um aplicativo continua instalado. Uma nova revisão usa as versões atuais dos scripts ativos.
++Antes de tentar de novo, [veja como pedir uma correção à IA](getting-started.md#se-algo-der-errado). Em **Histórico**, confira o último passo iniciado, o destino e a saída. Os passos seguintes podem ter sido ignorados. Verifique o que mudou antes de executar novamente. O histórico não comprova que um aplicativo continua instalado. Uma nova revisão usa as versões atuais dos scripts ativos.
+ 
+ ## O pedido à IA não pode ser enviado
+ 
+diff --git a/docs/user/uninstall.md b/docs/user/uninstall.md
+index 1ccc818..3997652 100644
+--- a/docs/user/uninstall.md
++++ b/docs/user/uninstall.md
+@@ -1,7 +1,8 @@
+ # Desinstalar o InstallApps
+ 
+-Conclua as operações e feche as janelas do InstallApps. No host, execute
+-na raiz do projeto ou do pacote extraído
++Quer remover um aplicativo que instalou com um script? Abra [Scripts e escolha Desinstalar](getting-started.md#operações-dos-novos-scripts), se a operação estiver disponível. Arquivar só retira o script da lista.
++
++Para remover **o próprio InstallApps**, termine as execuções e feche o programa. No sistema onde o instalou, abra um terminal na pasta do projeto ou do pacote extraído. Confira primeiro se o caminho mostrado é o que você pretende remover.
+ 
+ ```bash
+ ./install.sh --check
+diff --git a/docs/user/update.md b/docs/user/update.md
+index a167d69..c861674 100644
+--- a/docs/user/update.md
++++ b/docs/user/update.md
+@@ -1,40 +1,30 @@
+ # Atualizar e recuperar o InstallApps
+ 
+-```mermaid
+-flowchart TD
+-    Local["Compilar no checkout ou obter um pacote conhecido"] --> Review["Conferir versão, formato e destino"]
+-    Release["Obter manifesto e assinatura"] --> Verify["Validar assinatura e revisar a versão"]
+-    Verify --> Download["Baixar o pacote aprovado e validar a soma"]
+-    Download --> Review
+-    Review --> Ready["Fechar o InstallApps e preservar os dados"]
+-    Ready --> Install["Instalar ou substituir em um prefixo"]
+-    Install --> Check{"Executável e lançador verificados?"}
+-    Check -->|Sim| Use["Abrir o InstallApps"]
+-    Check -->|Falha na primeira instalação| Fix["Conferir o erro e repetir a instalação"]
+-    Check -->|Falha na atualização| Restore["Restaurar a instalação anterior"]
+-    Fix --> Review
+-    Use --> Rollback["Reverter manualmente se precisar"]
+-    Rollback --> Compatible{"Banco compatível com a versão anterior?"}
+-    Compatible -->|Sim| Restore
+-    Compatible -->|Não| Backup["Recuperar o backup correspondente"]
+-    Backup --> Restore
++**Quer trocar a versão do próprio InstallApps?** Siga os passos abaixo. Para renovar a lista do Flathub, basta usar **Explorar → Atualizar catálogo**. Para mudar os comandos de um aplicativo da biblioteca, edite o script e salve outra versão.
++
++## Uso Bazzite e compilo na dev-box
++
++Comece na pasta do projeto, com a revisão que deseja instalar. Os comandos usam o pacote nativo e os caminhos padrão. Se já tem o pacote novo de uma compilação confiável, pule para o passo 2.
++
++**1. Dentro da dev-box**, gere o pacote. O segundo comando testa o instalador numa pasta temporária. Se houver erro, pare aqui.
++
++```bash
++./scripts/build-release.sh && ./scripts/test-install.sh
+ ```
+ 
+-Na primeira instalação, o instalador verifica o pacote e registra o
+-lançador para o usuário atual. Na atualização, ele guarda o executável
+-anterior para recuperação. [Instalação nativa e AppImage](installation.md)
++**2. No Bazzite**, termine as execuções e feche o InstallApps. Faça uma cópia da pasta de dados completa com o programa fechado. Guarde juntos o banco, os arquivos auxiliares e o histórico Git. Veja [onde ficam os dados](installation.md#dados-e-destinos).
+ 
+-Na dev-box execute `./scripts/build-release.sh` e
+-`./scripts/test-install.sh`. No host, conclua as operações da interface,
+-feche o InstallApps e separe um backup do diretório de dados XDG inteiro
+-com o aplicativo fechado. Na raiz do projeto compartilhado, execute
++Abra um terminal do Bazzite na mesma pasta do projeto. Confira a versão e o destino apresentados pelo instalador.
+ 
+ ```bash
+-./install.sh --update "$PWD/target/installapps-linux-$(uname -m).tar.gz"
+-./install.sh --check
+-cmp target/release/installapps "$HOME/.local/bin/installapps"
++./install.sh --update "$PWD/target/installapps-linux-$(uname -m).tar.gz" &&
++  ./install.sh --check
+ ```
+ 
++**3. Abra o InstallApps pelo menu.** Se a tela parecer a mesma, veja **Preferências → Sobre e atualizações**. Duas compilações podem ter o mesmo número de versão. Para comparar o pacote nativo local com a instalação padrão, use `cmp target/release/installapps "$HOME/.local/bin/installapps"`. Se o comando terminar com sucesso e sem saída, os arquivos são iguais. [Abriu a versão errada?](troubleshooting.md#o-aplicativo-não-abre-ou-abre-outra-versão)
++
++## Uso AppImage ou baixei um pacote
++
+ O instalador mostra a versão instalada, a versão candidata e o destino.
+ Para atualizar um AppImage, forneça o arquivo `.AppImage` e sua soma
+ autenticada em `--sha256`. Use `--migrate` para confirmar a troca entre
+@@ -42,6 +32,11 @@ formatos e `--allow-downgrade` para autorizar a escolha manual de uma
+ versão mais antiga. O atualizador consulta os arquivos da sessão e
+ bloqueia mudanças se encontrar uma instância em execução.
+ 
++O procedimento abaixo só se aplica quando houver uma publicação assinada e você já tiver uma chave confiável. Se você mesmo compilou o pacote nativo e concluiu os passos acima, terminou.
++
++<details>
++<summary>Como conferir um pacote publicado pelo mantenedor</summary>
++
+ ## Releases assinadas
+ 
+ Consulte a origem e as notas no GitHub pelo link em **Preferências →
+@@ -72,6 +67,8 @@ em ambas as etapas. A consulta de versões ocorre por ação da pessoa
+ usuária. O fluxo depende da distribuição inicial da chave e do manifesto
+ assinado pelo mantenedor.
+ 
++</details>
++
+ ## Recuperar a versão anterior
+ 
+ A atualização verifica o novo executável e o lançador antes de encerrar

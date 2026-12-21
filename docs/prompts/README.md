@@ -130,3 +130,11 @@ de cobertura e o acompanhamento por objetivos após a etapa 01 (`dc1ba1e`).
 Diagnóstico em `1f1e706`, instruções em `ac6f46a` e cobertura retomável em
 `3d2e378`. A revisão documental da etapa 02 continua como objetivo separado.
 [Guia técnico](../development/diagnostics.md)
+
+## 2026-12-21 · [Etapa 02B — Humanização e revisão da documentação](InstallApps-fluxos-v2/02B-pedido-2026-12-21.md)
+
+Pedido integral e [instruções da etapa 02](InstallApps-fluxos-v2/02-documentacao.md)
+com o [patch editorial original](InstallApps-fluxos-v2/documentacao.patch),
+preparado para `06e1e4b`. A revisão foi reconciliada com a interface de
+`dc1ba1e` e o diagnóstico e a validação da etapa 02A, concluída em `7a7595b`.
+[Primeiros passos](../user/getting-started.md) · [Referência técnica](../../DOCS.md)

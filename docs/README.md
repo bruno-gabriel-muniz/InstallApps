@@ -1,5 +1,7 @@
 # Documentação do InstallApps
 
+Para montar seu ambiente, escolha um aplicativo em [Explorar](user/getting-started.md#explorar-aplicativos). Se precisar adaptar os comandos, veja [um pedido para usar o YouTube com controle](user/getting-started.md#como-pedir-ajuda-à-ia) e [como corrigir um erro](user/getting-started.md#se-algo-der-errado).
+
 ## Usar o aplicativo
 
 | Quero… | Onde começar |
@@ -12,6 +14,7 @@
 | Buscar um script ou preparar um novo | [Explorar aplicativos](user/getting-started.md#explorar-aplicativos) |
 | Escolher entre o sistema principal e uma caixa | [Ambientes de execução](user/getting-started.md#escolher-onde-executar) |
 | Saber o que vai para a IA | [Agentes e privacidade](user/getting-started.md#agentes-e-privacidade) |
+| Preparar vários aplicativos de uma vez | [Versões, grupos e exportação](user/getting-started.md#reutilizar-o-trabalho) |
 | Investigar um erro | [Diagnóstico da alpha](user/troubleshooting.md) |
 
 ## Entender e modificar o projeto
@@ -22,8 +25,9 @@
 - [Distribuição Linux](development/distribution.md) descreve os pacotes e a preparação de releases.
 - [Proposta v1.5](development/contracts-v1.5-proposal.md) descreve extensões em análise.
 - [Interface GTK](development/interfaces.md) reúne as telas, os estados e os [atalhos](development/interfaces.md#atalhos).
+- [Como contribuir](../CONTRIBUTING.md) explica contratos, responsabilidades e retomada por checkpoint.
 - [Desenvolvimento e testes](development/testing.md) cobre o ambiente, as jornadas, a cobertura e as verificações manuais pendentes. Veja como [gerar a galeria local](development/gallery.md#reproduzir-as-capturas).
-- [Diagnóstico de desenvolvimento](development/diagnostics.md) orienta a verificação da caixa e a retomada de medições LLVM.
+- [Diagnóstico de desenvolvimento](development/diagnostics.md) mostra qual modo do `doctor.sh` usar e [como recuperar uma medição LLVM interrompida](development/diagnostics.md#instrumentação-llvm-e-retomada).
 - [Histórico dos prompts](prompts/README.md) relaciona os pedidos de desenvolvimento às implementações. Para localizar código e testes por tarefa, consulte o [índice dos agentes](../DOCS-AGENTS.md).
 
 [Como contribuir](../CONTRIBUTING.md) · [Página do projeto](../README.md)

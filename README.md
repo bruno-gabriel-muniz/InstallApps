@@ -1,10 +1,10 @@
 # InstallApps
 
-**Guarde os comandos que montam seu ambiente Linux e revise cada passo antes de executá-los de novo.**
+**Instale seus aplicativos no Linux e guarde o que funcionou para a próxima vez.**
 
-Quando precisei reinstalar o Linux, tive de reconstruir meu ambiente de trabalho. Uso Bazzite e Distrobox, e uma parte importante desse processo é lembrar quais comandos usar para cada aplicativo e em qual ambiente eles devem rodar.
+Quando reinstalei o Bazzite, precisei redescobrir quais comandos tinham funcionado, onde eu os tinha executado e como havia resolvido cada erro. Criei o InstallApps para poder repetir esse trabalho sem começar do zero.
 
-Criei o InstallApps para organizar esse trabalho. Ele reúne scripts Bash, pequenos arquivos com comandos de terminal, em uma biblioteca com histórico de versões. Posso ajustar uma instalação hoje e, na próxima vez, conferir o que mudou antes de repetir o processo.
+Pense no YouTube. Se quero assistir na TV, sentado no sofá, faz diferença conseguir escolher um vídeo com o controle. Um aplicativo que abre o site e exige mouse pode até instalar sem erro e ainda assim não resolver o meu problema.
 
 **Versão 0.1.0-alpha.1** · [Instalar](docs/user/installation.md) · [Atualizar ou recuperar](docs/user/update.md) · [Primeiros passos](docs/user/getting-started.md) · [Requisitos e compatibilidade](docs/user/installation.md#requisitos-e-compatibilidade)
 
@@ -12,30 +12,27 @@ Criei o InstallApps para organizar esse trabalho. Ele reúne scripts Bash, peque
 
 *Interface real do InstallApps em um teste com duas Distroboxes simuladas. À esquerda, a ordem dos scripts. À direita, o destino e o código do passo selecionado.*
 
-## O que dá para fazer na alpha
+## Qual caminho faz sentido para você?
 
-- **Organizar scripts por perfil.** Separe, por exemplo, os aplicativos de trabalho dos que você está testando. Em [Explorar](docs/user/getting-started.md#explorar-aplicativos), busque aplicativos Flatpak e scripts salvos. Você pode preparar um rascunho Flatpak, revisar um script da biblioteca, escrever outro ou pedir ajuda à IA. Em Scripts, filtre por compatibilidade.
-- **Comparar versões.** Se mudou os comandos de instalação de um editor de texto, abra o histórico do script para ver a diferença. Você pode recuperar uma versão anterior e editá-la sem perder as demais.
-- **Montar grupos.** Reúna o editor, o terminal e outras ferramentas em um grupo chamado *Desenvolvimento*. Ajuste a ordem e revise a fila. Se dois grupos incluírem o mesmo script, só a primeira ocorrência entra no plano.
-- **Instalar, verificar e desinstalar.** Declare as operações de um script e confira o Bash da revisão salva para disponibilizar as opções na biblioteca. Cada execução tem plano e autorização próprios. [Operações dos scripts](docs/user/getting-started.md#operações-dos-novos-scripts)
-- **Conferir o que aconteceu.** O histórico de execuções mostra a operação, a versão usada, o destino e a saída de cada passo. Isso ajuda a investigar uma falha, mas não comprova que o aplicativo continua instalado.
-- **Levar a biblioteca para outra máquina.** Exporte o perfil e importe uma cópia independente. O arquivo contém texto legível. Confira se há segredos nos scripts antes de compartilhá-lo. Os logs e os vínculos locais com caixas ficam de fora.
+- **Já sabe qual aplicativo quer?** Em [Explorar](docs/user/getting-started.md#explorar-aplicativos), procure o nome e confira se a opção atende ao seu uso. Quando há um Flatpak compatível, o InstallApps prepara os comandos para a sua conta. Você confere, salva e autoriza a instalação. Dá para fazer isso sem IA.
+- **Precisa adaptar a instalação?** Use [Pedir à IA](docs/user/getting-started.md#como-pedir-ajuda-à-ia). Descreva como pretende usar o programa e onde ele vai rodar. Confira o Bash que a IA sugerir. Se algo falhar, selecione o trecho relevante da saída, retire dados privados e peça uma correção. Compare as mudanças antes de tentar de novo.
+- **Já tem um script que funciona?** Guarde a versão que você testou e reúna os scripts em um grupo, como *Desenvolvimento*. Na próxima máquina, revise a fila e autorize a execução. [Montar e reutilizar grupos](docs/user/getting-started.md#reutilizar-o-trabalho)
 
-Para experimentar, siga o [exemplo que só imprime uma mensagem](docs/user/getting-started.md#salvar-o-primeiro-script). Você pode escrever, salvar e executar o script sem configurar IA.
+Para aprender os controles sem instalar nada, [rode um exemplo que só imprime uma mensagem](docs/user/getting-started.md#salvar-o-primeiro-script).
 
-## Onde os comandos rodam
+## Onde instalar?
 
-**Ambiente atual** é onde o InstallApps foi aberto. Se você iniciou o programa dentro de um contêiner de desenvolvimento, os comandos também rodam ali. Para usar o sistema principal como destino direto, abra a instalação nativa.
+Para um Flatpak de usuário no Bazzite, abra o InstallApps no próprio Bazzite e escolha **Ambiente atual**. Se uma ferramenta exige bibliotecas diferentes das que você já usa, uma [Distrobox](docs/user/getting-started.md#escolher-onde-executar) pode ajudar. Uma caixa separada permite testar a correção de uma dependência sem trocar os pacotes das outras caixas.
 
-A integração experimental com **Distrobox** permite usar uma caixa, um contêiner com ferramentas de outra distribuição Linux. Você pode escolher uma caixa preferida para o perfil ou vincular uma caixa específica a um script. Você pode verificar a imagem para a arquitetura local ou informar um digest. A criação exige autorização separada e deixa a caixa parada. Veja [como escolher e preparar o destino](docs/user/getting-started.md#escolher-onde-executar).
+**Confira o destino e o código antes de executar.** Uma caixa pode compartilhar sua pasta pessoal. Um script pode alterar arquivos e acessar a rede. Interrompê-lo deixa as mudanças já realizadas.
 
-> **Antes de executar**, confira o código inteiro e o destino de cada passo. Scripts podem alterar arquivos e acessar a rede. Uma caixa pode compartilhar sua pasta pessoal. O InstallApps não desfaz alterações, mesmo se você interromper a execução.
+## O que fica guardado?
 
-## Ajuda opcional de IA
+A biblioteca guarda as versões do código. O histórico mostra o que aconteceu em cada execução. Em [Scripts](docs/user/getting-started.md#operações-dos-novos-scripts), você também pode verificar a instalação ou desinstalar quando a versão oferece essas operações e você já conferiu o código. Para levar seus grupos e versões a outra máquina, [exporte o perfil](docs/user/getting-started.md#reutilizar-o-trabalho).
 
-No [editor Bash](docs/assets/editor-bash.webp), use **Pedir à IA** para preparar uma solicitação. Você escolhe quais dados incluir e confere o texto antes de copiá-lo para um chat ou de usar a integração experimental com Ollama. O envio automático ao Ollama recusa o bloco de dados da máquina. [Veja o que pode ser compartilhado](docs/user/getting-started.md#agentes-e-privacidade).
+## Preciso conectar uma IA?
 
-Uma proposta pode ser comparada e editada. Aceitá-la leva o código ao rascunho. Salvar uma versão e autorizar a execução são etapas separadas. Essa revisão também vale para scripts importados.
+Você pode escrever o Bash ou copiar o pedido para o chat que preferir. Também existe uma integração experimental com Ollama. [Escolha o que compartilhar](docs/user/getting-started.md#agentes-e-privacidade) e confira o texto antes de enviá-lo. A proposta volta ao editor para você decidir o que aproveitar.
 
 ## Limites e próximos testes
 
@@ -68,6 +65,8 @@ flowchart LR
 
 <details>
 <summary>Como os dados são guardados</summary>
+
+O diagrama mostra os campos principais.
 
 ```mermaid
 erDiagram
@@ -113,9 +112,10 @@ flowchart LR
     Discover["Descoberta ou biblioteca"] --> Draft["Rascunho Bash"]
     Draft --> Review["Revisão e validação"]
     Review --> Save["Salvar versão no Git"]
-    Save --> Caps["Declarar e confirmar capacidades"]
+    Save --> Caps["Declarar e conferir capacidades"]
+    Caps --> Optional["Revisar instalação, verificação ou remoção"]
+    Optional --> Plan
     Save --> Plan["Preparar plano"]
-    Caps --> Plan
     Plan --> Consent["Autorizar a execução"]
     Consent --> Run["Executar"]
     Run --> History["Histórico"]
@@ -127,6 +127,8 @@ execução tem autorização própria. [Ciclo de vida v1.4](docs/development/con
 </details>
 
 ## Como o projeto é desenvolvido
+
+Para acompanhar uma tarefa longa, divido o trabalho em etapas e registro onde parei. Quando retomo, o Codex confere os arquivos e os commits envolvidos. Isso permite começar pela próxima ação sem precisar reenviar a conversa inteira. O [guia de contribuição](CONTRIBUTING.md#usar-ia-durante-o-desenvolvimento) explica como retomar e validar o trabalho.
 
 O InstallApps também é meu experimento pessoal de desenvolvimento assistido por IA. Uso o ChatGPT para explorar o desenho da aplicação e planejar mudanças. Participo das decisões de [arquitetura](docs/development/architecture.md), defino com essa ajuda os [contratos entre as partes do programa](docs/development/contracts.md) e aprovo as mudanças nesses contratos.
 

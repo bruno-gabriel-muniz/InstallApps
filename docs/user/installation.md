@@ -1,9 +1,10 @@
 # Instalação por usuário no Linux
 
-Use o pacote nativo para instalar com o GTK do sistema principal. O
-AppImage x86_64 experimental usa o mesmo GTK do host e oferece um arquivo
-executável único. Os dois formatos integram o InstallApps ao menu da sua
-conta.
+Se você usa Bazzite e tem o código na dev-box, comece pelo **pacote nativo**. Prepare o arquivo dentro da caixa e instale no Bazzite para que ele apareça no menu do KDE. Compilar sozinho deixa a cópia do menu como estava.
+
+Já tem o pacote nativo de uma fonte confiável? Vá ao [passo 2](#2-instalar-no-bazzite). Já instalou antes? Veja [como atualizar](update.md).
+
+O AppImage x86_64 é uma alternativa experimental. Ele reúne o programa em um arquivo e ainda depende do GTK do sistema. Os dois formatos usam a sua conta.
 
 ## Requisitos e compatibilidade
 
@@ -38,7 +39,9 @@ pkg-config --atleast-version=4.8 gtk4
 ./scripts/test-install.sh
 ```
 
-Para também gerar AppImage x86_64, a dev-box precisa de `file`, `curl`
+Com o pacote nativo pronto, [continue no Bazzite](#2-instalar-no-bazzite).
+
+Para também gerar o AppImage x86_64, a dev-box precisa de `file`, `curl`
 para o primeiro download e das dependências do appimagetool. O script
 confere a soma fixada das ferramentas antes de executar.
 
