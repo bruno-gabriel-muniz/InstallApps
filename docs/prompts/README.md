@@ -158,3 +158,9 @@ Pedido integral da conversa, sem anexos. A etapa sucede a 02C (`bd0e485`) e regi
 Pedido integral da conversa, com a [especificação de decisões](InstallApps-fluxos-v2/03-decisoes.md)
 do pacote Fluxos v2. Referência inicial `2cbf46c`. Etapa documental para
 aprovação separada das propostas v1.5, v1.6, v1.7 e do diagnóstico por origem.
+
+## 2026-12-21 · [Etapa 02E · Telemetria de consumo do Codex](2026-12-21-stage-02e.md)
+
+Pedido integral recebido na conversa para medir consumo no Codex CLI e ampliar o coletor local da etapa 02C, com prioridade temporária sobre 03B.
+
+- **Implementado** em `feb3839` (franquias manuais), `08ff3c3` (rollout interativo experimental) e `54b731a` (Exec JSONL), com consolidação e procedimentos no [guia de métricas](../development/metrics.md).

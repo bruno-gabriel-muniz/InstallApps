@@ -89,18 +89,16 @@ Prioritize maintainability, testability and usability. Keep changes small.
 
 ## Usage Reporting
 
-- When available, report each agent's model, reasoning effort, input tokens,
-  cached input tokens, output tokens, reasoning tokens, model call count and
-  incremental usage for the current task. Mark missing metrics as unavailable.
-- Use per-call usage or subtract the baseline from the latest cumulative
-  snapshot for each agent. Never add cumulative snapshots together. Keep
-  cached input within input and reasoning within output when the source
-  includes them. Count each model call once.
-- Convert token counts to an allowance percentage only with a verifiable
-  official formula.
-- Use telemetry that is directly available or simple to obtain. Avoid
-  extensive historical log analysis solely for usage reporting unless
-  requested. Report unavailable metrics concisely.
+- Capture a consumption baseline at the start of substantial tasks and collect
+  the final available observation. Use the [local metrics guide](docs/development/metrics.md)
+  for low-cost sources compatible with interactive Codex and later manual additions.
+- Keep the task ID and counter stream on resume. Use a new local session ID and
+  capture its own baseline. Count each event once and subtract cumulative
+  snapshots within the same stream. Cache and reasoning are subsets.
+- Include a compact consumption section in the final report with source,
+  completeness and known per-agent usage. State unavailable fields concisely.
+  Keep quota percentages separate from tokens. Consult only verified sessions
+  for this checkout and avoid searching private history.
 
 ## Development Diagnostics
 
