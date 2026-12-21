@@ -193,6 +193,21 @@
       "required": [],
       "additionalProperties": false
     },
+    "storage": {
+      "type": "object",
+      "properties": {
+        "disk_free_before_bytes": {"$ref": "#/$defs/count"},
+        "disk_free_after_bytes": {"$ref": "#/$defs/count"},
+        "project_size_before_bytes": {"$ref": "#/$defs/count"},
+        "project_size_after_bytes": {"$ref": "#/$defs/count"},
+        "target_size_before_bytes": {"$ref": "#/$defs/count"},
+        "target_size_after_bytes": {"$ref": "#/$defs/count"},
+        "coverage_artifacts_before_bytes": {"$ref": "#/$defs/count"},
+        "coverage_artifacts_after_bytes": {"$ref": "#/$defs/count"},
+        "cleanup_reclaimed_bytes": {"$ref": "#/$defs/count"}
+      },
+      "additionalProperties": false
+    },
     "evidenceInput": {
       "type": "object",
       "properties": {
@@ -280,6 +295,21 @@
               "provenance": {"$ref": "#/$defs/provenance"},
               "source": {"$ref": "#/$defs/note"},
               "value": {"anyOf": [{"$ref": "#/$defs/problem"}, {"type": "null"}]},
+              "reason": {"anyOf": [{"$ref": "#/$defs/note"}, {"type": "null"}]}
+            },
+            "required": ["provenance", "source", "value"],
+            "additionalProperties": false
+          }
+        },
+        "storage": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/id"},
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "provenance": {"$ref": "#/$defs/provenance"},
+              "source": {"$ref": "#/$defs/note"},
+              "value": {"anyOf": [{"$ref": "#/$defs/storage"}, {"type": "null"}]},
               "reason": {"anyOf": [{"$ref": "#/$defs/note"}, {"type": "null"}]}
             },
             "required": ["provenance", "source", "value"],
@@ -412,6 +442,22 @@
               "provenance": {"$ref": "#/$defs/provenance"},
               "source": {"$ref": "#/$defs/note"},
               "value": {"anyOf": [{"$ref": "#/$defs/problem"}, {"type": "null"}]},
+              "reason": {"anyOf": [{"$ref": "#/$defs/note"}, {"type": "null"}]},
+              "session": {"$ref": "#/$defs/id"}
+            },
+            "required": ["provenance", "source", "value"],
+            "additionalProperties": false
+          }
+        },
+        "storage": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/id"},
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "provenance": {"$ref": "#/$defs/provenance"},
+              "source": {"$ref": "#/$defs/note"},
+              "value": {"anyOf": [{"$ref": "#/$defs/storage"}, {"type": "null"}]},
               "reason": {"anyOf": [{"$ref": "#/$defs/note"}, {"type": "null"}]},
               "session": {"$ref": "#/$defs/id"}
             },

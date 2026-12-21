@@ -45,6 +45,7 @@ Use IDs únicos por tipo na tarefa, como `testes-s2` ou `cli-root-turno-1`. Um a
 | `context` | Contagens de leituras de arquivos e documentos, releituras, comandos e repetições, bytes de saída, compactações, etapas recuperadas, investigações duplicadas e segundos ativos. Use observações de intervalos disjuntos. |
 | `assessment` | Avaliação explícita com um ID por requisito previsto, estado `completed`, `partial` ou `unmet` e indicação de retrabalho quando conhecida. Inclua mudanças de escopo, contratos alterados, bloqueios, intervenções, retrabalho e alterações fora do escopo. Use uma avaliação consolidada para o total da tarefa. |
 | `problem` | Uma evidência por causa. Informe categoria, sintoma, origem, causa confirmada ou hipótese, tentativas, correção, validação, estado, prevenção, recorrência comprovada e tempo, quando observados. Use `preexisting`, `introduced`, `external` ou `unknown` para a origem. |
+| `storage` | Espaço livre e volumes de artefatos em bytes, medidos quando pertinentes. |
 | `check`, `coverage` | Resultado, contagens de testes quando observadas, revisão efetiva, estado local pertinente, ambiente de origem e modo da execução. |
 
 As categorias de problema vão de ambiente a processo. `ENV` ambiente, `BUILD` compilação, `CODE` código, `ARCH` arquitetura, `TEST` testes, `COV` cobertura, `GUI` interface e acessibilidade, `CTX` contexto, `AGENT` delegação, `REQ` requisitos, `TOOL` ferramentas, `DOC` documentação, `CI` integração contínua. Use `recurrence` apenas com referência curta a evidência anterior. Uma falha prevista para demonstrar uma regressão não entra como defeito introduzido. Declare `problems_reviewed: true` na avaliação quando a lista de problemas da seleção estiver completa.
@@ -125,6 +126,40 @@ python3 scripts/metrics.py status exemplo-42 --session s1 \
 ```
 
 A importação guarda LH/LF por camada e preserva a revisão informada. Uma camada sem totais fica ausente. Uma medição histórica continua vinculada à revisão original mesmo se reaproveitada em uma tarefa posterior. A CI Linux mostra o resultado das etapas, a primeira parada, a revisão da cobertura, e as evidências LLVM disponíveis no resumo do workflow. Veja a [validação existente da etapa 02A](testing.md#validação-da-etapa-02a).
+
+### Armazenamento
+
+A evidência `storage` é opcional no esquema v1 e aceita amostras
+parciais. Use `./scripts/doctor.sh --storage --json` para obter
+`disk_free_before_bytes` e `disk_free_after_bytes` por `statvfs`,
+e os pares `project_size_*_bytes`, `target_size_*_bytes` e
+`coverage_artifacts_*_bytes` por `du -x`. O diagnóstico apresenta a
+medição atual. Nomeie os campos como antes ou depois ao anexar cada
+observação a `metrics.py status --evidence`.
+
+`cleanup_reclaimed_bytes` registra o tamanho lógico removido, obtido
+com `du --apparent-size` para os alvos elegíveis imediatamente antes da
+exclusão. Use evidências distintas para origens distintas e marque a
+procedência de cada uma. Hard links, arquivos compartilhados, snapshots,
+arquivos ainda abertos e outras atividades podem fazer o espaço livre
+variar de modo diferente. Por exemplo:
+
+```json
+{
+  "storage": {
+    "livre": {
+      "provenance": "measured",
+      "source": "statvfs no checkout antes e depois da limpeza",
+      "value": {"disk_free_before_bytes": 1000, "disk_free_after_bytes": 1100}
+    },
+    "limpeza": {
+      "provenance": "measured",
+      "source": "du --apparent-size nos alvos removidos",
+      "value": {"cleanup_reclaimed_bytes": 140}
+    }
+  }
+}
+```
 
 ## Comparar e receber feedback
 

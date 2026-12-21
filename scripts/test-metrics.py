@@ -213,6 +213,27 @@ class Metrics(unittest.TestCase):
         self.assertEqual(block["statistics"]["value"]["cache_ratio"],
                          {"observed": 0, "missing": 2, "median": None, "min": None, "max": None})
 
+    def test_optional_storage_and_legacy_report(self):
+        previous = self.start()["report"]
+        self.assertNotIn("storage", previous["evidence"])
+        self.assertEqual(self.cli("report", "demo")["report"], previous)
+        storage = {
+            "filesystem": evidence({"disk_free_before_bytes": 100, "disk_free_after_bytes": 90}, "statvfs"),
+            "allocated": evidence({
+                "project_size_before_bytes": 30, "project_size_after_bytes": 26,
+                "target_size_before_bytes": 20, "target_size_after_bytes": 16,
+                "coverage_artifacts_before_bytes": 12, "coverage_artifacts_after_bytes": 8,
+            }, "du -x"),
+            "cleanup": evidence({"cleanup_reclaimed_bytes": 6}, "du --apparent-size"),
+        }
+        result = self.record({"storage": storage})
+        for ident, observation in storage.items():
+            self.assertEqual(result["report"]["evidence"]["storage"][ident], {**observation, "session": "a"})
+        self.cli("status", "demo", "--session", "a", "--evidence", self.file({
+            "storage": {"invalid": evidence({"cleanup_reclaimed_bytes": -1})},
+        }), code=2)
+        self.assertEqual(self.cli("report", "demo")["report"], result["report"])
+
     def test_feedback_is_separate_and_after_finish(self):
         self.start()
         self.record({"assessment": {"auto": evidence({
