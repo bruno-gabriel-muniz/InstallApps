@@ -2,6 +2,13 @@
 # Injeta caminhos de executáveis descartáveis apenas na cópia de teste.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+report=
+if [[ ${1:-} == --coverage && $# == 2 ]]; then
+  report=$(realpath -m "$2")
+elif (( $# )); then
+  echo "Uso: $0 [--coverage relatório.lcov]" >&2
+  exit 2
+fi
 root=$(mktemp -d)
 trap 'rm -rf -- "$root"' EXIT
 cp -R Cargo.toml Cargo.lock core desktop infra data "$root/"
@@ -33,8 +40,13 @@ case "$2" in
     exec ./runtime "$@" ;;
   ps)
     ./runtime "$@"
+    if [[ -f hide-created ]]; then exit 0; fi
     if [[ -f started ]]; then printf '%064d nova running\n' 3; exit 0; fi ;;
-
+  pull)
+    if [[ -f pull-delay ]]; then
+      printf '%s\n' "$$" > pull-started
+      exec sleep 30
+    fi ;;
 esac
 exec ./distrobox-create "$@"
 MOCK
@@ -58,7 +70,28 @@ sed -i 's/super::oci::verify(reference, arch, cancel)/{ let _ = cancel; super::d
     "$root/infra/src/creator.rs"
 # Evita que a aplicação ou o instalador reutilizem o executável de teste.
 export CARGO_TARGET_DIR="$PWD/target/box-journey"
+if [[ -n $report ]]; then
+  export CARGO_TARGET_DIR="$CARGO_TARGET_DIR/coverage"
+  export CARGO_BUILD_BUILD_DIR="$CARGO_TARGET_DIR"
+  if [[ -z ${CARGO_LLVM_COV:-} ]]; then
+    eval "$(cargo llvm-cov show-env --sh)"
+  fi
+  export LLVM_PROFILE_FILE="$root/box-gtk-%p-%m.profraw"
+fi
 cargo build --manifest-path "$root/Cargo.toml" -p installapps --locked
 export INSTALLAPPS_BIN="$CARGO_TARGET_DIR/debug/installapps" INSTALLAPPS_FIXTURE="$root"
 unset INSTALLAPPS_PACKAGE
 ./scripts/test-e2e.sh
+if [[ -n $report ]]; then
+  # Filtra o escopo pela cópia idêntica do Desktop. Os adaptadores alterados
+  # para a fixture continuam sendo medidos na compilação normal.
+  diff -qr desktop "$root/desktop"
+  llvm_bin=$(rustc --print target-libdir)/../bin
+  profiles=("$root"/box-gtk-*.profraw)
+  test -s "${profiles[0]}"
+  "$llvm_bin/llvm-profdata" merge -sparse "${profiles[@]}" -o "$root/box.profdata"
+  "$llvm_bin/llvm-cov" export -format=lcov -instr-profile="$root/box.profdata" \
+    "$INSTALLAPPS_BIN" "$root/desktop/src" |
+    awk -v "from=SF:$root/" -v "to=SF:$PWD/" 'index($0, from) == 1 { $0 = to substr($0, length(from) + 1) } { print }' > "$report"
+  grep -q '^SF:' "$report"
+fi

@@ -25,6 +25,12 @@ fn hold(name: &str) {
 }
 
 pub(super) fn apps(mode: CatalogMode) -> Result<AppCatalog> {
+    if root().join("catalog-error").exists() {
+        return Err(Failure {
+            kind: Kind::Invalid,
+            message: "Metadados de teste inválidos.".into(),
+        });
+    }
     if mode == CatalogMode::Refresh {
         fs::write(root().join("catalog-refreshed"), "").unwrap();
         hold("catalog");
@@ -57,8 +63,16 @@ pub(super) fn apps(mode: CatalogMode) -> Result<AppCatalog> {
             branch: "stable".into(),
         }),
     );
+    let mut entries = vec![player, alternative];
+    entries.extend((1..=42).map(|number| {
+        app(
+            &format!("Utilitário {number:02}"),
+            &format!("org.example.Utility{number:02}"),
+            None,
+        )
+    }));
     Ok(AppCatalog {
-        entries: vec![player, alternative],
+        entries,
         remotes: vec![remote],
         updated_utc: Some(1),
         state: if mode == CatalogMode::Refresh {
@@ -74,6 +88,12 @@ pub(super) fn check(selected: &FlatpakRef) -> Result<()> {
     assert_eq!(selected.remote.name, "fixture");
     fs::write(root().join("flatpak-checked"), "").unwrap();
     hold("flatpak");
+    if root().join("flatpak-error").exists() {
+        return Err(Failure {
+            kind: Kind::Conflict,
+            message: "O remoto Flatpak mudou.".into(),
+        });
+    }
     Ok(())
 }
 
@@ -87,6 +107,12 @@ pub(super) fn verify(reference: &str, arch: &str) -> Result<VerifiedImage> {
     ];
     let position = candidates.iter().position(|r| *r == reference).unwrap();
     hold("oci");
+    if root().join("oci-error").exists() {
+        return Err(Failure {
+            kind: Kind::Unavailable,
+            message: "Registro de teste indisponível.".into(),
+        });
+    }
     let (repo, _) = reference.rsplit_once(':').unwrap();
     Ok(VerifiedImage {
         requested: reference.into(),

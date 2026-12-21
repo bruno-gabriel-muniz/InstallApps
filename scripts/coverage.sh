@@ -34,4 +34,6 @@ run_gtk_journey v03 INSTALLAPPS_GUI_V03=1
 run_gtk_journey v04 INSTALLAPPS_GUI_V04=1
 cargo llvm-cov report --lcov --output-path coverage/workspace.lcov
 cargo llvm-cov report | tee coverage/report.txt
-python3 scripts/coverage-summary.py coverage/workspace.lcov "$@" | tee coverage/summary.txt
+./scripts/test-boxes.sh --coverage coverage/box-desktop.lcov
+python3 scripts/coverage-summary.py coverage/workspace.lcov \
+  --box-desktop-lcov coverage/box-desktop.lcov "$@" | tee coverage/summary.txt

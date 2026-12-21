@@ -104,7 +104,10 @@ cargo install cargo-llvm-cov --version 0.9.4 --locked
 ./scripts/coverage.sh
 ```
 
-Consulte `coverage/summary.txt`, `coverage/report.txt` e `coverage/workspace.lcov`. Veja a [configuração da CI](../../.github/workflows/linux.yml).
+Consulte `coverage/summary.txt` para os totais por camada.
+`coverage/report.txt` e `coverage/workspace.lcov` registram a medição
+dos testes Rust e do binário de produção. `coverage/box-desktop.lcov`
+registra o Desktop na jornada isolada. Veja a [configuração da CI](../../.github/workflows/linux.yml).
 
 A CI no Ubuntu 24.04 fixa Rust e cargo-llvm-cov, compila a documentação e executa `scripts/coverage.sh`. A medição usa `show-env` para instrumentar os pacotes, os testes e o binário executado sob AT-SPI. O relatório agrupa LF e LH de cada arquivo LCOV, com todas as linhas de produção, inclusive a GUI. A tabela `report.txt` permite conferir a soma global. Os mínimos novos são Core 97%, Infra 95%, Desktop 95% e Workspace 95%.
 Os objetivos são Core 99% e 97% nas outras camadas.
@@ -114,7 +117,14 @@ estão em [coverage-limits.tsv](../../scripts/coverage-limits.tsv).
 Durante a transição, a CI exibe os mínimos novos e bloqueia apenas
 pelos critérios anteriores. A CI publica os artefatos mesmo em falha.
 
-As jornadas principal, v0.3 e v0.4 usam o binário instrumentado e gravam perfis `installapps-gtk-principal-*.profraw`, `installapps-gtk-v03-*.profraw` e `installapps-gtk-v04-*.profraw` no diretório indicado por `LLVM_PROFILE_FILE`. O script exige pelo menos um perfil não vazio de cada jornada antes de produzir o relatório. As três encerram o aplicativo pelo atalho Ctrl+Q e conferem a saída com código zero. O encerramento forçado fica no tratamento de falhas e no cenário que simula a interrupção do processo. O ensaio com Distrobox simulado usa uma compilação própria com fixtures e é verificado à parte.
+As jornadas principal, v0.3 e v0.4 usam o binário instrumentado e gravam perfis `installapps-gtk-principal-*.profraw`, `installapps-gtk-v03-*.profraw` e `installapps-gtk-v04-*.profraw` no diretório indicado por `LLVM_PROFILE_FILE`. O script exige pelo menos um perfil não vazio de cada jornada antes de produzir o relatório. As três encerram o aplicativo pelo atalho Ctrl+Q e conferem a saída com código zero. O encerramento forçado fica no tratamento de falhas e no cenário que simula a interrupção do processo.
+
+O ensaio com Distrobox simulado também encerra pelo teclado. Ele
+exporta o perfil LLVM com o próprio executável instrumentado e confere
+que os arquivos do Desktop são idênticos aos originais. O resumo soma
+somente as linhas do Desktop cuja execução a jornada isolada acrescenta
+ao relatório de produção. A contagem de linhas medidas continua vindo
+do relatório de produção, assim como os números de Core e Infra.
 
 Na retomada da GUI v0.3, a jornada original passou sob AT-SPI e não produziu perfil LLVM, pois finalizava o aplicativo com SIGTERM. Com a compilação da retomada, a mesclagem somente dos perfis Rust registrou 37,75% no workspace e 4,08% no desktop, reproduzindo aproximadamente os 37,91% e 4,09% reportados. Esses percentuais baixos medem principalmente a execução dos testes Rust. Para investigar ocorrências futuras, confirme os perfis de cada jornada e compare LH com e sem os perfis GTK usando os mesmos objetos instrumentados.
 
@@ -210,20 +220,18 @@ offline. Os testes de retomada verificam que uma mudança no remoto
 interrompe a atualização antes do acesso à rede e preserva o cache.
 Também verificam o filtro de confiança removido, atributos XML
 inválidos e o processamento do aplicativo seguinte depois de um
-componente ambíguo. A suíte de Infra da primeira validação passou com
-49 testes unitários e 9 jornadas
-usando a libflatpak 1.14.6 extraída para teste. O ensaio que exige uma
-Distrobox real ficou ignorado.
+componente ambíguo. Quando dois remotos ultrapassam juntos o limite de
+entradas, o catálogo exibe o que coube e reaproveita o índice do outro
+remoto assim que o conjunto volta a caber. A validação nativa usou
+libflatpak 1.14.6 extraída em diretório temporário.
 
 ## Validação da retomada da distribuição
 
-A medição completa levou 5 min 18 s com as jornadas GTK principal, v0.3
-e v0.4 e os diagnósticos de linha de comando instrumentados. O ensaio
-Distrobox com fixture, mantido fora do LCOV por usar uma compilação
-própria, também passou. A jornada GTK v0.4 passou com a instalação
-AppImage. A instalação nativa e a migração de formato foram exercitadas
-em prefixos temporários, com rollback e preservação de dados. O teste
-com Distrobox real permaneceu ignorado.
+A jornada GTK v0.4 passou com a instalação AppImage na primeira
+validação. A retomada recompilou os dois formatos e repetiu a instalação
+nativa e a migração em prefixos temporários, com rollback e preservação
+de dados. A jornada com Distrobox real continua condicionada a uma
+caixa rootless descartável e autorizada.
 
 No Bazzite, os dois formatos passaram pelos testes de instalação em
 prefixos descartáveis e o AppImage retornou sua versão em execução
@@ -246,28 +254,33 @@ de pacote encontrou uma colisão entre a detecção de processos e um
 build paralelo. A manutenção verifica o executável gerenciado e usa a
 trava da sessão para bloquear uma atualização em uso.
 
-Foram aprovados 111 testes Rust e sete testes Python. São 28 testes Rust
-a mais que na validação de `5318ac7`. Os casos novos cobrem, entre
-outros pontos, fontes ambíguas, leitura AppStream com volumes reais,
-XML com CDATA, publicação interrompida do cache, diagnósticos sem
-caminhos locais, assinatura adulterada e manutenção com a sessão ativa.
+Foram aprovados 115 testes Rust, sete testes Python e quatro jornadas
+GTK. Os novos cenários GTK verificam a recuperação de uma leitura de
+catálogo rejeitada, a paginação, a falha do preparo Flatpak e da
+verificação OCI, a reabertura dos requisitos inválidos e o cancelamento
+da criação de uma caixa antes que o contêiner seja criado. Os testes
+Rust verificam, entre outros casos, a alteração de remotos, o limite
+agregado do catálogo e a identidade e o armazenamento da imagem local.
 
-A tabela usa a primeira execução completa das jornadas e os perfis dos
-testes Rust atualizados. O SHA-256 do binário instrumentado que executou
-as jornadas foi conferido antes e depois da atualização dos perfis Rust.
+O relatório de produção registrou 6.573/7.512 linhas no Desktop
+(87,50%) e 13.243/14.481 no workspace (91,45%). A jornada isolada
+exercitou mais 473 linhas do Desktop. O binário instrumentado de
+produção teve o mesmo SHA-256 antes e depois da coleta dos testes Rust
+finais. A tabela reúne os resultados dos dois relatórios LCOV.
 
-| Camada | Anterior | Atual | Variação (p.p.) | Linhas | Mínimo / objetivo | Situação |
-|---|---:|---:|---:|---:|---:|---|
-| Core | 97,00% | 97,40% | +0,40 | 1.720/1.766 | 97% / 99% | Atingido |
-| Infra | 93,38% | 91,94% | −1,44 | 4.805/5.226 | 95% / 97% | Abaixo |
-| Desktop | 87,68% | 87,69% | +0,01 | 6.587/7.512 | 95% / 97% | Abaixo |
-| Workspace | 90,74% | 90,40% | −0,34 | 13.112/14.504 | 95% / 97% | Abaixo |
+| Camada | Referência `5318ac7` | Retomada | Linhas | Mínimo / objetivo | Situação |
+|---|---:|---:|---:|---:|---|
+| Core | 97,00% | 97,40% | 1.720/1.766 | 97% / 99% | Atingido |
+| Infra | 93,38% | 95,14% | 4.950/5.203 | 95% / 97% | Atingido |
+| Desktop | 87,68% | 93,80% | 7.046/7.512 | 95% / 97% | Abaixo |
+| Workspace | 90,74% | 94,72% | 13.716/14.481 | 95% / 97% | Abaixo |
 
-A próxima ampliação deve priorizar `flatpak/catalog.rs` e `flatpak/xml.rs`
-na Infra, e `creation.rs`, `explore.rs`, `editor.rs` e `machine.rs` no
-Desktop. A jornada de caixa isolada verifica fluxos de criação que ainda
-não aparecem no LCOV do binário de produção. O cenário de caixa real
-continua condicionado a uma caixa rootless descartável e autorizada.
+O modo estrito ainda falha para Desktop e workspace. Com os
+denominadores atuais, faltam 91 linhas no Desktop e 41 no workspace.
+Os próximos cenários que concentram lacunas incluem respostas
+assíncronas descartadas no editor, falha e nova tentativa na abertura
+do perfil, revisão de operações com mudança de destino e atualização
+do histórico quando a execução termina em outra tela.
 
 ## Evidência local da alpha.1
 
