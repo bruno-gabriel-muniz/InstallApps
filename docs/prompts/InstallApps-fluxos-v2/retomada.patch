@@ -1,0 +1,55 @@
+--- a/AGENTS.md	2026-12-20 22:48:31.856598973 -0300
++++ b/AGENTS.md	2026-12-20 22:48:31.856942072 -0300
+@@ -21,23 +21,35 @@
+ 
+ ## Checkpoints
+ 
+-- Check whether `.codex/checkpoint.md` exists at session start. Read it
+-  only for the current task or when the user requests resumption. Verify
+-  its claims against Git. A checkpoint grants no authority to resume a
+-  different task.
+-- Use this ignored, temporary file for extended tasks. Update it after
+-  a significant stage with substantial work remaining, before voluntarily
+-  interrupting work, when the user reports a low allowance, when an
+-  interruption is indicated, or when a blocker prevents progress.
+-  Skip updates after individual commands or minor edits.
+-- Aim for at most 500 words. Record the objective, archived prompt path,
+-  branch and reference HEAD, completed stages, commits, relevant uncommitted
+-  work, checks and results, pending work, blockers and the next concrete
+-  action. Exclude credentials, personal data, internal reasoning, full logs
+-  and complete file copies.
+-- Preserve work in progress and other tasks' checkpoints. Commit only
+-  completed, verified changes under the usual rules. Report the checkpoint
+-  path when pausing. Remove the current task's checkpoint when it is complete.
++- A short request such as “Continue a tarefa” or “Continue pelo checkpoint”
++  means resume the current task in this checkout from `.codex/checkpoint.md`.
++  This is the single local, ignored checkpoint. Only the coordinator writes it.
++  For a different task, do not resume or overwrite unrelated work.
++- For multi-step work, write the checkpoint before the first substantive edit
++  or slow command. Refresh it at milestones, before long tests, when blocked
++  or near a limit and before a planned pause. Write a private sibling temporary
++  file and rename it atomically. Never stage the checkpoint or temporary file.
++- Keep it under 350 words. Include task and scope, active step and prompt
++  path, branch and HEAD, completed commits, relevant staged, unstaged and
++  untracked work, pre-existing edits to preserve, checks with the revision
++  tested, blockers or approvals, and one exact next action. Include enough
++  information to resume without chat history. Omit secrets, personal paths,
++  full logs, reasoning and file copies.
++- On resume, check applicable instructions, branch, HEAD, short status,
++  recent commits and focused diffs against the note. Check whether a pending
++  command is still running before retrying. Use the current request and
++  verified repository state over stale notes. Read only the relevant prompt
++  and files. Do not reload session logs or repeat valid checks on unchanged
++  inputs. Revalidate affected work and complete required integration checks.
++- If the note is missing or stale, reconstruct the active task from the
++  working tree, recent commits and matching request when unambiguous.
++  Otherwise ask one focused question. Never reset, switch branches, infer
++  approval or start a different stage merely to resume.
++- Briefly report the recovered state and continue immediately from the
++  first unfinished action. A resume request does not expand scope, approve
++  contracts, authorize publication or count as a new development prompt.
++  Preserve the note across interruptions. Remove only this task's note
++  after its required deliverables and checks are complete.
+ 
+ ## Coordination
+ 

@@ -109,3 +109,12 @@ Pedido integral da conversa. Retoma as pendências de distribuição, catálogo
 Flatpak, usabilidade, documentação e cobertura a partir de `409f72b`.
 Mantém os contratos v1.4 e os mínimos que constam no complemento de cobertura.
 [Acompanhamento da validação](../development/testing.md#validação-da-retomada-da-distribuição)
+
+## 2026-12-21 · [Retomada e interface dos fluxos v2](2026-12-21-fluxos-v2.md)
+
+Pedido integral da conversa, com as [regras comuns](InstallApps-fluxos-v2/REGRAS.md)
+e as especificações de [retomada](InstallApps-fluxos-v2/00-retomada.md) e
+[interface](InstallApps-fluxos-v2/01-interface.md). O pacote substitui as
+especificações anteriores de interface e operações nos pontos conflitantes.
+A etapa 00 instala a regra de retomada. A etapa 01 aguarda a escolha sobre
+a tarefa de cobertura registrada no checkpoint existente.
