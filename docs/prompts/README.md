@@ -122,3 +122,10 @@ encerrou a tarefa anterior de cobertura e confirmou o escopo da etapa.
 A etapa 01 implementou os fluxos GTK e a composição do pedido sob os
 contratos v1.4. As jornadas instrumentadas registraram 95,14% de
 cobertura de linhas no Desktop.
+
+## 2026-12-21 · [Etapa 02A — Diagnóstico, observabilidade e eficiência](InstallApps-fluxos-v2/02A-diagnostico.md)
+
+Pedido integral da conversa. Acrescenta o diagnóstico modular, a retomada
+de cobertura e o acompanhamento por objetivos após a etapa 01 (`dc1ba1e`).
+Diagnóstico implementado em `1f1e706`. A revisão documental da etapa 02
+continua como objetivo separado. [Guia técnico](../development/diagnostics.md)

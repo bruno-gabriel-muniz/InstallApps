@@ -23,6 +23,7 @@
 - [Proposta v1.5](development/contracts-v1.5-proposal.md) descreve extensões em análise.
 - [Interface GTK](development/interfaces.md) reúne as telas, os estados e os [atalhos](development/interfaces.md#atalhos).
 - [Desenvolvimento e testes](development/testing.md) cobre o ambiente, as jornadas, a cobertura e as verificações manuais pendentes. Veja como [gerar a galeria local](development/gallery.md#reproduzir-as-capturas).
+- [Diagnóstico de desenvolvimento](development/diagnostics.md) orienta a verificação da caixa e a retomada de medições LLVM.
 - [Histórico dos prompts](prompts/README.md) relaciona os pedidos de desenvolvimento às implementações. Para localizar código e testes por tarefa, consulte o [índice dos agentes](../DOCS-AGENTS.md).
 
 [Como contribuir](../CONTRIBUTING.md) · [Página do projeto](../README.md)

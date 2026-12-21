@@ -29,12 +29,14 @@ Prioritize maintainability, testability and usability. Keep changes small.
   or slow command. Refresh it at milestones, before long tests, when blocked
   or near a limit and before a planned pause. Write a private sibling temporary
   file and rename it atomically. Never stage the checkpoint or temporary file.
-- Keep it under 350 words. Include task and scope, active step and prompt
-  path, branch and HEAD, completed commits, relevant staged, unstaged and
-  untracked work, pre-existing edits to preserve, checks with the revision
-  tested, blockers or approvals, and one exact next action. Include enough
-  information to resume without chat history. Omit secrets, personal paths,
-  full logs, reasoning and file copies.
+- Keep it under 350 words and sufficient to resume without chat history.
+  Include task and scope, prompt path, planned and completed objectives,
+  current and next objective, branch and HEAD, completed commits, relevant
+  staged, unstaged and untracked work, and pre-existing changes to preserve.
+  Record resolved and pending problems, reusable
+  diagnostics, checks and still-valid artifacts with the revision tested,
+  approvals and one exact next action. Omit secrets, personal paths, full
+  logs, reasoning and file copies.
 - On resume, check applicable instructions, branch, HEAD, short status,
   recent commits and focused diffs against the note. Check whether a pending
   command is still running before retrying. Use the current request and
@@ -87,6 +89,48 @@ Prioritize maintainability, testability and usability. Keep changes small.
 - Use telemetry that is directly available or simple to obtain. Avoid
   extensive historical log analysis solely for usage reporting unless
   requested. Report unavailable metrics concisely.
+
+## Development Diagnostics
+
+- Run the smallest relevant `./scripts/doctor.sh` mode before compilation,
+  GUI testing, coverage or packaging. Skip it for documentation-only work
+  unless a relevant command needs verification.
+- Reuse results while the environment is unchanged. Distinguish host and
+  container dependencies, report actionable blockers, and continue
+  independent work. See the [diagnostic guide](docs/development/diagnostics.md).
+- Never install system dependencies without authorization.
+
+## Execution Objectives and Progress
+
+- Before substantial work, share a small set of observable objectives with
+  completion criteria. Before each significant stage, explain its purpose
+  and expected result.
+- Report meaningful discoveries, decisions, failures and changes of
+  direction as they occur, including during long runs. Explain the evidence,
+  constraints and consequences. Refer to completed objectives where useful,
+  for example “Objective 2/4.”
+- Avoid routine command narration, invented progress percentages and
+  unsupported time estimates. Communicate in Brazilian Portuguese unless
+  requested otherwise. Continue autonomously within scope.
+
+## Error Reporting and Recovery
+
+- Group related errors, including recovered ones. Distinguish pre-existing
+  defects, implementation mistakes, environmental problems, tool
+  limitations and test failures.
+- Report the observed symptom, confirmed or suspected cause, correction
+  and verification. Include persistent warnings and unresolved risks.
+  Keep logs and sensitive information out of the report. Record reusable
+  lessons in the relevant development documentation.
+
+## Final Execution Report
+
+- For substantial work, summarize objective status, changes and technical
+  decisions, errors and corrections, validation, coverage before and after,
+  outstanding risks, commits and repository status, available incremental
+  usage, and the recommended next objective.
+- Report failed checks even after a successful commit. Cite evidence for
+  successful validation. Omit irrelevant sections for small tasks.
 
 ## Development Environment
 

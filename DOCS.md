@@ -8,5 +8,6 @@ A referência foi dividida por assunto. O [índice da documentação](docs/READM
 - [Ciclo de vida de scripts v1.4](docs/development/contracts-v1.4.md)
 - [Interface GTK e atalhos](docs/development/interfaces.md)
 - [Testes, cobertura e limitações da validação](docs/development/testing.md)
+- [Diagnóstico de desenvolvimento e retomada de cobertura](docs/development/diagnostics.md)
 - [Galeria local e medidas](docs/development/gallery.md)
 - [Índice de código e testes por tarefa](DOCS-AGENTS.md)
