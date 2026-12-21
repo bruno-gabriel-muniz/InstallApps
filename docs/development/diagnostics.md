@@ -12,10 +12,12 @@ carregue `source .tools/env` na sessão antes da sondagem.
 | `./scripts/doctor.sh --gui` | Pré-requisitos das jornadas GTK sob Xvfb e D-Bus |
 | `./scripts/doctor.sh --coverage` | Compilação, jornadas GTK, cargo-llvm-cov e ferramentas LLVM |
 | `./scripts/doctor.sh --package` | Release nativo, instalação temporária e AppImage em x86_64 |
+| `./scripts/doctor.sh --storage` | Espaço, alvos especializados e potencial de recuperação |
 | `./scripts/doctor.sh --help` | Sintaxe e códigos de saída |
 
-`--json` funciona sozinho ou combinado com um modo. O objeto tem
-`schema_version` (inteiro, atualmente 1), `mode` e `checks`. Cada
+`--json` funciona sozinho ou combinado com um modo. Nos modos de
+ambiente, o objeto tem `schema_version` (inteiro, atualmente 1), `mode`
+e `checks`. Cada
 verificação tem `id`, `status`, `reason`, `requirement`, `scope`,
 `activity`, `detail` e `action`. Para automação, use `status`,
 `reason`, `requirement` e `scope` em vez de interpretar as mensagens.
@@ -58,7 +60,9 @@ serviços nem consulta modelos.
 
 Use `./scripts/doctor.sh --storage` antes de um build grande ou de uma
 medição de cobertura, quando o espaço for relevante. O modo faz o
-inventário do checkout e dos alvos e aceita `--json`. As verificações
+inventário do checkout e dos alvos. Com `--json`, os campos
+`storage`, `artifacts` e `commands` trazem os totais em bytes, a
+classificação dos caminhos e os comandos de prévia. As verificações
 usuais do doctor fazem apenas as consultas de espaço pertinentes a cada
 modo.
 

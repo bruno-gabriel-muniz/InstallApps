@@ -60,6 +60,7 @@ class CoverageExecutionTests(unittest.TestCase):
         self.executable(self.scripts / "test-e2e.sh", """
             if [[ -v OMIT_GTK_PROFILE ]]; then exit 0; fi
             printf 'profile' > "${LLVM_PROFILE_FILE//%p-%m/fixture}"
+            if [[ -v INTERRUPT_GTK ]]; then kill -TERM "$$"; fi
         """)
         self.executable(self.scripts / "test-boxes.sh", """
             mkdir -p "$INSTALLAPPS_BOX_COVERAGE_DIR/target/debug"
@@ -145,6 +146,19 @@ class CoverageExecutionTests(unittest.TestCase):
         self.assertFalse((run / "workspace").exists())
         self.assertEqual(sum(path.is_dir() for path in run.glob("principal.*")), 2)
         self.assertEqual((self.root / "test-runs").read_text(), ".\n")
+
+    def test_resume_after_signal_ignores_unsealed_profile(self):
+        self.env["INTERRUPT_GTK"] = "1"
+        self.run_coverage(status=143)
+        run = self.run_dir()
+        stale, = run.glob("principal.*/*.profraw")
+        self.assertFalse((run / "principal.sha256.attempt").exists())
+        del self.env["INTERRUPT_GTK"]
+        resumed = self.run_coverage("--resume", run.name)
+        self.assertIn("Reutilizando etapa runtime", resumed.stdout)
+        self.assertNotIn(str(stale.parent), (run / "principal.sha256.attempt").read_text())
+        self.assertTrue(stale.is_file())
+        self.assertFalse((run / "workspace").exists())
 
     def test_success_releases_targets_and_preserves_publication(self):
         self.run_coverage()

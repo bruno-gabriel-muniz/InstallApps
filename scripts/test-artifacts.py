@@ -58,6 +58,19 @@ class ArtifactTests(unittest.TestCase):
         self.assertEqual(manifest.read_bytes(), before)
         self.assertTrue((publication / "workspace.lcov").is_file())
 
+    def test_cleanup_recovers_after_only_workspace_was_released(self):
+        run, publication = self.coverage("run.partialcleanup")
+        workspace = run / "workspace"
+        box = run / "box.synthetic"
+        (box / "target" / "debug").mkdir(parents=True)
+        (box / "box-desktop.lcov").write_text("evidência da jornada")
+        shutil.rmtree(workspace)
+        self.assertIn("box.synthetic/target", self.clean("--coverage", "--dry-run"))
+        self.assertIn("removido", self.clean("--coverage"))
+        self.assertFalse((box / "target").exists())
+        self.assertTrue((box / "box-desktop.lcov").exists())
+        self.assertTrue(publication.is_dir())
+
     def test_interrupted_explicit_unknown_and_incomplete_stay(self):
         interrupted, _ = self.coverage("run.interrupted", complete=False)
         kept, _ = self.coverage("run.kept", keep=True)
