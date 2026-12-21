@@ -117,8 +117,8 @@ environment() {
       fi
     done < /etc/os-release
   fi
-  system=$(uname -s)
-  arch=$(uname -m)
+  system=$(uname -s 2>/dev/null)
+  arch=$(uname -m 2>/dev/null)
   if [[ $system == Linux && $arch =~ ^[A-Za-z0-9_-]+$ ]]; then
     record system OK available required current ambiente "$system $arch, $distro $release."
   else
@@ -176,13 +176,17 @@ build() {
     record gtk4 SKIP unavailable required development compilação 'Sondagem do GTK 4.8+ depende de pkg-config.'
   else
     version gtk4 ERROR 4.8 compilação development pkg-config --modversion gtk4
-    local lib
+    local lib missing=false
     for lib in gtk4 glib-2.0 gobject-2.0 gio-2.0 pango cairo gdk-pixbuf-2.0 graphene-gobject-1.0; do
       if ! pkg-config --exists "$lib" >/dev/null 2>&1; then
+        missing=true
         record "native-$lib" ERROR unavailable required development compilação 'Módulo nativo ou dependência indisponível.' \
           "Confira os pacotes de desenvolvimento e pkg-config --print-errors --exists $lib."
       fi
     done
+    if ! $missing; then
+      record native-libraries OK available required development compilação 'Módulos de desenvolvimento do GTK e dependências transitivas disponíveis.'
+    fi
   fi
   record sqlite-build OK bundled required development compilação 'SQLite é compilado pelo rusqlite com bundled.'
   local target_dir=${CARGO_TARGET_DIR:-target}
@@ -228,7 +232,8 @@ coverage() {
     case $command in llvm-cov) binary=${LLVM_COV:-$llvm_dir/$command} ;; *) binary=${LLVM_PROFDATA:-$llvm_dir/$command} ;; esac
     version "$command" ERROR 0.0 'instrumentação LLVM' development "$binary" --version
   done
-  directory coverage-runs "$PWD/coverage" 'perfis e relatórios LLVM' yes
+  directory coverage-target "$PWD/target/coverage-runs" 'objetos e perfis LLVM' yes
+  directory coverage-reports "$PWD/coverage" 'relatórios LLVM' yes
   if [[ -v LLVM_PROFILE_FILE || -v CARGO_LLVM_COV || -v CARGO_LLVM_COV_TARGET_DIR || -v RUSTFLAGS || -v CARGO_ENCODED_RUSTFLAGS ]]; then
     record instrumentation WARN conflict optional development 'instrumentação LLVM' \
       'Ambiente contém variáveis de instrumentação ou flags Rust.' 'Gere cobertura em uma sessão sem instrumentação herdada; preserve os diretórios de cada execução.'
@@ -241,7 +246,7 @@ package() {
   local command path target_dir=${CARGO_TARGET_DIR:-target}
   local_runtime 'instalação temporária'
   version python3 ERROR 3.11 'instalação temporária' development python3 --version
-  for command in git realpath mktemp sha256sum cmp flock od tr install tar ldd truncate; do
+  for command in git realpath mktemp sha256sum cmp flock od tr install tar gzip ldd truncate; do
     tool "$command" "$command" ERROR development 'empacotamento e instalação temporária'
   done
   tool desktop-file-validate desktop-file-validate WARN development 'validação extra do lançador'

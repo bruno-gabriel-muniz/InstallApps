@@ -72,8 +72,8 @@ Para a GUI v0.3, consulte os [quatro protótipos aprovados](docs/prompts/gui-v0.
 - [Acessibilidade](docs/development/testing.md#acessibilidade-e-validação) em [scripts/accessibility.py](scripts/accessibility.py). Rode `./scripts/test-e2e.sh` como usuário comum. Para medidas procure `columns`, `in_column` e `same_line`. Para gerar os PNGs locais siga a [reprodução da galeria](docs/development/gallery.md#reproduzir-as-capturas).
 
 ## Ambiente, CI e distribuição
- \n- [Diagnóstico de desenvolvimento](docs/development/diagnostics.md). Use `./scripts/doctor.sh` com o modo da tarefa.
 
+- [Diagnóstico de desenvolvimento](docs/development/diagnostics.md). Use `./scripts/doctor.sh` com o modo da tarefa.
 - [Compilação](docs/user/installation.md#1-compilar-na-dev-box) e [pré-requisitos dos testes](docs/development/testing.md#preparar-os-testes). Após mudanças de fluxo rode também `cargo build --workspace --locked` e `cargo doc --workspace --no-deps --locked`.
 - [CI Linux](.github/workflows/linux.yml) e [cobertura](docs/development/testing.md#cobertura) com `./scripts/coverage.sh`. Confira LF/LH no LCOV.
 - [Instalação e manutenção](docs/user/installation.md) em `data/` e `scripts/install.sh`. Rode `./scripts/build-release.sh` e depois `./scripts/test-install.sh` no mesmo ambiente.
