@@ -54,7 +54,8 @@ pub(super) fn unavailable(
     }
 }
 
-pub(super) fn supports(state: &RevisionCapabilities, operation: Operation) -> bool {
+#[cfg(test)]
+fn supports(state: &RevisionCapabilities, operation: Operation) -> bool {
     unavailable(state, operation).is_none()
 }
 

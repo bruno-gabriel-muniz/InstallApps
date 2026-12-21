@@ -177,10 +177,14 @@ def bounds(name,role=None,root=desktop):
     return tuple(w.queryComponent().getExtents(at.WINDOW_COORDS))
 
 def drag_card(source,target):
-    sx,sy,sw,sh=bounds(source,"label")
-    tx,ty,tw,th=bounds(target,"label")
-    start_x,start_y=sx+sw//2,sy+sh//2
-    end_x,end_y=tx+tw//2,ty+th//2
+    def positions():
+        sx,sy,sw,sh=bounds(source,"label")
+        tx,ty,tw,th=bounds(target,"label")
+        start_x,start_y=sx+sw//2,sy+sh//2
+        end_x,end_y=tx+tw//2,ty+th//2
+        if min(sw,sh,tw,th)>0 and start_y>end_y:
+            return start_x,start_y,end_x,end_y
+    start_x,start_y,end_x,end_y=wait(positions)
     x("mousemove","--window",window,str(start_x),str(start_y),"mousedown","1",
       "sleep","0.1","mousemove","--window",window,str(start_x+24),str(start_y),"sleep","0.25",
       "mousemove","--window",window,str(end_x+8),str(end_y),"sleep","0.25",
@@ -282,7 +286,7 @@ def main():
     select("Destino de execução",1)
     press("Pedir à IA")
     seen("Preparar solicitação")
-    go("O que deseja instalar ou mudar?")
+    go("O que você quer fazer e como pretende usar o aplicativo?")
     type_text("Prepare o app de exemplo")
     screen("S04-A")
     press("Preparar solicitação")
@@ -301,6 +305,30 @@ def main():
     press("Continuar sem dados")
     seen("Copiar solicitação")
     expected=go("Solicitação completa").queryText().getText(0,-1)
+    assert "--uninstall" in expected and "--check" in expected
+    press("Ajustar pedido")
+    select("O que este script deve fazer?",0,from_start=True)
+    assert go("O que você quer fazer e como pretende usar o aplicativo?").queryText().getText(0,-1)=="Prepare o app de exemplo"
+    press("Personalizar instruções")
+    legacy="Todo novo script de instalação aceita uma operação por vez. Exija --install."
+    go("Exibir e editar nesta solicitação")
+    key("ctrl+a")
+    dialog_clipboard=Gdk.Display.open(os.environ["DISPLAY"]).get_clipboard()
+    paste_text(dialog_clipboard,legacy)
+    press("Preparar solicitação")
+    contains("Revise as instruções do pré-prompt")
+    press("Restaurar texto original")
+    press("Cancelar")
+    refocus()
+    assert go("Exibir e editar nesta solicitação").queryText().getText(0,-1)==legacy
+    press("Restaurar texto original")
+    press("Usar texto padrão")
+    refocus()
+    press("Preparar solicitação")
+    press("Continuar sem dados")
+    expected=go("Solicitação completa").queryText().getText(0,-1)
+    assert "--uninstall" not in expected and "--check" not in expected
+    assert expected.count("Operações solicitadas")==1
     seen("Pré-prompt incluído")
     screen("S04-C")
     press("Copiar solicitação")
@@ -350,6 +378,7 @@ def main():
     content=editor.queryText()
     assert content.getText(*content.getSelection(0))=="Exemplo"
     assert content.getText(0,-1)==sample
+    seen("Só instalar")
     key("ctrl+s")
     seen("Adicionar a grupo")
     press("Detalhes do script")
@@ -491,6 +520,7 @@ def transfer():
     model()
     versioning()
     sequence()
+    repair_old_run()
     key("ctrl+q")
     assert app.wait(5)==0
     launch()
@@ -510,13 +540,15 @@ def contains(fragment):
     return wait(lambda:next((w for w in all_nodes() if fragment in w.name),None))
 
 def select(name,steps,from_start=False):
-    go(name)
+    control=go(name)
     key("space")
+    wait(lambda:focused() and focused().getRoleName()=="list item")
     if from_start:
         key("Home")
     for _ in range(abs(steps)):
         key("Down" if steps>0 else "Up")
     key("Return")
+    wait(lambda:focus(control))
 
 def workspace():
     print("Painéis, foco, seleção e atalhos", flush=True)
@@ -794,6 +826,9 @@ def privacy():
     press("Minha máquina")
     press("Pular")
     press("Minha máquina")
+    size(1440,960)
+    select("Nível técnico",2,from_start=True)
+    seen("Avançado")
     press("Detectar neste computador")
     seen("Detectar seleção")
     mark("Arquitetura · plataforma")
@@ -805,21 +840,24 @@ def privacy():
     refocus()
     go("Distribuição")
     type_text("SENTINELA")
-    key("ctrl+s")
+    press("Salvar neste computador")
     contains("Dados locais salvos")
     key("alt+2")
     press("Editar")
     press("Pedir à IA")
     seen("Preparar solicitação")
-    go("O que deseja instalar ou mudar?")
+    go("O que você quer fazer e como pretende usar o aplicativo?")
     type_text("Revisar")
+    select("Nível da resposta",0,from_start=True)
     press("Preparar solicitação")
     contains("Pré-prompt desligado")
     assert not any(w.name=="Selecionar tudo" for w in all_nodes())
     press("Continuar sem dados")
     seen("Copiar solicitação")
     content=go("Solicitação completa").queryText().getText(0,-1)
-    assert "Considere a máquina" not in content and "SENTINELA" not in content
+    assert "repositório Git indicado" not in content and "SENTINELA" not in content
+    assert "Resumida" in content and "avisos essenciais" in content
+    assert "instalação sem argumentos" in content and "--install" not in content
     press("Ajustar pedido")
     press("Preparar solicitação")
     press("Continuar sem dados")
@@ -828,13 +866,21 @@ def privacy():
     go("Colar ou digitar resposta")
     type_text("Qual sistema?")
     press("Analisar resposta")
-    contains("Esclarecimento · Qual sistema?")
-    assert go("O que deseja instalar ou mudar?").queryText().getText(0,-1)=="Revisar"
+    assert go("Resposta").queryText().getText(0,-1)=="Qual sistema?"
+    press("Voltar ao pedido")
+    refocus()
+    assert go("O que você quer fazer e como pretende usar o aplicativo?").queryText().getText(0,-1)=="Revisar"
     mark("Usar pré-prompt")
     press("Preparar solicitação")
+    mark("Nível técnico · Avançado")
+    press("Conferir solicitação")
+    content=go("Solicitação completa").queryText().getText(0,-1)
+    assert "Avançado" in content and "Resumida" in content and "SENTINELA" not in content
+    press("Alterar seleção")
+    mark("Nível técnico · Avançado")
     seen("0 campos")
     press("Selecionar tudo")
-    contains("8 campos\nDistribuição · SENTINELA")
+    contains("9 campos\nDistribuição · SENTINELA")
     assert seen("Ferramentas do destino").getState().contains(at.STATE_CHECKED)
     assert seen("Distribuição · SENTINELA").getState().contains(at.STATE_CHECKED)
     press("Limpar seleção")
@@ -865,9 +911,6 @@ def privacy():
     content=go("Solicitação completa").queryText().getText(0,-1)
     assert "SENTINELA" not in content
     key("alt+2")
-    seen("Continuar editando")
-    press("Descartar")
-    refocus()
     seen("Adicionar a grupo")
 
 def versioning():
@@ -935,6 +978,7 @@ def script(name,body):
     select("Destino de execução",1)
     go("Escrever código Bash")
     type_text(body)
+    select("O que este script deve fazer?",0,from_start=True)
     key("ctrl+s")
     contains("Versão salva.")
 
@@ -1014,7 +1058,7 @@ def sequence():
     key("Escape")
     key("alt+2")
     mark("Espera · Meu chat")
-    press("Revisar operação")
+    press("Revisar instalação")
     execute()
     seen("Cancelar instalação")
     pid=waiting_process()
@@ -1045,22 +1089,106 @@ def sequence():
     assert wait(focused).name=="Buscar script"
 
 
+def repair_old_run():
+    print("Correção da saída de uma revisão anterior",flush=True)
+    script("Corrigir falha", """printf '%s\\n' ERRO_SELECIONADO SEGREDO_"DO_LOG"; exit 7""")
+    press("Revisar instalação")
+    execute()
+    seen("Resultado")
+    contains("Falhou")
+    key("alt+2")
+    key("ctrl+f")
+    type_text("Corrigir falha")
+    press("Editar")
+    go("Escrever código Bash")
+    key("ctrl+a")
+    type_text("printf REVISAO_NOVA")
+    key("ctrl+s")
+    contains("Versão salva.")
+    key("alt+5")
+    press("Abrir execução")
+    seen("Pedir correção à IA")
+    press("Pedir correção à IA")
+    press("Vincular revisão e preparar pedido")
+    contains("Selecione ou digite um trecho")
+    go("Saída registrada")
+    key("ctrl+Home")
+    key("shift+End")
+    press("Usar trecho selecionado")
+    selected=go("Trecho do erro para compartilhar").queryText().getText(0,-1)
+    assert "ERRO_SELECIONADO" in selected and "SEGREDO_DO_LOG" not in selected,repr(selected)
+    key("ctrl+a")
+    type_text("ERRO_EDITADO")
+    press("Vincular revisão e preparar pedido")
+    contains("A saída é anterior à revisão atual")
+    press("Preparar solicitação")
+    press("Continuar sem dados")
+    content=go("Solicitação completa").queryText().getText(0,-1)
+    assert "ERRO_EDITADO" in content and "exit 7" in content and "REVISAO_NOVA" not in content
+    assert "SEGREDO_DO_LOG" not in content
+    go("Colar ou digitar resposta")
+    clipboard=Gdk.Display.open(os.environ["DISPLAY"]).get_clipboard()
+    findings=["Repositório homônimo", "Tag alterada", "Assinatura inválida",
+              "Origem não confirmada", "Sem acesso à internet"]
+    simulated="Dados simulados do agente. " + ". ".join(findings) + "."
+    paste_text(clipboard,simulated+"\n```bash\nprintf CORRIGIDO\n```")
+    press("Analisar resposta")
+    for finding in findings:
+        contains(finding)
+    contains("Relatos da IA são sugestões")
+    diff=go("Diferenças").queryText().getText(0,-1)
+    assert "exit 7" in diff and "CORRIGIDO" in diff
+    press("Usar no editor")
+    assert go("Escrever código Bash").queryText().getText(0,-1)=="printf CORRIGIDO\n"
+    key("alt+2")
+    press("Descartar")
+    refocus()
+
+    script("Base manual para falha","printf BASE_ESCOLHIDA")
+    key("ctrl+f")
+    type_text("Corrigir falha")
+    press("Detalhes do script")
+    press("Arquivar")
+    press("Arquivar script")
+    refocus()
+    key("alt+5")
+    press("Abrir execução")
+    press("Pedir correção à IA")
+    go("Trecho do erro para compartilhar")
+    type_text("Trecho para correção manual")
+    press("Vincular revisão e preparar pedido")
+    seen("Selecionar revisão para correção")
+    press("Base manual para falha")
+    press(contains("Versão 1 · ").name)
+    press("Preparar solicitação")
+    press("Continuar sem dados")
+    content=go("Solicitação completa").queryText().getText(0,-1)
+    assert "BASE_ESCOLHIDA" in content and "exit 7" not in content
+    key("alt+2")
+    seen("Novo script")
+
 def model():
     from http.server import BaseHTTPRequestHandler, HTTPServer
     import json
     import threading
     print("Modelo isolado e troca de agente",flush=True)
     prompts=[]
+    delayed=threading.Event()
     class Handler(BaseHTTPRequestHandler):
         def do_POST(self):
             assert self.path=="/api/chat"
             body=json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             assert body["stream"] is False and body["model"]=="local"
             prompts.append(body["messages"][0]["content"])
+            if "CANCELAR_PEDIDO" in prompts[-1]:
+                delayed.wait(4)
             reply={"message":{"content":"Texto\n```bash\nprintf teste"+str(len(prompts))+"\n```"}}
             self.send_response(200)
             self.end_headers()
-            self.wfile.write(json.dumps(reply).encode())
+            try:
+                self.wfile.write(json.dumps(reply).encode())
+            except BrokenPipeError:
+                pass
 
     # O bind exclusivo deve ocorrer antes de configurar o agente.
     with HTTPServer(("127.0.0.1",11434),Handler) as server:
@@ -1087,9 +1215,25 @@ def model():
         seen("Exemplo · Modelo")
         refocus()
         press("Editar")
+        press("Pedir à IA")
+        go("O que você quer fazer e como pretende usar o aplicativo?")
+        type_text("CANCELAR_PEDIDO")
+        press("Preparar solicitação")
+        press("Conferir solicitação")
+        press("Enviar ao modelo")
+        wait(lambda:bool(prompts))
+        press("Cancelar pedido")
+        contains("Pedido cancelado")
+        delayed.set()
+        press("Ajustar pedido")
+        go("O que você quer fazer e como pretende usar o aplicativo?")
+        key("ctrl+a")
+        type_text("Modificar")
+        press("Voltar")
+        prompts.clear()
         for i in [1,2]:
             press("Pedir à IA")
-            go("O que deseja instalar ou mudar?")
+            go("O que você quer fazer e como pretende usar o aplicativo?")
             type_text("Modificar")
             press("Preparar solicitação")
             press("Conferir solicitação")
@@ -1199,6 +1343,7 @@ def blocked_and_timed_out():
     go("Nome")
     type_text("Requisito")
     select("Destino de execução",1)
+    select("O que este script deve fazer?",0,from_start=True)
     go("Escrever código Bash")
     type_text("true")
     press("Compatibilidade e requisitos")
@@ -1206,7 +1351,7 @@ def blocked_and_timed_out():
     type_text("installapps-requisito-inexistente")
     key("ctrl+s")
     contains("Versão salva.")
-    press("Revisar operação")
+    press("Revisar instalação")
     contains("Comando ausente")
     confirm=next(w for w in all_nodes() if w.name=="Confirmar instalação…" and w.getRoleName()=="push button")
     assert not confirm.getState().contains(at.STATE_SENSITIVE)
@@ -1220,7 +1365,7 @@ def blocked_and_timed_out():
     key("ctrl+s")
     seen("Preferências salvas.")
     script("Prazo","echo inicio; exec sleep 25")
-    press("Revisar operação")
+    press("Revisar instalação")
     execute()
     wait(lambda:any(w.name=="Resultado" for w in all_nodes()),seconds=20)
     contains("Tempo esgotado")
@@ -1234,7 +1379,7 @@ def interruption():
     os.environ["GDK_DPI_SCALE"]="1.25"
     key("alt+2")
     mark("Espera · Meu chat")
-    press("Revisar operação")
+    press("Revisar instalação")
     execute()
     pid=waiting_process()
     stop_app(signal.SIGKILL)
@@ -1359,9 +1504,10 @@ def gui_v03():
             query_before=seen("Buscar aplicativos").queryText()
             query_before=query_before.getText(0,query_before.characterCount)
             press("Gerenciar script")
-            seen("Operação individual")
+            seen("Operações da revisão")
+            press("Compatibilidade")
             seen("Verificar instalação")
-            seen("Desinstalar")
+            seen("Remover")
             key("Escape")
             wait(lambda:focused().name=="Gerenciar script")
             query_after=seen("Buscar aplicativos").queryText()
@@ -1406,7 +1552,7 @@ def gui_v03():
             key("Up")
             wait(lambda:focused().name=="Pedir à IA")
             press("Preparar instalação")
-            goal=go("O que deseja instalar ou mudar?")
+            goal=go("O que você quer fazer e como pretende usar o aplicativo?")
             assert goal.queryText().getText(0,-1)=="Instalar Novo"
             press("Preparar solicitação")
             contains("Escolha ou cadastre um agente.")
@@ -1582,11 +1728,13 @@ printf '%s\\n' "${{1:-traditional}}"
         go("Escrever código Bash")
         paste_text(clipboard,body(name))
         if prepare_check:
-            press("Operações disponíveis")
-            radio("Script com operações padronizadas",
-                  ("Script tradicional","Script com operações padronizadas"))
-            mark(check_option)
+            seen("Multifuncional · instalação e remoção")
+            press("Protocolo e declaração da revisão")
+            assert seen(check_option).getState().contains(at.STATE_CHECKED)
+            mark(uninstall_option)
             assert not any(w.name=="Declarar capacidades" for w in all_nodes())
+        else:
+            select("O que este script deve fazer?",0,from_start=True)
         key("ctrl+s")
         if prepare_check:
             contains("Versão salva. Confira e declare as capacidades preparadas")
@@ -1622,50 +1770,31 @@ printf '%s\\n' "${{1:-traditional}}"
         else:
             seen("Operações padronizadas · conferidas neste perfil")
         side=seen("Área contextual")
-        controls={w.name:w for w in nodes(side) if w.name in operations
-                  and w.getRoleName() in {"check box","radio button"}}
-        assert set(controls)==set(operations)
-        visible={name for name,w in controls.items() if w.getState().contains(at.STATE_SENSITIVE)}
-        assert visible==set(available),(visible,available)
-
-    def radio(name,choices):
-        buttons=[seen(choice) for choice in choices]
-        index=next(i for i,w in enumerate(buttons) if w.getState().contains(at.STATE_CHECKED))
-        wanted=choices.index(name)
-        direction=1 if wanted>index else -1
-        go(choices[index])
-        for step in range(index+direction,wanted+direction,direction):
-            key("Down" if direction==1 else "Up")
-            next_button=buttons[step]
-            wait(lambda:next_button.getState().contains(at.STATE_CHECKED))
-        assert wait(focused).name==name
-
-    def choose(operation):
-        side=seen("Área contextual")
-        available=tuple(name for name in operations if any(
-            w.name==name and w.getRoleName() in {"check box","radio button"}
-            and w.getState().contains(at.STATE_SENSITIVE) for w in nodes(side)))
-        radio(operation,available)
-        for name in operations:
-            widget=next((w for w in nodes(side) if w.name==name),None)
-            if widget is not None:
-                assert widget.getState().contains(at.STATE_CHECKED)==(name==operation),name
+        for action in ("Revisar instalação","Remover"):
+            assert any(w.name==action and w.getRoleName()=="push button" for w in nodes(side))
+        if "Desinstalar" not in available:
+            reason=("A capacidade declarada aguarda conferência local." if pending
+                    else ("Script tradicional sem suporte declarado" if len(available)==1
+                          else "Esta capacidade ainda não foi declarada nesta revisão."))
+            contains(reason)
 
     def review(operation):
-        choose(operation)
-        press("Revisar operação",seen("Área contextual"))
+        side=seen("Área contextual")
+        if operation=="Verificar instalação":
+            press("Compatibilidade",side)
+        action={"Instalar":"Revisar instalação","Verificar instalação":"Verificar instalação","Desinstalar":"Remover"}
+        press(action[operation],side)
         seen("Código integral")
 
     def declare(name,check=False,uninstall=False):
         detail(name)
         press("Editar script")
-        press("Operações disponíveis")
+        press("Protocolo e declaração da revisão")
         seen("Script tradicional · instalação sem argumentos")
-        radio("Script com operações padronizadas",
-              ("Script tradicional","Script com operações padronizadas"))
+        select("O que este script deve fazer?",1,from_start=True)
         if check:
             mark(check_option)
-        if uninstall:
+        if not uninstall:
             mark(uninstall_option)
         press("Declarar capacidades")
         contains("Declaração salva.")
@@ -1697,7 +1826,13 @@ printf '%s\\n' "${{1:-traditional}}"
         create(name)
     detail("Tradicional")
     options("Instalar")
+    press("Remover", seen("Área contextual"))
+    contains("Script tradicional sem suporte declarado")
+    assert not calls.exists()
+    assert not any(w.name=="Código integral" for w in all_nodes())
+    seen("Preparar revisão compatível")
     review("Instalar")
+    assert not calls.exists()
     execute()
     wait_call("Tradicional:0:")
     seen("Resultado")
@@ -1740,10 +1875,9 @@ printf '%s\\n' "${{1:-traditional}}"
     detail("Apenas remover")
     options("Instalar","Desinstalar")
     press("Editar script")
-    press("Operações disponíveis")
+    press("Protocolo e declaração da revisão")
     seen("Operações padronizadas · conferidas neste perfil")
-    radio("Script tradicional",
-          ("Script tradicional","Script com operações padronizadas"))
+    select("O que este script deve fazer?",0,from_start=True)
     press("Declarar capacidades")
     contains("Declaração tradicional salva.")
     detail("Apenas remover")
@@ -1755,7 +1889,11 @@ printf '%s\\n' "${{1:-traditional}}"
     go("Descrição")
     type_text("Nova revisao com Bash identico")
     key("ctrl+s")
-    contains("Versão salva.")
+    contains("Versão salva. Confira e declare as capacidades preparadas")
+    seen("Multifuncional · instalação e remoção")
+    press("Voltar")
+    press("Descartar")
+    refocus()
     detail("Completo")
     options("Instalar")
     press("Versões")
@@ -1796,17 +1934,34 @@ printf '%s\\n' "${{1:-traditional}}"
     detail("Completo")
     options(*operations)
 
+    find("Completo")
+    mark("Completo · Sem agente")
+    press("Remover",seen("Área principal"))
+    seen("Confirmar desinstalação…")
+    wait_call("Tradicional:0:","Completo:1:--install")
+    key("alt+2")
+    detail("Completo")
+
     print("Ciclo de vida · operações individuais e histórico",flush=True)
     size(1040,540)
-    scroll_column("Área contextual","Operação individual",[("Revisar operação","push button")])
     side=seen("Área contextual")
-    scrolled=bounds("Operação individual",root=side)[1]
-    press("Revisar operação",side)
+    go("Revisar instalação",side)
+    scroll_column("Área contextual","Operações da revisão",[("Revisar instalação","push button")])
+    scrolled=bounds("Operações da revisão",root=side)[1]
+    _,top,_,height=bounds("Área contextual")
+    bottom=top+height
+    key("Return")
     seen("Confirmar instalação…")
     key("Escape")
     wait(lambda:all(w.name!="Código integral" for w in all_nodes()))
     key("Escape")
-    assert bounds("Operação individual",root=seen("Área contextual"))[1]==scrolled
+    def restored_scroll():
+        restored=bounds("Operações da revisão",root=seen("Área contextual"))[1]
+        _,top,_,height=bounds("Área contextual")
+        # Returning clears the status banner and can enlarge the viewport.
+        # A view at the bottom then keeps its bottom edge aligned.
+        return restored==scrolled or restored-scrolled==top+height-bottom
+    wait(restored_scroll)
     size(1440,960)
     (root/"lifecycle-delay").touch()
     review("Verificar instalação")
@@ -1893,11 +2048,11 @@ printf '%s\\n' "${{1:-traditional}}"
         press("Editar script")
         go("Nome")
         matrix("01",theme,"Salvar versão",prefix="v04-S03")
-        press("Operações disponíveis")
+        press("Protocolo e declaração da revisão")
         if os.getenv("CAPTURE"):
             go("Declarar capacidades")
             def options_in_view():
-                _,top,_,_=bounds("Operações disponíveis")
+                _,top,_,_=bounds("Protocolo e declaração da revisão")
                 _,bottom,_,height=bounds("Conferir capacidades","push button")
                 return 90<=top<bottom and bottom+height<bounds("Salvar versão","push button")[1]
             wait(options_in_view)
@@ -1978,6 +2133,7 @@ def box_journey():
         destination(2)
         go("Escrever código Bash")
         type_text("true")
+        select("O que este script deve fazer?",0,from_start=True)
 
     def image_form(existing_name=False):
         if not existing_name:
@@ -2047,18 +2203,36 @@ def box_journey():
     seen("Flatpak de usuário")
     press("Informações técnicas")
     contains("org.example.Sound")
-    (root/"flatpak-error").touch()
+    seen("Usar Distrobox")
+    go("Escrever um script")
+    key("Down")
+    wait(lambda:focused().name=="Usar Distrobox")
     press("Preparar instalação")
+    contains("O script será executado no Distrobox")
+    press("Escolher caixa em Minha máquina")
+    press("Ambiente de execução")
+    mark("Usar Distrobox no rascunho ao salvar a preferência do perfil")
+    press("Salvar neste computador")
+    contains("Escolha uma caixa do perfil para usar Distrobox.")
+    press("Pular")
+    press("Descartar")
+    refocus()
+    seen("Criar script")
+    key("alt+Left")
+    seen("Preparar rascunho Flatpak")
+    assert not (root/"flatpak-checked").exists()
+    (root/"flatpak-error").touch()
+    press("Preparar rascunho Flatpak")
     contains("Falha ao preparar Flatpak. O remoto Flatpak mudou.")
     assert all(w.name != "Salvar versão" for w in all_nodes())
     (root/"flatpak-error").unlink()
     (root/"flatpak-delay").touch()
-    press("Preparar instalação")
+    press("Preparar rascunho Flatpak")
     wait(lambda:(root/"flatpak-started").exists())
     press("Cancelar preparo Flatpak")
     contains("Preparo Flatpak cancelado")
     (root/"flatpak-delay").unlink()
-    press("Preparar instalação")
+    press("Preparar rascunho Flatpak")
     seen("Salvar versão")
     assert (root/"flatpak-checked").exists()
     assert seen("Ambiente atual")
@@ -2067,7 +2241,7 @@ def box_journey():
     key("alt+Left")
     press("Descartar")
     refocus()
-    seen("Preparar instalação")
+    seen("Preparar rascunho Flatpak")
     key("alt+2")
     seen("Novo script")
     assert not any("org.example.Sound" in w.name for w in all_nodes())
@@ -2079,17 +2253,22 @@ def box_journey():
     key("Down")
     wait(lambda:focused().name=="Editor de Som")
     key("Return")
-    press("Preparar instalação")
+    press("Preparar rascunho Flatpak")
     seen("Salvar versão")
     key("ctrl+s")
-    contains("Versão salva. Adicione a um grupo ou revise uma operação.")
+    contains("Versão salva. Confira e declare as capacidades preparadas")
+    seen("Multifuncional · instalação e remoção")
+    assert seen("Verificação com --check").getState().contains(at.STATE_CHECKED)
+    assert seen("Desinstalação com --uninstall").getState().contains(at.STATE_CHECKED)
+    press("Voltar")
+    press("Descartar")
+    refocus()
     press("Detalhes do script")
     seen("Script tradicional · instalação sem argumentos")
     side=seen("Área contextual")
-    unavailable=next(w for w in nodes(side)
-                     if w.name=="Desinstalar" and w.getRoleName() in {"check box","radio button"})
-    assert not unavailable.getState().contains(at.STATE_SENSITIVE)
+    press("Remover",side)
     contains("Script tradicional sem suporte declarado")
+    assert not any(w.name=="Código integral" for w in all_nodes())
     press("Arquivar",side)
     press("Arquivar script")
     refocus()
@@ -2219,7 +2398,7 @@ def box_journey():
             matrix("01",theme,"Reprodutor Livre",prefix="v03-fixture")
             press("Editor de Som")
             seen("Flatpak de usuário")
-            matrix("02",theme,"Preparar instalação",True,prefix="v03-fixture")
+            matrix("02",theme,"Preparar rascunho Flatpak",True,prefix="v03-fixture")
         key("alt+1")
         press("Minha máquina")
         press("Buscar caixas locais")
@@ -2276,7 +2455,7 @@ def box_journey():
             x("windowsize",window,"1440","960")
             wait(lambda:columns()[0][2]==594)
         press("Pedir à IA")
-        go("O que deseja instalar ou mudar?")
+        go("O que você quer fazer e como pretende usar o aplicativo?")
         type_text("Verificar requisitos")
         press("Preparar solicitação")
         mark("Distribuição do destino")
@@ -2336,6 +2515,14 @@ def box_journey():
     contains("Exclusiva · nova · parada")
     key("ctrl+s")
     contains("Versão salva.")
+    key("alt+8")
+    go("Buscar aplicativos")
+    type_text("Beta")
+    press("Beta")
+    contains("Distrobox · nova")
+    press("Gerenciar script")
+    contains("Distrobox")
+    key("alt+2")
     go("Beta · Manual")
     key("F2")
     contains("Exclusiva · nova · vínculo salvo")
@@ -2430,7 +2617,7 @@ def box_journey():
     script("Segundo plano",
            'touch "$HOME/background-started"; '
            'while [ ! -f "$HOME/background-release" ]; do sleep 0.1; done; echo terminado')
-    press("Revisar operação")
+    press("Revisar instalação")
     execute()
     wait(started.exists)
     key("alt+5")

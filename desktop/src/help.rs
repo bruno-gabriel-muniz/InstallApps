@@ -11,7 +11,7 @@ const HELP: &[(&str, &str)] = &[
     ),
     (
         "Preparar instalação",
-        "Escolha um script para revisar a versão salva ou comece outro com Flatpak de usuário, escrita manual ou ajuda da IA. O preparo Flatpak confere a origem e abre o Bash do rascunho. O remoto pode mudar antes da execução.",
+        "Prefira Flatpak de usuário quando disponível. Preparar rascunho Flatpak confere o remoto e abre o Bash sem instalar. Use Distrobox para separar dependências em uma caixa que compartilha a pasta pessoal. Em Gerenciar script, revise a instalação ou a remoção da revisão salva.",
     ),
     (
         "Buscar distribuição e versão",
@@ -31,11 +31,11 @@ const HELP: &[(&str, &str)] = &[
     ),
     (
         "Agentes",
-        "O agente manual recebe o pedido por cópia. Modelo é o programa de IA. Pré-prompt é a orientação opcional antes do objetivo. Revise os dados antes de compartilhar. Confira o modelo no Ollama se a conexão falhar.",
+        "O agente manual recebe o pedido por cópia. Modelo é o programa de IA. O objetivo descreve o uso pretendido. Escolha as operações e o nível da resposta no pedido. O nível técnico de Minha máquina e os demais dados só são compartilhados se você os selecionar. Confira o texto integral. Confira o modelo no Ollama se a conexão falhar.",
     ),
     (
         "Git e versões",
-        "Cada versão salva tem um registro local chamado commit. Git mantém esses registros. O hash resume os bytes para detectar alterações, sem provar autoria. Instale Git se falhar ao salvar.",
+        "Cada versão salva tem um registro local chamado commit. Git mantém esses registros. O hash resume os bytes para detectar alterações. Para instalar a partir de Git, confirme a origem na documentação do mantenedor e verifique a assinatura ou evidência equivalente. A sugestão da IA exige conferência humana.",
     ),
     (
         "Ambiente",
@@ -56,7 +56,7 @@ const HELP: &[(&str, &str)] = &[
     ),
     (
         "Solução de falhas",
-        "Se um comando estiver ausente, confira os requisitos no ambiente escolhido. Corrija a dependência nesse destino e verifique outra vez. Para falhas de salvamento confira espaço, Git e sintaxe. Consulte o histórico antes de repetir uma execução parcial.",
+        "Se um comando estiver ausente, confira os requisitos no ambiente escolhido. Corrija a dependência nesse destino e verifique outra vez. Para falhas de salvamento confira espaço, Git e sintaxe. Em um resultado com erro, use Pedir correção à IA. Selecione apenas a saída necessária. Compare a proposta com o Bash da revisão que falhou e salve uma nova versão antes de aprovar outra execução.",
     ),
     (
         "Nome do perfil",
@@ -296,11 +296,11 @@ const HELP: &[(&str, &str)] = &[
         "Executa o Bash com a operação de verificação após revisão e autorização. O resultado registra a execução.",
     ),
     (
-        "Desinstalar",
-        "Executa a remoção declarada pelo Bash no destino autorizado. O script continua na biblioteca.",
+        "Remover",
+        "Abre a revisão da desinstalação. Confira a declaração e autorize o plano para remover o aplicativo. Arquivar retira o script da biblioteca.",
     ),
     (
-        "Operações disponíveis",
+        "Protocolo e declaração da revisão",
         "Prepare as operações do Bash. Salve a revisão e declare as capacidades para o seu hash. Depois confira a declaração localmente para habilitar as opções adicionais.",
     ),
     (
@@ -308,8 +308,8 @@ const HELP: &[(&str, &str)] = &[
         "Compare declaração, argumentos, revisão e Bash integral. A conferência habilita opções na biblioteca. Cada execução ainda precisa de plano e autorização próprios.",
     ),
     (
-        "Revisar operação",
-        "Abre o plano da operação do script individual ou a instalação tradicional dos scripts marcados em lote.",
+        "O que este script deve fazer?",
+        "Escolha a intenção do rascunho. Uma revisão salva só habilita operações adicionais depois de declarar e conferir o código.",
     ),
     (
         "Copiar solicitação",

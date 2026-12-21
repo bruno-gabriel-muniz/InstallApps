@@ -116,5 +116,9 @@ Pedido integral da conversa, com as [regras comuns](InstallApps-fluxos-v2/REGRAS
 e as especificações de [retomada](InstallApps-fluxos-v2/00-retomada.md) e
 [interface](InstallApps-fluxos-v2/01-interface.md). O pacote substitui as
 especificações anteriores de interface e operações nos pontos conflitantes.
-A etapa 00 instala a regra de retomada. A etapa 01 aguarda a escolha sobre
-a tarefa de cobertura registrada no checkpoint existente.
+A etapa 00 instalou a regra de retomada no commit `61251dc`.
+O [pedido de execução da etapa 01](InstallApps-fluxos-v2/01-pedido-2026-12-21.md)
+encerrou a tarefa anterior de cobertura e confirmou o escopo da etapa.
+A etapa 01 implementou os fluxos GTK e a composição do pedido sob os
+contratos v1.4. As jornadas instrumentadas registraram 95,14% de
+cobertura de linhas no Desktop.

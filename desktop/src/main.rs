@@ -20,6 +20,7 @@ mod help;
 mod lifecycle;
 mod machine;
 mod profiles;
+mod request_style;
 mod review;
 mod shortcuts;
 mod widgets;

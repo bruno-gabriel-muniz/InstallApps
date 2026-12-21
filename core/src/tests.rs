@@ -312,18 +312,14 @@ fn approve(p: Plan) -> Consent {
     }
 }
 #[test]
-fn new_profiles_get_lifecycle_preamble_and_saved_customizations_are_kept() {
+fn new_profiles_get_current_preamble_and_saved_customizations_are_kept() {
     let spy = Spy::default();
     let app = spy.app();
     let snapshot = app.create("Perfil").unwrap();
     let profile = snapshot.data.profile.id;
     let mut settings = snapshot.data.settings;
-    for operation in ["--install", "--check", "--uninstall", "--help"] {
-        assert!(
-            settings.preamble.contains(operation),
-            "Operação ausente no pré-prompt padrão: {operation}"
-        );
-    }
+    assert_eq!(settings.preamble, include_str!("preamble.txt").trim_end());
+    assert!(settings.preamble.contains("repositório Git indicado"));
     settings.preamble = "Orientação personalizada".into();
     settings.use_preamble = false;
     app.apply(

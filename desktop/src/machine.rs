@@ -23,6 +23,9 @@ const FIELDS: [(Field, &str, &str); 12] = [
     ),
 ];
 const LEVELS: [&str; 4] = ["Iniciante", "Intermediário", "Avançado", "Não informar"];
+pub(super) fn experience(level: Experience) -> &'static str {
+    LEVELS[level as usize]
+}
 #[derive(Clone)]
 struct Input {
     origin: gtk::Label,
@@ -239,8 +242,8 @@ fn form(u: &Ui, editor: Option<gtk::DropDown>) {
         let f = cb!(u,inputs=>collect(&u,inputs.clone()));
         move |_| f()
     });
+    let level = choice(&b, "Nível técnico", &LEVELS, ctx.experience as usize);
     heading(&choices, "Como prefere instalar?");
-    let level = choice(&choices, "Nível técnico", &LEVELS, ctx.experience as usize);
     let pref = entry(&choices, "Preferências e restrições", &ctx.preferences);
     label(
         &choices,
@@ -484,6 +487,7 @@ pub(super) struct Sharing {
     pub dest: Destination,
     pub selection: BoxSelection,
     pub request: Request,
+    pub style: request_style::Style,
 }
 #[derive(Clone)]
 pub(super) struct PreviewText {
@@ -513,8 +517,10 @@ impl Sharing {
                 .extend(api.collect_site(self.profile, &site, &fields)?);
             Some(site)
         };
+        let mut prompt = api.compose(&request)?;
+        prompt.text = format!("{}\n\n{}", self.style.instruction(), prompt.text);
         Ok(PreviewText {
-            prompt: api.compose(&request)?,
+            prompt,
             source: self,
             resolved: request.context,
             site,
@@ -575,7 +581,7 @@ pub(super) fn share(
             if ctx.experience == Experience::Unspecified {
                 ""
             } else {
-                LEVELS[ctx.experience as usize]
+                experience(ctx.experience)
             },
         ),
         (Field::Preferences, &ctx.preferences),
@@ -591,6 +597,7 @@ pub(super) fn share(
     }
     facts.retain(|f| !f.value.trim().is_empty());
     let mut marks = vec![];
+    let query = Query::default();
     if request.preamble.is_none() {
         values.borrow_mut().clear();
         label(
@@ -600,7 +607,7 @@ pub(super) fn share(
     } else {
         heading(&fields, "Máquina e preferências");
         for (field, name, _) in FIELDS.into_iter().chain([
-            (Field::Experience, "Nível", ""),
+            (Field::Experience, "Nível técnico", ""),
             (Field::Preferences, "Preferências", ""),
             (Field::Destination, "Destino", ""),
         ]) {
@@ -609,7 +616,9 @@ pub(super) fn share(
                 let w = check(&fields, &format!("{name} · {}", f.value), active);
                 let state = values.clone();
                 let output = summary.clone();
+                let query = query.clone();
                 w.connect_toggled(move |w| {
+                    query.cancel();
                     let mut chosen = state.borrow_mut();
                     chosen.retain(|v| v.field != field);
                     if w.is_active() {
@@ -631,7 +640,9 @@ pub(super) fn share(
             );
             let state = values.clone();
             let output = summary.clone();
+            let query = query.clone();
             w.connect_toggled(move |w| {
+                query.cancel();
                 let mut chosen = state.borrow_mut();
                 chosen.retain(|v| v.field != field);
                 if w.is_active() {
@@ -652,16 +663,23 @@ pub(super) fn share(
     b.append(&fields);
 
     let done = Rc::new(done);
-    let advance = cb!(u,values=>{
-        let mut submitted_source=source.clone();
-        let submitted=values.borrow().clone();
-        submitted_source.request.context= submitted.clone();
-        let next=done.clone();
-        let selection=values.clone();
+    let advance = cb!(u,values,query=>{
+        let token = query.start(&u);
+        let mut submitted_source = source.clone();
+        submitted_source.request.context = values.borrow().clone();
+        let next = done.clone();
+        let query = query.clone();
 
-        u.task(move|api|Ok(submitted_source.prepare(&api)),move|u,result|{
-            if *selection.borrow()!=submitted {return}
-            match result {Ok(p)=>{let caption=description(&p.resolved);next(u,p,caption)},Err(e)=>u.error(e)}
+        u.task(move |api| Ok(submitted_source.prepare(&api)), move |u, result| {
+            if query.finish(&token) {
+                match result {
+                    Ok(p) => {
+                        let caption = description(&p.resolved);
+                        next(u, p, caption);
+                    }
+                    Err(e) => u.error(e),
+                }
+            }
         });
     });
     let actions = row();
@@ -682,7 +700,7 @@ fn description(chosen: &[Fact]) -> String {
     for f in chosen {
         let name = FIELDS.iter().find(|item| item.0 == f.field).map_or(
             match f.field {
-                Field::Experience => "Nível",
+                Field::Experience => "Nível técnico",
                 Field::Preferences => "Preferências",
                 _ => SITE_FIELDS
                     .iter()

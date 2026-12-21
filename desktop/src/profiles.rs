@@ -550,6 +550,32 @@ pub fn selected(m: &Model, w: &gtk::DropDown) -> Option<Agent> {
         .get((w.selected() as usize).wrapping_sub(1))
         .cloned()
 }
+pub(super) fn restore_preamble(u: &Ui, panel: &Panel, p: &gtk::TextView) {
+    button(
+        panel,
+        "Restaurar texto original",
+        cb!(u,p=>{
+            let standard = request_style::MODEL.trim_end();
+            let current = text(&p);
+            if current == standard {
+                u.say("O pré-prompt já usa o texto padrão desta versão.");
+                return;
+            }
+            let (dialog, panel) = u.dialog("Revisar atualização do pré-prompt");
+            label(&panel, "Confira o texto atual e o padrão desta versão. O texto atual só será substituído neste formulário após confirmar.");
+            area(&panel, "Texto atual do pré-prompt", &current, false);
+            area(&panel, "Texto padrão desta versão", standard, false);
+            dialog_actions(&dialog, &panel, "Cancelar", |actions| {
+                primary(actions, "Usar texto padrão", cb!(dialog,p=>{
+                    p.buffer().set_text(standard);
+                    dialog.close();
+                    p.grab_focus();
+                }));
+            });
+            dialog.present();
+        }),
+    );
+}
 pub fn preferences(u: &Ui) {
     let m = u.data();
     let s = &m.settings;
@@ -563,6 +589,22 @@ pub fn preferences(u: &Ui) {
     };
     heading(&b, "Aparência");
     let preview = theme_choices(&b, &u.css, s.theme);
+    heading(&b, "Assistência de IA");
+    attribute(
+        &b,
+        "Nível técnico",
+        machine::experience(m.context.experience),
+    );
+    label(
+        &b,
+        "Indica sua familiaridade e é compartilhado somente quando selecionado para o pedido.",
+    );
+    button(&b, "Editar em Minha máquina", cb!(u=>machine::show(&u)));
+    attribute(&b, "Nível da resposta", "Resumida, Guiada ou Técnica");
+    label(
+        &b,
+        "Escolha temporária e independente em cada pedido. Avisos essenciais aparecem em qualquer nível.",
+    );
     let categories = row();
     let side = u.details(&categories, "Personalizar pré-prompt");
     let a = agents_list(&side, &m, s.default_agent);
@@ -571,30 +613,7 @@ pub fn preferences(u: &Ui) {
     notice.set_visible(!s.use_preamble);
     on.connect_toggled(move |w| notice.set_visible(!w.is_active()));
     let p = area(&side, "Texto do pré-prompt", &s.preamble, true);
-    button(
-        &side,
-        "Restaurar texto original",
-        cb!(u,p=>{
-            let standard = include_str!("../../core/src/preamble.txt").trim_end();
-            let current = text(&p);
-            if current == standard {
-                u.say("O pré-prompt já usa o texto padrão desta versão.");
-                return;
-            }
-            let (dialog, panel) = u.dialog("Revisar atualização do pré-prompt");
-            label(&panel, "Confira o texto atual e o padrão desta versão. A alteração no perfil será aplicada ao salvar as preferências.");
-            area(&panel, "Texto atual do pré-prompt", &current, false);
-            area(&panel, "Texto padrão desta versão", standard, false);
-            dialog_actions(&dialog, &panel, "Cancelar", |actions| {
-                primary(actions, "Usar texto padrão", cb!(dialog,p=>{
-                    p.buffer().set_text(standard);
-                    dialog.close();
-                    p.grab_focus();
-                }));
-            });
-            dialog.present();
-        }),
-    );
+    restore_preamble(u, &side, &p);
     let execution = u.details(&categories, "Limites de execução");
     label(
         &execution,

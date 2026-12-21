@@ -621,10 +621,11 @@ fn methods(
     });
     let package = app.and_then(|a| a.package.clone());
     let flatpak = package.as_ref().map(|_| {
-        method(
-            "Flatpak de usuário",
-            "Preparar um script Bash para o ambiente atual.",
-        )
+        heading(side, "Flatpak de usuário");
+        label(side, "O preparo confere o remoto e abre o rascunho Bash no ambiente atual. Confira a origem antes de instalar.");
+        let button = compact("Preparar rascunho Flatpak");
+        button.add_css_class("primary");
+        button
     });
     let ask = method(
         "Pedir à IA",
@@ -638,6 +639,26 @@ fn methods(
     if let Some(saved) = &saved {
         saved.set_group(Some(&ask));
     }
+    let box_method = (!data.host.container).then(|| {
+        let choice = method(
+            "Usar Distrobox",
+            "Separe as dependências em uma caixa, com acesso à pasta pessoal compartilhada.",
+        );
+        choice.set_visible(false);
+        choice.set_group(Some(&ask));
+        let lookup = cb!(u,choice=>{
+            let choice = choice.clone();
+            u.task(
+                |api| Ok(api.boxes().is_ok_and(|boxes| boxes.iter().any(|b| b.running))),
+                move |_, available| choice.set_visible(available),
+            )
+        });
+        if side.root.is_mapped() {
+            lookup();
+        }
+        side.root.connect_map(move |_| lookup());
+        choice
+    });
     let message = label(side, "");
     message.set_margin_top(6);
     message.add_css_class("notice");
@@ -681,8 +702,12 @@ fn methods(
     let saved_revision = script.map(|s| (s.id, s.head.id));
     let search = search.downgrade();
     let prepare = compact("Preparar instalação");
-    prepare.add_css_class("primary");
     let actions = row();
+    if let Some(flatpak) = &flatpak {
+        actions.append(flatpak);
+    } else {
+        prepare.add_css_class("primary");
+    }
     actions.append(&prepare);
     if let Some(s) = script {
         let (script, revision) = (s.id, s.head.id);
@@ -705,8 +730,11 @@ fn methods(
     feedback.add_css_class("notice");
     let query = Query::default();
     let idle = Rc::new({
-        let (prepare, cancel, feedback) =
-            (prepare.downgrade(), cancel.downgrade(), feedback.clone());
+        let (prepare, cancel, feedback) = (
+            flatpak.as_ref().map(|w| w.downgrade()),
+            cancel.downgrade(),
+            feedback.clone(),
+        );
         let query = query.clone();
         move |text: &str| {
             query.cancel();
@@ -715,16 +743,16 @@ fn methods(
             if let Some(cancel) = cancel.upgrade() {
                 cancel.set_visible(false);
             }
-            if let Some(prepare) = prepare.upgrade() {
-                prepare.set_sensitive(true);
+            if let Some(prepare) = prepare.as_ref().and_then(|w| w.upgrade()) {
+                prepare.set_visible(true);
             }
         }
     });
     cancel.connect_clicked({
-        let (idle, prepare) = (idle.clone(), prepare.downgrade());
+        let (idle, prepare) = (idle.clone(), flatpak.as_ref().map(|w| w.downgrade()));
         move |_| {
             idle("Preparo Flatpak cancelado.");
-            if let Some(prepare) = prepare.upgrade() {
+            if let Some(prepare) = prepare.as_ref().and_then(|w| w.upgrade()) {
                 prepare.grab_focus();
             }
         }
@@ -746,16 +774,45 @@ fn methods(
         }
     });
     let profile = data.profile.id;
+    if let Some((package, flatpak)) = package.zip(flatpak.as_ref()) {
+        let (u, cancel, idle) = (u.clone(), cancel.downgrade(), idle.clone());
+        flatpak.connect_clicked(move |prepare| {
+            let token = query.start(&u);
+            let worker = token.clone();
+            prepare.set_visible(false);
+            feedback.set_text("Conferindo remoto e referência Flatpak…");
+            feedback.set_visible(true);
+            if let Some(cancel) = cancel.upgrade() {
+                cancel.set_visible(true);
+                cancel.grab_focus();
+            }
+            let (query, idle, prepare) = (query.clone(), idle.clone(), prepare.downgrade());
+            let package = package.clone();
+            u.task(
+                move |api| Ok(api.prepare_flatpak(profile, &package, &worker)),
+                move |u, result| {
+                    if !query.finish(&token) {
+                        return;
+                    }
+                    idle("");
+                    if let Some(prepare) = prepare.upgrade() {
+                        prepare.grab_focus();
+                    }
+                    match result {
+                        Ok(draft) => editor::flatpak(u, draft),
+                        Err(e) => idle(&format!(
+                            "Falha ao preparar Flatpak. {} Tente novamente.",
+                            e.message
+                        )),
+                    }
+                },
+            );
+        });
+    }
     prepare.connect_clicked({
-        let (u, ask, saved, flatpak, idle) = (
-            u.clone(),
-            ask.clone(),
-            saved.clone(),
-            flatpak.clone(),
-            idle.clone(),
-        );
-        let cancel = cancel.downgrade();
-        move |prepare| {
+        let (u, ask, saved, box_method) =
+            (u.clone(), ask.clone(), saved.clone(), box_method.clone());
+        move |_| {
             if let Some((script, expected_revision)) = saved_revision
                 && saved.as_ref().is_some_and(|w| w.is_active())
             {
@@ -767,59 +824,18 @@ fn methods(
                         operation: Operation::Install,
                     },
                 );
-            } else if let Some(package) = package.clone()
-                && flatpak.as_ref().is_some_and(|w| w.is_active())
-            {
-                let token = query.start(&u);
-                let worker = token.clone();
-                prepare.set_sensitive(false);
-                feedback.set_text("Conferindo remoto e referência Flatpak…");
-                feedback.set_visible(true);
-                if let Some(cancel) = cancel.upgrade() {
-                    cancel.set_visible(true);
-                    cancel.grab_focus();
-                }
-                let (query, idle, prepare) = (query.clone(), idle.clone(), prepare.downgrade());
-                u.task(
-                    move |api| Ok(api.prepare_flatpak(profile, &package, &worker)),
-                    move |u, result| {
-                        if !query.finish(&token) {
-                            return;
-                        }
-                        idle("");
-                        if let Some(prepare) = prepare.upgrade() {
-                            prepare.grab_focus();
-                        }
-                        match result {
-                            Ok(draft) => editor::edit(u, None, Some(draft)),
-                            Err(e) => idle(&format!(
-                                "Falha ao preparar Flatpak. {} Tente novamente.",
-                                e.message
-                            )),
-                        }
-                    },
-                );
             } else if let Some(search) = search.upgrade() {
                 let name = result_name
                     .clone()
                     .unwrap_or_else(|| search.text().trim().to_owned());
-                editor::prepare(&u, &name, ask.is_active());
+                let destination = box_method
+                    .as_ref()
+                    .filter(|w| w.is_active())
+                    .map(|_| Destination::Distrobox);
+                editor::prepare(&u, &name, ask.is_active(), destination);
             }
         }
     });
-    if let Some(flatpak) = &flatpak {
-        flatpak.set_group(Some(&ask));
-        let target = format!("Ambiente atual · {} · Flatpak de usuário", data.host.distro);
-        let (destination, message) = (destination.clone(), message.clone());
-        flatpak.connect_toggled(move |w| {
-            if w.is_active() {
-                destination.set_text(&target);
-                message.set_text("A origem é conferida no preparo. O remoto pode mudar antes da execução. Revise o Bash e o remoto antes de instalar.");
-            } else {
-                idle("");
-            }
-        });
-    }
     if let Some(s) = script {
         let target = match s.head.content.target.destination {
             Destination::Direct => format!("Ambiente atual · {}", data.host.distro),
@@ -862,11 +878,15 @@ fn methods(
             }
         });
     }
-    saved
-        .as_ref()
-        .or(flatpak.as_ref())
-        .unwrap_or(&manual)
-        .set_active(true);
+    if let Some(box_method) = box_method {
+        box_method.connect_toggled(move |w| {
+            if w.is_active() {
+                destination.set_text("Distrobox · escolha uma caixa no editor");
+                message.set_text("Confira o destino e o acesso à pasta pessoal antes de salvar.");
+            }
+        });
+    }
+    saved.as_ref().unwrap_or(&manual).set_active(true);
 }
 
 #[test]

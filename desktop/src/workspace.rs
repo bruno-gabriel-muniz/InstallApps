@@ -9,6 +9,7 @@ pub(super) struct Page {
     pub header: Panel,
     actions: Panel,
     content: Panel,
+    scroll: gtk::ScrolledWindow,
     item: gtk::Label,
 }
 impl std::ops::Deref for Page {
@@ -63,10 +64,15 @@ impl Page {
             root,
             header,
             content,
+            scroll,
             actions,
             item,
         }
     }
+    pub(super) fn scroll(&self) -> gtk::Adjustment {
+        self.scroll.vadjustment()
+    }
+
     pub fn actions(&self) -> &Panel {
         self.actions.set_visible(true);
         &self.actions

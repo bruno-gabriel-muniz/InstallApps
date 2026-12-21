@@ -205,7 +205,7 @@ fn show(u: &Ui, request: Request, review: Review) {
     }
     label(
         &b,
-        "Confira o impacto, operações de rede e como atualizar ou remover. Os avisos são heurísticos e não garantem segurança.",
+        "Confira o impacto, os acessos à rede e os efeitos das operações declaradas. A revisão do programa verifica ambiente e requisitos. Confirme a procedência do código e dos downloads antes de autorizar.",
     );
     if operation == Operation::Check {
         label(
@@ -920,6 +920,9 @@ fn step_info(u: &Ui, c: &Panel, m: &Model, o: &Outcome) -> Option<Id> {
                 .map_or_else(|| "indisponível".into(), |v| v.to_string())
         ),
     );
+    if matches!(o.status, Status::Failed | Status::TimedOut) {
+        button(c, "Pedir correção à IA", cb!(u,o=>editor::repair(&u,&o)));
+    }
     if !known && !current {
         label(c, "Script não identificado · log preservado.");
         return None;

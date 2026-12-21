@@ -129,6 +129,20 @@ pub(super) fn parse(raw: &str) -> Result<Proposal> {
 mod tests {
     use super::*;
     #[test]
+    fn supplied_model_leaves_operations_to_the_request() {
+        let template = include_str!("preamble.txt");
+        for flag in [
+            "--install",
+            "--check",
+            "--uninstall",
+            "--help",
+            "--update",
+            "--check-update",
+        ] {
+            assert!(!template.contains(flag), "O modelo fixou a operação {flag}");
+        }
+    }
+    #[test]
     fn optional_data_is_scoped() {
         let mut r = Request {
             agent: Agent {
