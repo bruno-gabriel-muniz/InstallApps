@@ -1,19 +1,20 @@
 # InstallApps · Decisões de arquitetura da Etapa 03
 
-Para Bruno e o chat de arquitetura. A análise parte da referência publicada
-`2cbf46c` e do contrato v1.4. As decisões abaixo pedem aprovação individual.
-[Pedido integral](../prompts/2026-12-21-etapa-03.md) · [Decisões dos Fluxos v2](../prompts/InstallApps-fluxos-v2/03-decisoes.md)
+Para Bruno e o chat de arquitetura. A etapa 03B partiu da referência
+publicada `931d705`, com contrato vigente v1.4. A, B e C têm aprovação
+conceitual. **O diff público v1.5 aguarda aprovação final para a etapa 04.**
+[Revisão arquitetural](contracts-v1.5-review.md) · [Candidato completo](contracts-v1.5-candidate.rs) · [Patch](contracts-v1.5.patch) · [Pedido integral da etapa 03B](../prompts/2026-12-21-etapa-03b.md)
 
-| Decisão | O que muda para a pessoa | Recomendação e escolha para aprovação |
+| Decisão | O que muda para a pessoa | Situação |
 | --- | --- | --- |
-| A · v1.5 Instalação convergente | Uma ação revisa instalação ou atualização, com efeito e destino visíveis. A outra revisa remoção. | Reusar `Install`, `Check` e `Uninstall`, com protocolo declarado e confirmado por revisão. Começar a verificação gerenciada por Flatpak de usuário. Aprovar separadamente se a instalação condicional com Bash deve entrar no primeiro recorte ou ficar individual e posterior. Uma operação `Update` só se justifica com caso que exija intenção pública distinta. |
-| B · v1.5 Grupos | Uma revisão mostra a fila inteira, preservações e impedimentos. O histórico explica o resultado de cada linha. | Preservar grupos legados. Aprovar fila convergente mista, omissões explícitas e parada na primeira falha. Depende do modelo de A. |
-| C · v1.5 Nível de resposta da IA | O perfil lembra Resumida, Guiada ou Técnica. Cada pedido pode mudar a escolha sem gravá-la. | Persistir só localmente, com Guiada de padrão e experiência independente. Reutilizar a composição do Desktop. Pode ser aprovada sem A ou B. |
-| D · v1.6 Manutenção do InstallApps | Buscar atualização, ler a candidata e, se disponível, atualizar e reiniciar. | Reutilizar a verificação e a instalação externas com serviço próprio. Aprovar política de chave inicial, formato e escopo gerenciados, compatibilidade e recuperação antes de definir o diff completo. |
-| E · v1.7 Interação | A interface identifica quando uma ferramenta precisa de terminal ou de autorização do sistema. | Manter conceitual com orientação e mecanismo nativo explícito. Avaliar terminal externo controlado apenas com caso recorrente; terminal incorporado e operação administrativa específica têm decisões próprias. |
-| F · Diagnóstico de catálogo | Uma busca parcial poderia explicar a origem com falha e a idade do cache. | Preservar a proposta em separado. Só integrar a um contrato quando uma jornada de suporte exigir. A validação da origem selecionada em A funciona independentemente do relatório de catálogo. |
+| A · v1.5 Instalação convergente | Uma ação revisa instalação ou atualização, com efeito e destino visíveis. Remoção tem revisão própria. | Aprovados o protocolo por revisão, Flatpak gerenciado de usuário e Bash condicional individual. Habilitação de mutações Flatpak depende das garantias experimentais da revisão. |
+| B · v1.5 Grupos | Uma revisão mostra a fila, preservações e impedimentos. O histórico explica o resultado de cada linha. | Aprovadas a compatibilidade com grupos legados, omissões explícitas e parada na primeira falha. B3 foi descartada; uma nova revisão recalcula o estado. |
+| C · v1.5 Nível de resposta da IA | O perfil lembra Resumida, Guiada ou Técnica. Cada pedido pode mudar a escolha temporariamente. | Aprovada a persistência privada com Guiada de padrão e experiência independente. |
+| D · v1.6 Manutenção do InstallApps | Buscar atualização, ler a candidata e, se disponível, atualizar e reiniciar. | Aprovação conceitual para v1.6. Política de confiança, escopo e recuperação seguem no desenho próprio. |
+| E · v1.7 Interação | A interface identifica quando uma ferramenta precisa de terminal ou autorização do sistema. | Abordagem mínima de autenticação aprovada conceitualmente para v1.7. |
+| F · Diagnóstico de catálogo | Uma busca parcial poderia explicar a origem com falha e a idade do cache. | Adiado, em proposta própria. |
 
-[V1.5 · Aplicativos, grupos e IA](contracts-v1.5-proposal.md) · [V1.6 · Manutenção](contracts-v1.6-proposal.md) · [V1.7 · Interação](contracts-v1.7-proposal.md) · [Diagnóstico por origem](catalog-diagnostics-proposal.md)
+[V1.5 · Proposta de partida](contracts-v1.5-proposal.md) · [V1.6 · Manutenção](contracts-v1.6-proposal.md) · [V1.7 · Interação](contracts-v1.7-proposal.md) · [Diagnóstico por origem](catalog-diagnostics-proposal.md)
 
 ## Exemplo de revisão
 
@@ -53,7 +54,7 @@ integrada dependem das decisões acima.
 A revisão anterior de v1.5 discutia diagnóstico por origem, uma porta de
 distribuição e a possibilidade de `Operation::Update`. O diagnóstico
 foi preservado em proposta própria. A manutenção externa integra a
-proposta v1.6. A operação dedicada de atualização permanece como alternativa
-em A. O texto anterior permanece no Git em `2cbf46c`, no arquivo
+proposta v1.6. A etapa 03B formalizou `Install` como intenção convergente.
+O texto anterior permanece no Git em `2cbf46c`, no arquivo
 `docs/development/contracts-v1.5-proposal.md`. O contrato congelado da
 v1.4 continua sendo a referência para implementação.

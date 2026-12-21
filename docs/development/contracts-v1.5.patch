@@ -1,0 +1,447 @@
+diff --git a/core/src/contracts.rs b/core/src/contracts.rs
+index bc3b6a5..546b2d5 100644
+--- a/core/src/contracts.rs
++++ b/core/src/contracts.rs
+@@ -80,6 +80,14 @@ pub enum Experience {
+     Advanced,
+     Unspecified,
+ }
++/// Preferência local de apresentação, independente da experiência técnica.
++#[derive(serde::Serialize, serde::Deserialize, Debug, Default, Clone, Copy, PartialEq, Eq)]
++pub enum ResponseLevel {
++    Brief,
++    #[default]
++    Guided,
++    Technical,
++}
+ /// Campos fechados que podem ser solicitados individualmente.
+ #[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+ pub enum Field {
+@@ -116,6 +124,9 @@ pub struct Fact {
+ pub struct LocalContext {
+     pub facts: Vec<Fact>,
+     pub experience: Experience,
++    /// Ausência em contexto antigo equivale a Guided. A escolha no pedido é temporária.
++    #[serde(default)]
++    pub response_level: ResponseLevel,
+     pub preferences: String,
+     pub strategy: Strategy,
+     pub preferred_box: Option<String>,
+@@ -310,7 +321,7 @@ pub struct Check {
+ /// Operação solicitada para uma revisão ativa.
+ #[derive(serde::Serialize, serde::Deserialize, Debug, Default, Clone, Copy, PartialEq, Eq)]
+ pub enum Operation {
+-    /// Instala o aplicativo.
++    /// Solicita instalação; em ConvergentV1, instala, atualiza ou preserva conforme a revisão.
+     #[default]
+     Install,
+     /// Verifica o estado atual executando o Bash revisado.
+@@ -318,7 +329,7 @@ pub enum Operation {
+     /// Solicita a remoção do aplicativo.
+     Uninstall,
+ }
+-/// Interface declarada do Bash. A declaração não garante seu comportamento.
++/// Protocolo declarado da revisão. Uma declaração de Bash não garante seu comportamento.
+ #[derive(serde::Serialize, serde::Deserialize, Debug, Default, Clone, Copy, PartialEq, Eq)]
+ #[serde(deny_unknown_fields)]
+ pub enum ScriptCapabilities {
+@@ -332,6 +343,29 @@ pub enum ScriptCapabilities {
+         /// A revisão aceita `--uninstall`.
+         uninstall: bool,
+     },
++    /// Instalação convergente confirmada localmente para a revisão e declaração exatas.
++    /// Em Bash, zero argumentos equivale manualmente a --install; na fachada usa
++    /// Invocation::Install. --help é apenas documentação no terminal. Argumentos
++    /// extras ou desconhecidos devem ser recusados pelo Bash declarado.
++    ConvergentV1 {
++        /// A revisão Bash aceita verificação individual com consentimento próprio.
++        check: bool,
++        /// A revisão Bash declara remoção; a fachada ainda exige prova de propriedade.
++        uninstall: bool,
++    },
++}
++/// Declaração portátil de execução convergente. Nunca inclui confirmação local, segredos
++/// ou identidade da instalação de usuário. O modo é obrigatório somente em ConvergentV1.
++#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, PartialEq, Eq)]
++#[serde(deny_unknown_fields)]
++pub enum Convergence {
++    /// Referência canônica completa app/ID/ARCH/BRANCH. O remoto é selecionado localmente.
++    /// Em ConvergentV1 gerenciado, check e uninstall são false: as operações são da fachada.
++    Flatpak { reference: String },
++    /// Declara uma candidata única e guardas conferidas nos bytes do Bash.
++    /// source é a origem HTTPS canônica sem credenciais, parâmetros ou fragmento.
++    /// artifact é o SHA-256 minúsculo dos bytes que o Bash deve validar antes dos efeitos.
++    Bash { candidate: ReviewedCandidate },
+ }
+ /// Declaração portátil vinculada ao ID e ao SHA-256 do Bash revisado.
+ #[derive(serde::Serialize, serde::Deserialize, Debug, Clone, PartialEq, Eq)]
+@@ -343,6 +377,9 @@ pub struct CapabilityDeclaration {
+     pub sha256: String,
+     /// Protocolo e operações declarados.
+     pub capabilities: ScriptCapabilities,
++    /// Ausente em Legacy e FlagsV1. O arquivo portátil exige v3 para ConvergentV1.
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    pub convergence: Option<Convergence>,
+ }
+ /// Estado local das capacidades de uma revisão.
+ #[derive(serde::Serialize, serde::Deserialize, Debug, Clone, PartialEq, Eq)]
+@@ -351,6 +388,10 @@ pub struct RevisionCapabilities {
+     pub declaration: CapabilityDeclaration,
+     /// Confirmação local para a declaração exata.
+     pub locally_confirmed: bool,
++    /// Vínculo privado na confirmação de Flatpak, ausente em todos os outros casos.
++    /// Mudança de remoto/configuração exige nova confirmação explícita.
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    pub flatpak: Option<FlatpakRef>,
+ }
+ /// Pedido individual vinculado à revisão esperada do script ativo.
+ #[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+@@ -444,8 +485,17 @@ pub struct Run {
+ #[derive(serde::Serialize, serde::Deserialize, Debug, PartialEq, Eq, Clone)]
+ pub enum Event {
+     Started(Id),
+-    Output { revision: Id, text: String },
++    Output {
++        revision: Id,
++        text: String,
++    },
+     Finished(Outcome),
++    /// Atualização de linha do histórico revisado já persistida. index começa em zero.
++    Reviewed {
++        run: Id,
++        index: usize,
++        result: Box<ReviewedResult>,
++    },
+ }
+ /// Prévia não confiável até revalidação do mesmo arquivo na importação.
+ #[derive(serde::Serialize, serde::Deserialize, Debug, PartialEq, Eq, Clone)]
+@@ -458,19 +508,162 @@ pub struct Preview {
+     pub warnings: Vec<String>,
+ }
+ /// Identidade do remoto de usuário, com impressão da configuração e da chave.
+-#[derive(Debug, Clone, PartialEq, Eq)]
++#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, PartialEq, Eq)]
++#[serde(deny_unknown_fields)]
+ pub struct UserRemote {
+     pub name: String,
+     pub fingerprint: String,
+ }
+ /// Referência de aplicativo, sempre no escopo do usuário.
+-#[derive(Debug, Clone, PartialEq, Eq)]
++#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, PartialEq, Eq)]
++#[serde(deny_unknown_fields)]
+ pub struct FlatpakRef {
+     pub remote: UserRemote,
+     pub app_id: String,
+     pub arch: String,
+     pub branch: String,
+ }
++/// Estado conhecido para uma identidade e destino. Somente consulta positiva confirma ausência.
++#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
++pub enum InstallationState {
++    Absent,
++    /// Instalação identificada, com precedência ainda inconclusiva.
++    Installed,
++    /// Mesma candidata ou implantação comprovadamente mais recente.
++    UpToDate,
++    /// Candidata autenticada, compatível e comprovadamente superior.
++    UpdateAvailable,
++    /// Informação insuficiente ou não consultada, sem falha de uma consulta efetiva.
++    Unknown,
++    Incompatible,
++    /// Consulta falhou ou expirou. Cancelamento de consulta interrompe a revisão.
++    QueryFailed,
++}
++/// Candidata exata. No modo gerenciado, source é rótulo seguro do remoto e artifact é
++/// o commit OSTree autenticado. Em Bash os valores são declarados, com o formato de Convergence.
++#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, PartialEq, Eq)]
++#[serde(deny_unknown_fields)]
++pub struct ReviewedCandidate {
++    pub version: String,
++    pub source: String,
++    pub artifact: String,
++}
++/// Observação apresentada na revisão. Texto de Bash jamais preenche um estado observado.
++#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, PartialEq, Eq)]
++pub struct InstallationEvidence {
++    pub state: InstallationState,
++    pub installed_version: Option<String>,
++    pub candidate: Option<ReviewedCandidate>,
++    /// Causa segura de incompatibilidade, falha, incerteza ou preservação de versão superior.
++    pub explanation: Option<String>,
++}
++/// Ação prevista. A operação solicitada permanece separada.
++#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
++pub enum PlannedEffect {
++    /// Instalação sem argumentos, conforme o protocolo existente.
++    LegacyInstall,
++    Install,
++    Update,
++    Preserve,
++    Remove,
++    /// Só Bash individual: instalar, avançar para a candidata fixada ou preservar.
++    /// A interface apresenta todos os ramos e suas guardas declaradas.
++    ConditionalInstall,
++    /// Executa diagnóstico Bash com consentimento próprio, sem efeito autorizado de instalação.
++    BashCheck,
++}
++/// Efeito demonstrado por evidência independente do resultado do executor.
++#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
++pub enum VerifiedEffect {
++    Installed,
++    Updated,
++    Preserved,
++    Removed,
++}
++/// Linha imutável da revisão. Uma linha impedida tem blocker e nenhum efeito planejado.
++#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, PartialEq, Eq)]
++pub struct ReviewedStep {
++    pub request: OperationRequest,
++    pub name: String,
++    pub sha256: String,
++    pub destination: Destination,
++    /// Ausente se o ambiente requerido não pôde ser resolvido.
++    pub site: Option<ExecutionSite>,
++    pub observation: InstallationEvidence,
++    /// Presente no modo gerenciado após confirmação do vínculo, inclusive se a consulta falhar.
++    pub flatpak: Option<FlatpakRef>,
++    /// Some somente para Bash efetivamente elegível; nunca constrói argumentos livres.
++    pub invocation: Option<Invocation>,
++    pub effect: Option<PlannedEffect>,
++    /// Em fila executável, esta linha é omitida com a causa mostrada antes da aprovação.
++    pub blocker: Option<Failure>,
++}
++/// Revisão efêmera, somente para apresentação. Nem a serialização nem o digest conferem autoridade.
++#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, PartialEq, Eq)]
++pub struct InstallationReview {
++    pub id: Id,
++    pub profile: Id,
++    pub generation: u64,
++    pub digest: String,
++    /// Ordem definitiva, incluindo todas as omissões e preservações.
++    pub steps: Vec<ReviewedStep>,
++    /// Exige ao menos uma ação executável e ausência de conflitos impeditivos de toda a fila.
++    pub can_execute: bool,
++}
++/// Conclusão por linha, preservando a distinção entre execução e prova.
++/// status é da linha. Sucesso do processo Bash com verified ausente aparece como
++/// efeito não verificado. Em omissão, interrupção ou falha, reason explica a causa.
++#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, PartialEq, Eq)]
++pub struct ReviewedResult {
++    pub step: ReviewedStep,
++    /// Ação coberta pelo consentimento, mesmo se a fila parar antes do passo.
++    /// Em ConditionalInstall o vínculo de origem, artefato e guardas é declarativo.
++    /// Ausente para preservações e omissões revisadas; BashCheck só autoriza diagnóstico.
++    pub authorized: Option<PlannedEffect>,
++    pub status: Status,
++    /// Some somente quando houve resultado do supervisor Bash; nunca sintetizado.
++    pub process: Option<Outcome>,
++    /// Some só com reobservação independente e correspondência ao alvo e efeito fixados.
++    /// Ausente para Bash, mesmo com código zero.
++    pub verified: Option<VerifiedEffect>,
++    /// Identidade e implantação observadas antes/depois de uma ação gerenciada.
++    /// after pode existir mesmo depois de falha; só verified comprova o efeito previsto.
++    pub flatpak_before: Option<FlatpakObservation>,
++    pub flatpak_after: Option<FlatpakObservation>,
++    pub reason: Option<Failure>,
++}
++/// Identidade da implantação no destino. Commit é identidade do artefato, não ordem
++/// de versão. instance deve distinguir remoção/reinstalação e substituição externa
++/// mesmo com o mesmo commit. Sem evidência suficiente, o adaptador bloqueia mutações.
++#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, PartialEq, Eq)]
++pub struct FlatpakDeployment {
++    pub commit: String,
++    pub instance: String,
++}
++/// Evidência do adaptador no escopo de usuário. Sem material de chave, caminhos ou credenciais.
++#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, PartialEq, Eq)]
++pub struct FlatpakObservation {
++    pub evidence: InstallationEvidence,
++    /// Identidade estável e local da instalação (máquina, usuário e repositório efetivo).
++    pub installation: String,
++    /// Some quando a implantação e a origem correspondem à referência consultada.
++    pub deployed: Option<FlatpakDeployment>,
++    /// Resumo canônico e reprodutível das condições de execução, incluindo origem,
++    /// candidata, implantação, dependências, opções e capacidades do adaptador.
++    /// Vinculado ao digest do consentimento; não é prova de propriedade.
++    pub guard: String,
++    /// Motivo pelo qual o adaptador não pode garantir o efeito solicitado.
++    pub mutation_blocker: Option<Failure>,
++}
++/// Unidade interna à fronteira Core/Infra, produzida pela fachada após revisão.
++#[derive(Debug, Clone, PartialEq, Eq)]
++pub struct FlatpakPlan {
++    pub site: ExecutionSite,
++    pub reference: FlatpakRef,
++    pub before: FlatpakObservation,
++    /// Exclusivamente Install, Update ou Remove; o executor recusa os demais.
++    pub effect: PlannedEffect,
++}
+ /// Informação de exibição. Relações documentadas apontam para outras chaves.
+ #[derive(Debug, Clone, PartialEq, Eq)]
+ pub struct AppEntry {
+@@ -600,6 +793,7 @@ pub trait InstallApps: Send + Sync {
+         selection: &BoxSelection,
+     ) -> Result<Check>;
+     /// Resolve IDs de scripts ativos em ordem, elimina repetições e registra um plano efêmero.
++    /// Legacy e FlagsV1 preservam seus argumentos. ConvergentV1 retorna Incompatible.
+     fn plan(&self, profile: Id, scripts: &[Id]) -> Result<Plan>;
+     /// Consulta as capacidades de uma revisão pertencente ao script do perfil.
+     fn capabilities(&self, profile: Id, script: Id, revision: Id) -> Result<RevisionCapabilities>;
+@@ -612,6 +806,7 @@ pub trait InstallApps: Send + Sync {
+         declaration: CapabilityDeclaration,
+     ) -> Result<Snapshot>;
+     /// Confirma a declaração exata da revisão ativa após conferência humana local.
++    /// Flatpak gerenciado exige confirm_flatpak_capabilities.
+     fn confirm_capabilities(
+         &self,
+         profile: Id,
+@@ -619,7 +814,20 @@ pub trait InstallApps: Send + Sync {
+         script: Id,
+         declaration: CapabilityDeclaration,
+     ) -> Result<Snapshot>;
++    /// Confirma a declaração gerenciada e seleciona um remoto de usuário local após revisão.
++    /// Confere perfil, geração, revisão ativa, SHA-256, destino direto, ref e fingerprint.
++    /// Consulta local sem instalação nem execução Bash. Cancelamento deixa a gravação intacta.
++    fn confirm_flatpak_capabilities(
++        &self,
++        profile: Id,
++        generation: u64,
++        script: Id,
++        declaration: CapabilityDeclaration,
++        selected: &FlatpakRef,
++        cancel: &AtomicBool,
++    ) -> Result<Snapshot>;
+     /// Planeja uma operação individual. Executar qualquer operação exige consentimento.
++    /// ConvergentV1 retorna Incompatible e exige review_operation.
+     fn plan_operation(&self, profile: Id, request: OperationRequest) -> Result<Plan>;
+     /// Consome aprovação válida, revalida o plano e registra o resultado mesmo em falha parcial.
+     fn execute(
+@@ -628,6 +836,43 @@ pub trait InstallApps: Send + Sync {
+         cancel: &AtomicBool,
+         emit: &mut dyn FnMut(Event),
+     ) -> Result<Run>;
++    /// Revisa sem executar Bash nem modificar instalações. Observação gerenciada
++    /// pode consultar metadados autenticados com prazo e cancelamento. Check gerenciado
++    /// só observa. Check de Bash produz prévia executável com consentimento próprio.
++    /// Legacy e FlagsV1 conservam seleção de argumentos e capacidades de plan_operation.
++    /// Flatpak gerenciado nunca executa o Bash da revisão.
++    fn review_operation(
++        &self,
++        profile: Id,
++        request: OperationRequest,
++        cancel: &AtomicBool,
++    ) -> Result<InstallationReview>;
++    /// Revisa fila Install. Cada par é (script, revisão ativa esperada). Preserva a
++    /// primeira posição de duplicatas exatas. Conflitos de identidade ou origem para
++    /// o mesmo destino bloqueiam a aprovação da fila. Omissões elegíveis são explícitas.
++    fn review_queue(
++        &self,
++        profile: Id,
++        scripts: &[(Id, Id)],
++        cancel: &AtomicBool,
++    ) -> Result<InstallationReview>;
++    /// Consome o consentimento da revisão uma vez, inclusive se a revalidação falhar.
++    /// Missing indica plano inexistente ou de outro perfil, Invalid indica digest
++    /// inválido ou revisão não executável, Timeout indica prévia vencida.
++    /// Após admissão durável, retorna Run mesmo com falha de operação ou cancelamento.
++    /// Interrompe na primeira falha/deriva, registra o restante e nunca retoma.
++    /// Falha de persistência para a sequência e retorna Storage; o diário permite
++    /// exibir execução interrompida, com efeitos parciais possíveis.
++    fn execute_review(
++        &self,
++        profile: Id,
++        consent: Consent,
++        cancel: &AtomicBool,
++        emit: &mut dyn FnMut(Event),
++    ) -> Result<Run>;
++    /// Lê detalhe privado por ordem de revisão. Execução legada existente tem vetor vazio;
++    /// perfil ou execução fora do escopo retorna Missing.
++    fn reviewed_results(&self, profile: Id, run: Id) -> Result<Vec<ReviewedResult>>;
+     /// Lista execuções do perfil em ordem cronológica inversa com resultados por versão.
+     fn history(&self, profile: Id) -> Result<Vec<Run>>;
+     /// Exporta dados portáteis validados em arquivo novo, sem incluir credenciais.
+@@ -674,7 +919,8 @@ pub trait Store: Send + Sync {
+         profile: Id,
+         revision: Id,
+     ) -> Result<Option<RevisionCapabilities>>;
+-    /// Grava o estado da revisão e incrementa a geração em uma única transação.
++    /// Grava declaração, confirmação e eventual vínculo Flatpak e incrementa a geração
++    /// em uma única transação. Nova declaração revoga confirmação e vínculo anteriores.
+     fn set_revision_capabilities(
+         &self,
+         profile: Id,
+@@ -692,6 +938,24 @@ pub trait Store: Send + Sync {
+     ) -> Result<Snapshot>;
+     /// Cria ou atualiza atomicamente a execução e seus passos, sem mudar a geração.
+     fn record(&self, run: &Run) -> Result<()>;
++    /// Grava atomicamente cabeçalho, resultados revisados e evidência de propriedade.
++    /// Preserva coordenadas e resultados terminais. Só instalação inicialmente ausente,
++    /// concluída e verificada nesta execução, pode criar propriedade. Atualização verificada
++    /// transfere a prova à nova implantação; remoção verificada encerra a prova. Falha,
++    /// cancelamento ou interrupção nunca concedem propriedade. Não muda a geração.
++    fn record_review(&self, run: &Run, results: &[ReviewedResult]) -> Result<()>;
++    /// Lê linhas revisadas do run pertencente ao perfil, com a regra da fachada.
++    fn reviewed_results(&self, profile: Id, run: Id) -> Result<Vec<ReviewedResult>>;
++    /// Propriedade comprovada para perfil e script nesta exata implantação, sem considerar
++    /// instalações preexistentes, propriedade de outro perfil ou implantações substituídas.
++    fn owns_flatpak(
++        &self,
++        profile: Id,
++        script: Id,
++        reference: &FlatpakRef,
++        installation: &str,
++        deployment: &FlatpakDeployment,
++    ) -> Result<bool>;
+     /// Retorna as execuções do perfil, incluindo as interrompidas.
+     fn runs(&self, profile: Id) -> Result<Vec<Run>>;
+ }
+@@ -712,6 +976,20 @@ pub trait Environment: Send + Sync {
+     fn apps(&self, mode: CatalogMode, cancel: &AtomicBool) -> Result<AppCatalog>;
+     /// Confere novamente a referência na instalação de usuário, sem rede.
+     fn check_flatpak(&self, selected: &FlatpakRef, cancel: &AtomicBool) -> Result<()>;
++    /// Observa o Flatpak de usuário direto, resolve a candidata autenticada e as
++    /// pré-condições do efeito solicitado, inclusive dependências já satisfeitas.
++    /// Consulta limitada, sem executar aplicativo,
++    /// alterar remotos, instalações ou dependências, ou pedir autenticação interativa.
++    /// Retorna Cancelled ao cancelar, Timeout ao expirar e falha específica em erro
++    /// de consulta. O Core nunca converte erro em estado Absent.
++    fn observe_flatpak(
++        &self,
++        site: &ExecutionSite,
++        selected: &FlatpakRef,
++        operation: Operation,
++        timeout_secs: u32,
++        cancel: &AtomicBool,
++    ) -> Result<FlatpakObservation>;
+     /// Lê dados locais sem interpretar os arquivos como comandos.
+     fn detect(&self) -> Result<Host>;
+     /// Lê somente as categorias técnicas pedidas, sem rede ou elevação.
+@@ -760,11 +1038,25 @@ pub trait Runner: Send + Sync {
+         cancel: &AtomicBool,
+         output: &mut dyn FnMut(String),
+     ) -> Result<Outcome>;
++    /// Aplica só o efeito e a identidade fixados. Confere condições no limite da
++    /// mutação, inclusive frente a alterações externas; sem essa garantia, Unavailable
++    /// antes de efeitos. Deriva detectada retorna Conflict. Recusa alterações implícitas
++    /// de dependências, origem, escopo, dados e refs alheias. Nunca faz fallback para Bash.
++    /// Cancelled/Timeout/Process após início podem deixar efeitos parciais, sem rollback.
++    /// Ok informa conclusão do adaptador; o Core exige reobservação independente.
++    fn apply_flatpak(
++        &self,
++        plan: &FlatpakPlan,
++        timeout_secs: u32,
++        cancel: &AtomicBool,
++    ) -> Result<()>;
+ }
+ /// Fronteira de arquivo local. Nenhum caminho dentro do conteúdo é utilizado.
+ pub trait Archive: Send + Sync {
+-    /// Valida estrutura e limites, retornando dados e SHA-256 dos mesmos bytes lidos.
++    /// Valida estrutura e limites e devolve dados e SHA-256 dos mesmos bytes lidos.
++    /// Aceita v1/v2 com a semântica original e v3 para declarações ConvergentV1.
+     fn read(&self, path: &Path) -> Result<(Portable, String)>;
+-    /// Publica um arquivo novo de forma atômica, preservando arquivos existentes.
++    /// Publica arquivo novo de forma atômica, preservando existentes. Emite v2
++    /// se nenhuma revisão exportada é ConvergentV1; senão emite v3, sem dados locais.
+     fn write(&self, path: &Path, bundle: &Portable) -> Result<PathBuf>;
+ }
