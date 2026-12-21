@@ -164,3 +164,10 @@ aprovação separada das propostas v1.5, v1.6, v1.7 e do diagnóstico por origem
 Pedido integral recebido na conversa para medir consumo no Codex CLI e ampliar o coletor local da etapa 02C, com prioridade temporária sobre 03B.
 
 - **Implementado** em `feb3839` (franquias manuais), `08ff3c3` (rollout interativo experimental) e `54b731a` (Exec JSONL), com consolidação e procedimentos no [guia de métricas](../development/metrics.md).
+
+## 2026-12-21 · [Etapa 03B · Formalização dos contratos públicos v1.5](2026-12-21-etapa-03b.md)
+
+Pedido integral recebido na conversa, com referência inicial `931d705`.
+Formaliza as decisões conceituais A, B e C para a revisão final e mantém
+D, E e F no roteiro. O [contrato candidato e o diff público](../development/contracts-v1.5-review.md)
+aguardam aprovação expressa para implementação na etapa 04.
