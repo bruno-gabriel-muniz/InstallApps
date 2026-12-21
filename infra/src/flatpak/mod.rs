@@ -430,6 +430,9 @@ mod tests {
         let first = read(&with_filter).unwrap();
         fs::write(&filter, "deny app/org.example.*\n").unwrap();
         assert_ne!(read(&with_filter), Some(first));
+        fs::remove_file(&filter).unwrap();
+        assert_eq!(read(&with_filter), None);
+        assert_eq!(read(baseline), Some(original.clone()));
         fs::write(&keyring, b"rotated key").unwrap();
         assert_ne!(read(baseline), Some(original));
         fs::write(&keyring, []).unwrap();

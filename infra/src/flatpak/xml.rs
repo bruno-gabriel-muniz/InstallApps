@@ -367,6 +367,31 @@ mod tests {
         time::Instant,
     };
 
+    #[test]
+    fn rejects_malformed_attributes_and_recovers_after_invalid_components() {
+        let cancel = AtomicBool::new(false);
+        let work = Work::new(&cancel, 5);
+        for component in ["<component type=desktop/>", "<component type='&unknown;'/>"] {
+            let document = format!("<components>{component}</components>");
+            assert_eq!(
+                parse(document.as_bytes(), "x86_64", &work)
+                    .unwrap_err()
+                    .kind,
+                Kind::Invalid,
+                "{component}"
+            );
+        }
+        let document = b"<components>
+          <component type='desktop'><id>org.example.One</id><id>org.example.Two</id><name>Ambiguous</name></component>
+          <component type='desktop'><id>org.example.Unnamed</id></component>
+          <component type='desktop'><id>org.example.Valid</id><name>Editor</name><developer><name>Example Team</name></developer></component>
+        </components>";
+        let entries = parse(&document[..], "x86_64", &work).unwrap();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].id, "org.example.Valid");
+        assert_eq!(entries[0].maintainer, "Example Team");
+    }
+
     struct CancelOnSecondChunk<'a> {
         cancel: &'a AtomicBool,
         first: Option<&'static [u8]>,

@@ -1360,6 +1360,55 @@ mod tests {
     }
 
     #[test]
+    fn refresh_stops_before_using_a_changed_remote() {
+        struct ChangingRemote<'a> {
+            fixture: &'a Fixture,
+            first_read: std::cell::Cell<bool>,
+        }
+
+        impl Flatpak for ChangingRemote<'_> {
+            fn sources(&self, installation: &Path, arch: &str, work: &Work) -> Result<Vec<Source>> {
+                let mut sources = self.fixture.sources(installation, arch, work)?;
+                if !self.first_read.replace(false) {
+                    sources[0].remote.fingerprint = "b".repeat(64);
+                }
+                Ok(sources)
+            }
+
+            fn refresh(&self, _: &Path, _: &Source, _: &str, _: &Work) -> Result<()> {
+                panic!("refresh must not contact a changed remote");
+            }
+        }
+
+        let fixture = Fixture::new();
+        let stop = AtomicBool::new(false);
+        let work = Work::new(&stop, 5);
+        deploy(&fixture.dir(), 'a', XML, false);
+        let previous = fixture.read(CatalogMode::Local, &work).unwrap();
+        let cache = fixture.cache.join(CACHE);
+        let original = fs::read(&cache).unwrap();
+        let changed = ChangingRemote {
+            fixture: &fixture,
+            first_read: std::cell::Cell::new(true),
+        };
+        assert_eq!(
+            read(
+                &changed,
+                &fixture.install,
+                &fixture.cache,
+                ARCH,
+                CatalogMode::Refresh,
+                &work
+            )
+            .unwrap_err()
+            .kind,
+            Kind::Conflict
+        );
+        assert_eq!(fs::read(cache).unwrap(), original);
+        assert_eq!(fixture.read(CatalogMode::Local, &work).unwrap(), previous);
+    }
+
+    #[test]
     fn interrupted_refresh_does_not_publish_a_new_index() {
         let fixture = Fixture::new();
         let stop = AtomicBool::new(false);

@@ -206,7 +206,12 @@ as duas representações na mesma implantação, limite de expansão,
 cancelamento, prazo, corrupção, falha isolada por origem e cache
 compatível. A fixture inclui Visual Studio Code e Code OSS com IDs
 distintos. Os testes verificam atualização explícita e reabertura
-offline. A suíte de Infra passou com 49 testes unitários e 9 jornadas
+offline. Os testes de retomada verificam que uma mudança no remoto
+interrompe a atualização antes do acesso à rede e preserva o cache.
+Também verificam o filtro de confiança removido, atributos XML
+inválidos e o processamento do aplicativo seguinte depois de um
+componente ambíguo. A suíte de Infra da primeira validação passou com
+49 testes unitários e 9 jornadas
 usando a libflatpak 1.14.6 extraída para teste. O ensaio que exige uma
 Distrobox real ficou ignorado.
 
