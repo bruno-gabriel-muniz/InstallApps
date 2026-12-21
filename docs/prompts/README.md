@@ -102,3 +102,10 @@ contratos v1.4 e as entregas de distribuição do pedido original.
 Pedido integral da conversa. Retoma distribuição, catálogo, usabilidade e
 cobertura a partir de `6bb4d19`, com validação do checkpoint e preservação
 das alterações locais.
+
+## 2026-12-20 · [Retomada de execução interrompida](2026-12-20-interrupted-execution-resumption.md)
+
+Pedido integral da conversa. Retoma as pendências de distribuição, catálogo
+Flatpak, usabilidade, documentação e cobertura a partir de `409f72b`.
+Mantém os contratos v1.4 e os mínimos que constam no complemento de cobertura.
+[Acompanhamento da validação](../development/testing.md#validação-da-retomada-da-distribuição)
