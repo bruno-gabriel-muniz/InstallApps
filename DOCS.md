@@ -4,7 +4,7 @@ Para fazer uma mudança no projeto, consulte o [guia de contribuição](CONTRIBU
 
 - [Arquitetura, persistência e execução](docs/development/architecture.md)
 - [Contratos e integração](docs/development/contracts.md)
-- [Proposta v1.5 em análise](docs/development/contracts-v1.5-proposal.md)
+- [Roteiro de decisões e propostas v1.5 a v1.7](docs/development/contracts-roadmap.md)
 - [Ciclo de vida de scripts v1.4](docs/development/contracts-v1.4.md)
 - [Interface GTK e atalhos](docs/development/interfaces.md)
 - [Testes, cobertura e limitações da validação](docs/development/testing.md)

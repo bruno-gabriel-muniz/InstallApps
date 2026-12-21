@@ -19,6 +19,8 @@ Para retomar uma tarefa, use o [checkpoint local](AGENTS.md#checkpoints) e confi
 
 ## Contratos e integração
 
+- Para decisões arquiteturais em análise, consulte o [roteiro de contratos](docs/development/contracts-roadmap.md).
+
 - [Arquitetura](docs/development/architecture.md), [contrato vigente](core/src/contracts.rs) e [ciclo de vida de scripts v1.4](docs/development/contracts-v1.4.md). Confira a [referência congelada](core/tests/approved.txt) com `cargo test --locked -p installapps-core --test consumer`.
 - Em caso de lacuna, siga o [procedimento para Bruno](AGENTS.md#architectural-contracts). Consulte as [capacidades da GUI](docs/development/contracts.md) e as limitações do runtime.
 

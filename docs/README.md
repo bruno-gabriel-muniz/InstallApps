@@ -23,7 +23,7 @@ Para montar seu ambiente, escolha um aplicativo em [Explorar](user/getting-start
 - [Contratos](development/contracts.md) apresenta a fachada, as portas e os limites da integração com Distrobox.
 - [Ciclo de vida v1.4](development/contracts-v1.4.md) descreve os contratos usados para declarar, selecionar, revisar e autorizar operações de scripts.
 - [Distribuição Linux](development/distribution.md) descreve os pacotes e a preparação de releases.
-- [Proposta v1.5](development/contracts-v1.5-proposal.md) descreve extensões em análise.
+- [Roteiro de contratos](development/contracts-roadmap.md) reúne as propostas v1.5 a v1.7 e o diagnóstico por origem.
 - [Interface GTK](development/interfaces.md) reúne as telas, os estados e os [atalhos](development/interfaces.md#atalhos).
 - [Como contribuir](../CONTRIBUTING.md) explica contratos, responsabilidades e retomada por checkpoint.
 - [Desenvolvimento e testes](development/testing.md) cobre o ambiente, as jornadas, a cobertura e as verificações manuais pendentes. Veja como [gerar a galeria local](development/gallery.md#reproduzir-as-capturas).

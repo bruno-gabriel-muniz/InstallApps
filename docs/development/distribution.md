@@ -66,7 +66,7 @@ formato da instalação conferida.
 O instalador verifica os bytes da cópia privada, consulta o bloqueio da
 sessão e mantém uma versão anterior. O usuário conclui a operação após
 fechar a interface. Para automatizar esse fechamento a partir da GUI,
-veja a [proposta v1.5](contracts-v1.5-proposal.md).
+veja a [proposta de manutenção v1.6](contracts-v1.6-proposal.md).
 
 
 ## Ciclo de vida dos builds locais
