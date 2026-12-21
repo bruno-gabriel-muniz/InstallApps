@@ -9,6 +9,33 @@
     "revision": {"type": "string", "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"},
     "timestamp": {"type": "string", "format": "date-time"},
     "provenance": {"enum": ["measured", "derived", "reported", "estimated", "unavailable", "not_applicable"]},
+    "quotaPercent": {"type": "number", "minimum": 0, "maximum": 100},
+    "quotaWindow": {
+      "type": "object",
+      "properties": {
+        "remaining": {"$ref": "#/$defs/quotaPercent"},
+        "reset_at": {"anyOf": [{"$ref": "#/$defs/timestamp"}, {"type": "null"}]},
+        "window_minutes": {"enum": [300, 10080]},
+        "used_percent": {"$ref": "#/$defs/quotaPercent"}
+      },
+      "required": ["remaining", "reset_at", "window_minutes"],
+      "additionalProperties": false
+    },
+    "quota": {
+      "type": "object",
+      "properties": {
+        "phase": {"enum": ["before", "after"]},
+        "observed_at": {"$ref": "#/$defs/timestamp"},
+        "limit_id": {"$ref": "#/$defs/id"},
+        "concurrent_sessions": {"anyOf": [{"type": "boolean"}, {"type": "null"}]},
+        "model": {"anyOf": [{"$ref": "#/$defs/id"}, {"type": "null"}]},
+        "effort": {"anyOf": [{"$ref": "#/$defs/id"}, {"type": "null"}]},
+        "five_hour": {"anyOf": [{"$ref": "#/$defs/quotaWindow"}, {"type": "null"}]},
+        "weekly": {"anyOf": [{"$ref": "#/$defs/quotaWindow"}, {"type": "null"}]}
+      },
+      "required": ["phase", "observed_at", "limit_id", "five_hour", "weekly"],
+      "additionalProperties": false
+    },
     "counters": {
       "type": "object",
       "properties": {
@@ -211,6 +238,21 @@
     "evidenceInput": {
       "type": "object",
       "properties": {
+        "quota": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/id"},
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "provenance": {"$ref": "#/$defs/provenance"},
+              "source": {"$ref": "#/$defs/note"},
+              "value": {"$ref": "#/$defs/quota"},
+              "reason": {"anyOf": [{"$ref": "#/$defs/note"}, {"type": "null"}]}
+            },
+            "required": ["provenance", "source", "value"],
+            "additionalProperties": false
+          }
+        },
         "agent": {
           "type": "object",
           "propertyNames": {"$ref": "#/$defs/id"},
@@ -353,6 +395,22 @@
     "evidence": {
       "type": "object",
       "properties": {
+        "quota": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/id"},
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "provenance": {"$ref": "#/$defs/provenance"},
+              "source": {"$ref": "#/$defs/note"},
+              "value": {"$ref": "#/$defs/quota"},
+              "session": {"$ref": "#/$defs/id"},
+              "reason": {"anyOf": [{"$ref": "#/$defs/note"}, {"type": "null"}]}
+            },
+            "required": ["provenance", "source", "value", "session"],
+            "additionalProperties": false
+          }
+        },
         "agent": {
           "type": "object",
           "propertyNames": {"$ref": "#/$defs/id"},

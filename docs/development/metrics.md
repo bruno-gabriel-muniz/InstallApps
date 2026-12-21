@@ -94,6 +94,19 @@ Se o cliente da sessão atual expuser `thread/tokenUsage/updated` do App Server,
 
 Um fluxo deve representar um único agente. Quando a fonte agrega outros agentes, declare indisponível a atribuição individual e evite incluir o agregado junto aos componentes. Use uma única representação por chamada ou turno. Registre configuração de modelo e esforço somente se observada na sessão. Campos para duração e limites ficam nos dados da amostra. Ausência de telemetria é compatível com a finalização. As versões locais de Python, Git, Codex e do coletor ficam no relatório.
 
+### Registrar as franquias manualmente
+
+Use os percentuais **restantes** exibidos na conta, por exemplo em `/status` no Codex interativo. Registre cada ponta junto da observação.
+
+```bash
+python3 scripts/metrics.py quota exemplo-42 --session s1 --phase before --five-hour 100 --weekly 78
+python3 scripts/metrics.py quota exemplo-42 --session s1 --phase after --five-hour 83 --weekly 75
+```
+
+É possível preencher uma janela por observação. Use `--observed-at`, `--five-hour-reset-at` e `--weekly-reset-at` com data, hora e fuso em ISO 8601. O horário atual é o padrão. Use `--limit-id` para outra categoria de limite, `--model` e `--effort` para a configuração selecionada, e `--concurrent-sessions` ou `--no-concurrent-sessions` quando souber sobre uso simultâneo. A mesma observação pode ser reenviada e também pode ser anexada depois de `finish`.
+
+O campo `summary.quota` mostra a diferença observada na conta em pontos percentuais. Renovação detectada, mudança de categoria, aumento inesperado e medições incompletas ficam acompanhados de um motivo. Atraso de atualização, arredondamento, renovação não verificável e concorrência limitam a atribuição à tarefa. Tokens e franquia têm unidades próprias.
+
 ### Testes, diagnóstico e cobertura
 
 Para `coverage` e `check`, o objeto `execution` usa `origin: "local"` ou `"ci"` e `execution: "new"`, `"reused"` ou `"historical"`. Informe o hash completo da revisão efetivamente testada em `revision`; use `null` se não foi possível confirmar. Em `local_state`, indique árvore limpa, mudanças relevantes ou o identificador das entradas da execução LLVM. Quando compilar ou medir, use primeiro o modo adequado do [doctor.sh](diagnostics.md) e registre o bloqueio ou a verificação com a revisão correspondente. Evite anexar o log integral.

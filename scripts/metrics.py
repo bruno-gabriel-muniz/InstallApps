@@ -2,6 +2,7 @@
 """Registre e compare evidências locais de desenvolvimento do InstallApps."""
 import argparse
 import fcntl
+import hashlib
 import json
 import os
 import re
@@ -12,6 +13,8 @@ import tempfile
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
+
+import codex_usage
 
 VERSION = 1
 MAX_JSON_BYTES = 4 * 1024 * 1024
@@ -205,14 +208,14 @@ def parser():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--repo", type=Path, default=ROOT, help="checkout usado para Git e .codex/metrics")
     commands = cli.add_subparsers(dest="command", required=True)
-    for name in ("start", "status", "finish", "report", "compare", "feedback"):
+    for name in ("start", "status", "finish", "report", "compare", "feedback", "quota"):
         command = commands.add_parser(name)
         command.add_argument("--format", choices=("json", "markdown"), default="json")
         if name == "compare":
             command.add_argument("selection", nargs="+", help="identificadores no formato tarefa[/sessão]")
             continue
         command.add_argument("task", type=label)
-        if name in ("start", "finish"):
+        if name in ("start", "finish", "quota"):
             command.add_argument("--session", type=label, required=True)
         elif name in ("status", "report"):
             command.add_argument("--session", type=label)
@@ -231,6 +234,17 @@ def parser():
             command.add_argument("--state", choices=("completed", "blocked", "interrupted", "abandoned"),
                                  default="completed")
             command.add_argument("--commit", action="append", default=[])
+        if name == "quota":
+            command.add_argument("--phase", choices=("before", "after"), required=True)
+            for window in codex_usage.WINDOWS:
+                option = "--" + window.replace("_", "-")
+                command.add_argument(option, type=float)
+                command.add_argument(option + "-reset-at")
+            command.add_argument("--observed-at")
+            command.add_argument("--limit-id", type=label, default="codex")
+            command.add_argument("--model", type=label)
+            command.add_argument("--effort", type=label)
+            command.add_argument("--concurrent-sessions", action=argparse.BooleanOptionalAction, default=None)
         if name == "feedback":
             command.add_argument("--id", type=label, required=True)
     return cli
@@ -298,6 +312,10 @@ def validate(value, schema):
             raise ValueError("valor fora das opções do esquema de métricas")
         return
     kind = schema["type"]
+    if kind == "number":
+        if type(value) not in (int, float) or not schema["minimum"] <= value <= schema["maximum"]:
+            raise ValueError("percentual fora dos limites de 0 a 100")
+        return
     if type(value) is not {"object": dict, "array": list, "string": str,
                            "integer": int, "boolean": bool, "null": type(None)}[kind]:
         raise ValueError("tipo incompatível com o esquema de métricas")
@@ -316,6 +334,8 @@ def validate(value, schema):
         for item in value:
             validate(item, schema["items"])
     elif kind == "string":
+        if schema.get("format") == "date-time":
+            codex_usage.timestamp(value)
         if "pattern" in schema and not re.fullmatch(schema["pattern"], value):
             raise ValueError("formato de texto incompatível com o esquema de métricas")
         if not schema.get("minLength", 0) <= len(value) <= schema.get("maxLength", 240):
@@ -366,7 +386,7 @@ def add_evidence(task, session, evidence, initial=False):
                 ):
                     raise ValueError("identificador de evidência já usado em outra sessão")
                 continue
-            if task["sessions"][session]["state"] != "running":
+            if task["sessions"][session]["state"] != "running" and kind != "quota":
                 raise ValueError("a sessão já foi encerrada")
             provenance, value = incoming["provenance"], incoming["value"]
             absent = provenance in ("unavailable", "not_applicable")
@@ -534,6 +554,18 @@ def agent_usage(task, session, earlier):
                  summary or None, None if summary else "nenhum agente ou consumo observado")
 
 
+def quota_summary(task, session):
+    rows = list(selected(task, "quota", session).values())
+    if session is None:
+        sessions = list(task["sessions"])
+        rows = [row for row in rows if row["session"] == (
+            sessions[0] if row["value"]["phase"] == "before" else sessions[-1]
+        )]
+    phases = {row["value"]["phase"]: row["value"] for row in rows if row["value"]}
+    return {name: codex_usage.compare_window(phases.get("before"), phases.get("after"), name)
+            for name in codex_usage.WINDOWS}
+
+
 def indicators(task, session=None):
     relevant = {}
     earlier = []
@@ -605,6 +637,7 @@ def indicators(task, session=None):
              for kind in sorted({value["category"] for value in problems})} if reviewed else None,
             None if reviewed else "revisão de problemas não declarada"),
         "agent_usage": relevant,
+        "quota": quota_summary(task, session),
     }
 
 
@@ -689,14 +722,20 @@ def run(args):
         session = getattr(args, "session", None)
         evidence_file = getattr(args, "evidence", None)
         evidence = read_json(evidence_file) if evidence_file else None
-        writable = command in ("start", "finish", "feedback") or (command == "status" and evidence_file)
+        writable = command in ("start", "finish", "feedback", "quota") or (command == "status" and evidence_file)
         created = False
         if command == "start":
             created = task is None or session not in task["sessions"]
             task = start(task, args, args.repo)
         if session and session not in task["sessions"]:
             raise ValueError("sessão desconhecida")
-        if command == "feedback":
+        if command == "quota":
+            key = args.phase + "-" + hashlib.sha256(session.encode()).hexdigest()
+            previous = selected(task, "quota").get(key)
+            stamp = previous["value"]["observed_at"] if previous else now()
+            value = codex_usage.manual_quota(args, stamp)
+            add_evidence(task, session, {"quota": {key: group("reported", "observação manual", value)}})
+        elif command == "feedback":
             if not task["ended_at"] or evidence is None:
                 raise ValueError("feedback exige tarefa encerrada e arquivo de avaliação")
             validate(evidence, SCHEMA["feedback"])

@@ -234,6 +234,39 @@ class Metrics(unittest.TestCase):
         }), code=2)
         self.assertEqual(self.cli("report", "demo")["report"], result["report"])
 
+    def test_manual_quota_after_finish_and_retry(self):
+        self.start()
+        before = ("quota", "demo", "--session", "a", "--phase", "before",
+                  "--five-hour", "100", "--weekly", "78", "--model", "model-test",
+                  "--observed-at", "2026-12-21T12:00:00Z")
+        self.cli(*before)
+        self.cli("finish", "demo", "--session", "a")
+        after = ("quota", "demo", "--session", "a", "--phase", "after",
+                 "--five-hour", "83.5", "--weekly", "75", "--concurrent-sessions",
+                 "--observed-at", "2026-12-21T13:00:00Z")
+        result = self.cli(*after)
+        self.assertEqual(result, self.cli(*after))
+        summary = result["summary"]["quota"]
+        self.assertEqual(summary["five_hour"]["observed_pp"], 16.5)
+        self.assertEqual(summary["weekly"]["observed_pp"], 3)
+        self.assertIn("concurrent_sessions", summary["weekly"]["flags"])
+        invalid = ("quota", "demo", "--session", "a", "--phase", "after")
+        for value in ("nan", "-1", "101"):
+            self.cli(*invalid, "--weekly", value, code=2)
+        self.assertEqual(result["report"], self.cli("report", "demo")["report"])
+
+    def test_manual_quota_reset_order_and_missing_window(self):
+        self.start()
+        self.cli("quota", "demo", "--session", "a", "--phase", "before",
+                 "--five-hour", "75", "--five-hour-reset-at", "2026-12-21T13:00:00Z",
+                 "--observed-at", "2026-12-21T12:00:00Z")
+        result = self.cli("quota", "demo", "--session", "a", "--phase", "after",
+                          "--five-hour", "70", "--observed-at", "2026-12-21T14:00:00Z")
+        summary = result["summary"]["quota"]
+        self.assertEqual(summary["five_hour"]["issue"], "reset_detected")
+        self.assertIsNone(summary["five_hour"]["observed_pp"])
+        self.assertEqual(summary["weekly"]["issue"], "incomplete")
+
     def test_feedback_is_separate_and_after_finish(self):
         self.start()
         self.record({"assessment": {"auto": evidence({
